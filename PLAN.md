@@ -130,6 +130,30 @@ Record model, prompt, tool versions, tokens, time, tool calls, failed builds, sc
 
 **Proposed release gate** — All deterministic tests and published examples pass, all five tasks succeed at least twice in three attempts with full tooling, and a clean Windows checkout can build and render the demo. Run `blood test` during development, then `blood check`, `blood lint`, native and Wasm builds, and browser tests before tagging. Defer new rendering features until this loop works.
 
+### 5 · Automatic batching and compiled draw lists
+
+The first implementation lives in the [WebGL2 host](web/batches.js). It compiles immutable draw inputs at load time, preserving ordering and IDs. Consecutive instances share a primitive. Compatible meshes with animation encoded in vertex attributes can share an indexed buffer. Rebuild the plan after changing geometry, per-object transforms or materials. Cameras and shader animation remain dynamic.
+
+Run `npm run benchmark:batches` and compare both batched renderers against both unbatched renderers. Check triangle counts, RGB output and exact primitive IDs before timing. The exploratory target is 10× lower CPU submission time than unbatched Three.js on Golden Hour. Evaluate the equally batched comparison and synchronized time separately. See [measurements and limitations](BENCHMARK.md#automatic-batching).
+
+### 6 · Visibility culling and automatic level of detail
+
+The first implementation targets Golden Hour. Use the actual camera projection, preserve moving actors, retain full-resolution outputs and compare the unmodified batched geometry alongside adaptive detail on both engines. Check culling separately with all original geometry, compare equal-quality renderer outputs, and report adaptive image error independently.
+
+Run `npm run benchmark:lod`. The [two local trials](BENCHMARK.md#adaptive-detail-and-visibility) cut GPU time substantially on both rendering paths. The 10× GPU goal remains open. Further speedups require reducing more than the geometry cost.
+
+### 7 · GPU work in the shared renderer
+
+The [WebGL2 renderer](web/world.js) uses direct draws for single objects, instancing for repeated shapes, and conservative back-face culling for built-in closed solids. The compiled scene, camera and lighting inputs stay the same. Object-ID rendering stays double-sided. Custom animated surfaces retain their original pipeline.
+
+Run `npm run benchmark:chrome` for the [GPU comparison](BENCHMARK.md#shared-renderer). Keep the reference renderer and workloads fixed. Record the cost of CPU submission alongside GPU time and check exact IDs plus RGB parity. The 10× GPU goal remains open.
+
+### 8 · Fast path for static primitives
+
+The [fast path](web/fast.js) merges flat faces, draws only those facing the camera and fits sphere detail to its size on screen. Object IDs, settled frames and captures keep the exact path. The spatial kernel uses SIMD. Shared contexts avoid the geometry shader that ANGLE adds for `flat` varyings.
+
+Run `npm run test:fast` for parity and `npm run benchmark:chrome` for timings. The [results](BENCHMARK.md#fast-path) pass 10× for spatial math, and for CPU and GPU time at 4,096 objects against the matched reference. Small scenes, Golden Hour and a hand-tuned Three.js scene stay below 10×.
+
 ## Starting constraints and references
 
 - The local Windows installation passed native and WebAssembly builds on [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30). The LLVM bin directory now includes `wasm-ld`. See [Blood's target guide](https://github.com/anomalyco/blood/blob/v0.0.30/docs/targets.md).

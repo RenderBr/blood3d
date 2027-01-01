@@ -6,21 +6,12 @@
   <title>Depth test · blood-web3d</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="engines.css">
+  <link rel="stylesheet" href="/site.css">
   <script type="module" src="demo.js"></script>
 </head>
 <body>
-  <header>
-    <svg width="33" height="30" viewBox="0 0 33 30" aria-hidden="true">
-      <path fill="#8982ff" d="M9 4H33L21 28Z"/>
-      <path fill="#ff754d" d="M0 26L12 2L24 26Z"/>
-    </svg>
-    <strong>blood-web3d</strong>
-    <div class="engines" role="group" aria-label="Renderer">
-      <button data-engine="blood" aria-pressed="true" disabled>blood-web3d</button>
-      <button data-engine="three" aria-pressed="false" disabled>Three.js</button>
-    </div>
-  </header>
+  <header class="site" data-page="/depth"></header>
+  <script src="/site.js"></script>
   <main>
     <h1>Depth test</h1>
     <p>Swap the draw order. With depth testing on, the orange triangle should stay in front.</p>

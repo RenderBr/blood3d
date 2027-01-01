@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { serveSite } from './site.mjs'
+import { checkSite } from './check-site.mjs'
 import { Matrix4, Vector3 } from 'three'
 import { capture, openScene, renderOptions } from './render.mjs'
 import { nativeReport } from './runner.mjs'
@@ -156,6 +158,14 @@ try {
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
     await page.screenshot({ path: 'out/mobile.png', fullPage: true })
   }, true)
+  const { server, url } = await serveSite(0)
+  const page = await browser.newPage()
+  try {
+    await checkSite(page, url)
+  } finally {
+    await page.close()
+    server.close()
+  }
   await writeFile('out/visibility.json', JSON.stringify(result, null, 2) + '\n')
   console.log(result)
 } finally { await browser.close() }

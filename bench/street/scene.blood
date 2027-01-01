@@ -1,0 +1,63 @@
+namespace blood3d
+
+// Distance along the street, in metres, runs towards negative Z.
+priv fn grade(d: f32) -> f32 {
+    if d < 74.0 { return -0.144 * d }
+    if d < 89.0 { return -10.656 }
+    if d < 158.0 { return -10.656 - 0.038 * (d - 89.0) }
+    if d < 172.0 { return -13.278 }
+    if d < 255.0 { return -13.278 + 0.076 * (d - 172.0) }
+    if d < 270.0 { return -6.97 }
+    if d < 408.0 { return -6.97 + 0.121 * (d - 270.0) }
+    9.728 + 0.087 * (d - 408.0)
+}
+
+priv fn marker(id: str, x: f32, d: f32, size: f32) -> Node {
+    Node { id: id.clone(), position: math.Vec3.new(x, grade(d), -d), scale: math.Vec3.new(size, size, size) }
+}
+
+pub fn scene() -> Scene {
+    let n: Vec<Node> = [
+        Node { id: "crossing", shape: .Box, color: 0xcbdbe0, size: math.Vec3.new(1.93, 1.52, 4.81),
+               rotation: math.Vec3.new(0.0, 0.71, 0.0), position: math.Vec3.new(0.65, -9.896, -76.8) },
+        marker("stop", 8.15, 73.0, 1.0),
+        marker("tree-main", -8.45, 45.0, 16.8),
+        marker("tree-grove", -8.37, 59.0, 12.2),
+        marker("tree-corner", -9.45, 71.0, 10.0),
+        marker("tree-elm", 8.86, 104.0, 13.4),
+        marker("tree-ash", 8.6, 94.0, 10.25)
+    ]
+    let breaks: Vec<f32> = [0.0, 74.0, 89.0, 158.0, 172.0, 255.0, 270.0, 408.0, 590.0]
+    for i in 0..breaks.len() { n.push(marker("grade-$i", 0.0, breaks[i], 1.0)) }
+    for s in 0..2 {
+        let side = s.to_f32() * 2.0 - 1.0
+        for i in 0..89 {
+            let d = 14.5 + i.to_f32() * 5.42 + s.to_f32() * 1.4
+            if (d > 70.4 && d < 92.0) || (d > 154.5 && d < 175.0) || (d > 251.0 && d < 274.0) || i % 17 == 12 { continue }
+            let base = 5.72 + ((i * 7 + s) % 5).to_f32() * 0.048
+            n.push(marker("park-$s-$i", side * base, d, 1.0))
+        }
+        for i in 0..49 {
+            let d = 34.0 + i.to_f32() * 11.6
+            if (d > 69.0 && d < 94.0) || (d > 153.0 && d < 177.0) || (d > 250.0 && d < 275.0) { continue }
+            n.push(marker("house-$s-$i", side * 11.25, d, 8.6 + ((i * 5 + s * 2) % 11).to_f32() * 0.59))
+            if d > 108.0 && (i + s) % 3 != 0 {
+                n.push(marker("tree-$s-$i", side * 8.7, d, 7.2 + ((i * 27 + s) % 9).to_f32() * 0.95))
+            }
+        }
+        for i in 0..15 {
+            let d = if i == 0 { 21.0 } else { 24.0 + 30.0 * i.to_f32() }
+            n.push(marker("pole-$s-$i", side * 8.5, d, 10.6))
+        }
+    }
+    for i in 0..9 {
+        let d = 97.0 + i.to_f32() * 49.0
+        n.push(marker("traffic-$i", if i % 2 == 0 { -1.5 } else { 1.9 }, d, 1.0))
+    }
+    Scene {
+        nodes: move n
+        camera: Camera { eye: math.Vec3.new(0.0, 1.93, 0.0), target: math.Vec3.new(0.0, 1.93, -80.0),
+                         fov_y: 0.5461, aspect: 0.75, near: 2.0, far: 1600.0 }
+        lighting: Lighting { toward_light: math.Vec3.new(0.31, 0.48, -0.94), background: 0xefd5bf }
+    }
+}

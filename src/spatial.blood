@@ -16,11 +16,61 @@ priv fn corner(b: math.Aabb, i: u64) -> math.Vec3 {
     )
 }
 
+// Bounds of a centered box. The half extent on each world axis is the sum of
+// the absolute column entries on that axis, so no corner needs transforming.
 pub fn box_bounds(world: math.Mat4, size: math.Vec3) -> math.Aabb {
-    let local = math.Aabb.new(size.scale(-0.5), size.scale(0.5))
-    let b = math.Aabb.EMPTY
-    for i in 0..8 { b = b.expand(world.transform_point3(corner(local, i))) }
-    b
+    let h = size.scale(0.5)
+    let x = world.x_axis
+    let y = world.y_axis
+    let z = world.z_axis
+    let r = math.Vec3.new(
+        std.f32.abs(x.x * h.x) + std.f32.abs(y.x * h.y) + std.f32.abs(z.x * h.z),
+        std.f32.abs(x.y * h.x) + std.f32.abs(y.y * h.y) + std.f32.abs(z.y * h.z),
+        std.f32.abs(x.z * h.x) + std.f32.abs(y.z * h.y) + std.f32.abs(z.z * h.z)
+    )
+    let c = world.transform_point3(math.Vec3.ZERO)
+    math.Aabb.new(c.sub(r), c.add(r))
+}
+
+// World matrices and unit-box bounds for a list of children. `data` holds the
+// parent then the local matrices, column-major. Each output record is one
+// world matrix followed by its minimum and maximum corners. Affine only.
+pub fn update_boxes(data: [f32], mut out: [f32]) {
+    let a = std.simd.f32x4.load_slice(data, 0)
+    let b = std.simd.f32x4.load_slice(data, 4)
+    let c = std.simd.f32x4.load_slice(data, 8)
+    let d = std.simd.f32x4.load_slice(data, 12)
+    let half = std.simd.f32x4.splat(0.5)
+    for i in 0..(out.len() / 22) {
+        let j = 16 + i * 16
+        let k = i * 22
+        let x = simd_column(a, b, c, d, data, j)
+        let y = simd_column(a, b, c, d, data, j+4)
+        let z = simd_column(a, b, c, d, data, j+8)
+        let w = simd_column(a, b, c, d, data, j+12)
+        let r = std.simd.f32x4.mul(half, std.simd.f32x4.add(std.simd.f32x4.abs(x),
+            std.simd.f32x4.add(std.simd.f32x4.abs(y), std.simd.f32x4.abs(z))))
+        std.simd.f32x4.store_slice(x, mut out, k)
+        std.simd.f32x4.store_slice(y, mut out, k+4)
+        std.simd.f32x4.store_slice(z, mut out, k+8)
+        std.simd.f32x4.store_slice(w, mut out, k+12)
+        // The fourth lane of the minimum is overwritten by the maximum.
+        std.simd.f32x4.store_slice(std.simd.f32x4.sub(w, r), mut out, k+16)
+        let high = std.simd.f32x4.add(w, r)
+        out[k+19] = std.simd.f32x4.lane(high, 0)
+        out[k+20] = std.simd.f32x4.lane(high, 1)
+        out[k+21] = std.simd.f32x4.lane(high, 2)
+    }
+}
+
+@inline(always)
+priv fn simd_column(a: simd<f32, 4>, b: simd<f32, 4>, c: simd<f32, 4>, d: simd<f32, 4>,
+                    m: [f32], i: u64) -> simd<f32, 4> {
+    std.simd.f32x4.add(
+        std.simd.f32x4.add(std.simd.f32x4.mul(a, std.simd.f32x4.splat(m[i])),
+            std.simd.f32x4.mul(b, std.simd.f32x4.splat(m[i+1]))),
+        std.simd.f32x4.add(std.simd.f32x4.mul(c, std.simd.f32x4.splat(m[i+2])),
+            std.simd.f32x4.mul(d, std.simd.f32x4.splat(m[i+3]))))
 }
 
 priv fn geometry_bounds(n: Node, world: math.Mat4) -> math.Aabb {

@@ -18,13 +18,14 @@ try {
   const runs = []
   for (let i = 0; i < 3; i++) {
     if (i) await page.reload()
-    runs.push(await page.evaluate(async () => (await import('/compare.js')).benchmark()))
+    runs.push(await page.evaluate(async round => (await import('/compare.js')).benchmark(round), i))
   }
   const data = structuredClone(runs[0])
   if (runs.some(run => run.backend !== data.backend)) throw new Error('Backend changed during benchmark')
   for (const [i, row] of data.results.entries()) {
+    row.compileRuns = runs.map(run => run.results[i].compileMs)
     row.comparisons = runs.flatMap(run => run.results[i].comparisons)
-    for (const key of ['blood', 'three']) {
+    for (const key of row.paths) {
       for (const field of ['submission_ms', 'synchronized_ms', 'gpu_ms']) {
         const stats = runs.map(run => run.results[i][key][field])
         if (stats.some(x => !x)) { row[key][field] = null; continue }
@@ -43,8 +44,8 @@ try {
   makeReport()
   console.log(result.browser, result.backend, output)
   for (const row of result.results) {
-    console.log(row.name, row.triangles, 'triangles, max pixel delta', Math.max(...row.comparisons.map(x => x.max)))
-    for (const key of ['blood', 'three']) {
+    console.log(row.name, row.sourceDraws, '->', row.draws, 'draws,', row.triangles, 'triangles, fast path', JSON.stringify(row.fast), 'max pixel delta', Math.max(...row.comparisons.map(x => x.max)))
+    for (const key of row.paths) {
       const m = row[key]
       console.log(key, 'median ms | submit', m.submission_ms.median.toFixed(3),
         '| synchronized', m.synchronized_ms.median.toFixed(3), '| GPU', m.gpu_ms?.median.toFixed(3) ?? 'unavailable')

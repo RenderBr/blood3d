@@ -1,5 +1,7 @@
-import { serve } from './server.mjs'
-import { buildRunner } from './runner.mjs'
-const source = process.argv[2] || 'examples/still-life'
-const { url } = await serve(Number(process.env.PORT || 4173), source === '--depth' ? undefined : buildRunner(source, 'report'))
-console.log('blood-web3d listening at ' + url)
+import { serveSite } from './site.mjs'
+const source = process.argv[2]
+const route = source === '--depth' ? 'depth' : source === '--street' ? 'street' : ''
+const { url } = await serveSite(Number(process.env.PORT || 4173), route ? undefined : source)
+console.log('blood-web3d listening at ' + url + route)
+console.log('Golden Hour  ' + url + 'street')
+console.log('Benchmarks   ' + url + 'benchmarks')

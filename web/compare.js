@@ -1,5 +1,6 @@
+import { compileDraws } from './batches.js'
 import { REVISION } from './three.module.js'
-import { loadWorld, drawsFor, makeRenderer, backend, readPixels } from './world.js'
+import { loadWorld, drawsFor, rgb, makeRenderer, backend, readPixels } from './world.js'
 import { reference } from './three-view.js'
 
 // Reuse the example's three primitive buffers for deterministic larger scenes.
@@ -17,12 +18,12 @@ function grid(world, n) {
       w,0,0,0, 0,h,0,0, 0,0,w,0,
       (x + .5 - n/2) * spacing, ball ? h : h/2, (z + .5 - n/2) * spacing, 1
     ])
-    draws.push({ ...(ball ? sphere : box), matrix, color: palette[(x + z) % palette.length].color })
+    draws.push({ ...(ball ? sphere : box), matrix, idColor:rgb(Math.imul(draws.length+1,0x9e3779)&0xffffff), color: palette[(x + z) % palette.length].color })
   }
   return draws
 }
 
-function compare(a, b, background) {
+export function compare(a, b, background) {
   let max = 0, aboveTolerance = 0, total = 0, foreground = 0
   for (let i = 0; i < a.length; i += 4) {
     const delta = Math.max(Math.abs(a[i]-b[i]), Math.abs(a[i+1]-b[i+1]), Math.abs(a[i+2]-b[i+2]))
@@ -38,6 +39,24 @@ function compare(a, b, background) {
   return diff
 }
 
+// LOD changes the image by design. Report the error separately from the
+// strict renderer-to-renderer parity gate at each quality level.
+export function imageError(a,b) {
+  let sum=0, squared=0, over10=0
+  for(let i=0; i<a.length; i+=4) {
+    let worst=0
+    for(let j=i;j<i+3;j++) {
+      const delta=Math.abs(a[j]-b[j])
+      sum+=delta
+      squared+=delta*delta
+      worst=Math.max(worst,delta)
+    }
+    if(worst>10) over10++
+  }
+  const pixels=a.length/4, mse=squared/(3*pixels)
+  return {mae:sum/(3*pixels),psnr:mse ? 10*Math.log10(255*255/mse) : null,over10:over10/pixels}
+}
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 function stats(data) {
@@ -45,7 +64,7 @@ function stats(data) {
   return { median: sorted[Math.floor(data.length/2)], p95: sorted[Math.ceil(.95 * data.length)-1], samples: data }
 }
 
-function timer(engine) {
+export function timer(engine) {
   const gl = engine.gl
   const pixel = new Uint8Array(4)
   const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
@@ -85,41 +104,123 @@ function timer(engine) {
   return { sample, finish }
 }
 
-export async function benchmark() {
+export const pathNames = ['blood', 'three', 'bloodUnbatched', 'threeUnbatched']
+// Primitive scenes add blood-web3d without its fast path, and Three.js with the
+// draw list sorted by shape and single-sided solids. The second is the strongest
+// equivalent an application could write by hand.
+const extraPaths = ['bloodExact', 'threeTuned']
+
+// Both renderers consume the same compiled data. CLI benchmarks also keep the
+// original one-draw-per-object paths alive to measure all four on the same frames.
+export function renderPaths(world, draws, width, height, baselines = true, wrap = x => x, optimize) {
+  const start = performance.now()
+  const plan = compileDraws(world, draws)
+  const optimized = optimize ? optimize(plan,world,draws) : plan
+  const compileMs = performance.now() - start
+  const triangles = draws.reduce((n,d) => n + world.geometry.get(d.shape).indices.length / 3, 0)
+  if (plan.batch.triangles !== triangles) throw Error('Compilation changed the triangle count')
+  const canvases = [], engines = []
+  const primitives = baselines && !optimize && !world.surface
+  const info = { ...plan.batch, compileMs, paths:[...pathNames.slice(0,baselines ? 4 : 2), ...(primitives ? extraPaths : [])] }
+  const inputs = { bloodUnbatched:world, threeUnbatched:world }
+  if (primitives) {
+    const sorted = draws.toSorted((a,b) => a.shape < b.shape ? -1 : a.shape > b.shape ? 1 : 0)
+    inputs.bloodUnbatched = { ...world, fast:false }
+    inputs.bloodExact = { ...plan, fast:false }
+    inputs.threeTuned = { ...compileDraws(world, sorted), singleSided:true }
+  }
+  if (optimize) {
+    info.strategy = 'adaptive'
+    info.paths = ['blood','three','bloodFull','threeFull'].slice(0, baselines ? 4 : 2)
+    info.extraIndexBytes = optimized.extraIndexBytes
+  }
+  for (const [i,name] of info.paths.entries()) {
+    const canvas = Object.assign(document.createElement('canvas'), {width,height})
+    const create = i % 2 ? reference : makeRenderer
+    const engine = wrap(create(canvas, i < 2 ? optimized : optimize ? plan : inputs[name], draws))
+    if (i === 0) info.backend = backend(engine.gl)
+    if (backend(engine.gl) !== info.backend) throw Error('Backend mismatch for ' + name)
+    canvases.push(canvas)
+    engines.push(engine)
+  }
+  // The fast path draws less geometry, so compare its image with the batched
+  // reference instead of its triangle count. IDs always use exact geometry.
+  const expected = name => name.endsWith('Unbatched') ? info.sourceDraws :
+    inputs[name]?.batch?.draws ?? plan.batch.draws
+  function check(frame, ids = false) {
+    let pixels, original, quality
+    const checks = {}
+    for (const [i,engine] of engines.entries()) {
+      // Only the tuned scene changes draw order, which can decide depth ties.
+      if (ids && info.paths[i] === 'threeTuned') continue
+      engine.draw(frame, ids)
+      const selection = optimize && i < 2 ? engine.stats.selection : null
+      const calls = selection ? selection.ranges.length : optimize ? plan.batch.draws : expected(info.paths[i])
+      if (engine.stats.path === 'fast') {
+        info.fast = { draws:engine.stats.calls, triangles:engine.stats.triangles }
+        if (!(engine.stats.triangles > 0 && engine.stats.triangles <= triangles)) throw Error('Unexpected fast workload')
+      } else if (engine.stats.calls !== calls || engine.stats.triangles !== (selection?.triangles ?? triangles) ||
+          (selection && (selection.triangles <= 0 || selection.triangles > triangles ||
+            (i === 1 && selection.triangles !== engines[0].stats.triangles))))
+        throw Error('Workload mismatch on ' + info.paths[i] + ': ' + JSON.stringify(engine.stats))
+      const image = readPixels(engine.gl)
+      if (!i) {
+        pixels = image
+        continue
+      }
+      if (optimize && i === 2) {
+        original = image
+        quality = imageError(pixels,original)
+        continue
+      }
+      const diff = compare(original ?? pixels, image, world.scene.lighting.background)
+      if (ids && diff.max !== 0) throw Error('Batching changed an object ID')
+      checks[info.paths[i]] = diff
+    }
+    return {pixels, checks, quality}
+  }
+  return {engines, canvases, info, check}
+}
+
+// Rotate the first path at each sample, including warmups. Time rendering only.
+export async function measure(engines, frames, warmups, round, progress = () => {}) {
+  const timers = engines.map(timer)
+  for (let i = -warmups; i < frames.length; i++) {
+    const frame = frames[(i + frames.length) % frames.length]
+    for (let j = 0; j < timers.length; j++) {
+      timers[(i + warmups + round + j) % timers.length].sample(frame, i >= 0)
+    }
+    if (i % 4 === 0) {
+      progress((i + warmups + 1) / (frames.length + warmups))
+      await sleep(0)
+    }
+  }
+  return Promise.all(timers.map(t => t.finish()))
+}
+
+export async function benchmark(round = 0) {
   const world = await loadWorld('/world.wasm')
   const width = 640, height = 480, samples = 120, warmups = 40
   const report = { threeRevision: REVISION, width, height, samples, warmups,
     isolated: crossOriginIsolated, results: [] }
   const frames = Array.from({ length: samples }, (_, i) => world.camera(width/height, [0.5 * Math.sin(i*.13), 0, 1]))
-  const canvas = () => Object.assign(document.createElement('canvas'), { width, height })
-  for (const n of [0, 8, 16]) {
+  for (const n of [0, 8, 16, 64]) {
     const draws = n ? grid(world, n) : drawsFor(world.scene)
-    const a = makeRenderer(canvas(), world, draws)
-    const b = reference(canvas(), world, draws)
+    const {engines, info, check} = renderPaths(world, draws, width, height)
     try {
-      report.backend = backend(a.gl)
-      if (report.backend !== backend(b.gl)) throw new Error('Backend mismatch')
-      const triangles = draws.reduce((t, d) => t + world.geometry.get(d.shape).indices.length / 3, 0)
+      report.backend = info.backend
       const comparisons = []
       for (const i of [0, 12, 36]) {
-        a.draw(frames[i])
-        b.draw(frames[i])
-        if (b.stats.calls !== draws.length || b.stats.triangles !== triangles) throw new Error('Draw count mismatch')
-        comparisons.push(compare(readPixels(a.gl), readPixels(b.gl), world.scene.lighting.background))
+        const {checks} = check(frames[i])
+        const ids = check(frames[i], true).checks
+        comparisons.push({ ...checks.three, checks, ids })
       }
-      const left = timer(a), right = timer(b)
-      for (let i = -warmups; i < samples; i++) {
-        const c = frames[(i + samples) % samples]
-        if (i % 2 === 0) left.sample(c, i >= 0)
-        right.sample(c, i >= 0)
-        if (i % 2 !== 0) left.sample(c, i >= 0)
-        if (i % 10 === 9) await sleep(0)
-      }
-      report.results.push({ name: n ? n + 'x' + n + ' grid' : 'still-life', draws: draws.length,
-        triangles, comparisons, blood: await left.finish(), three: await right.finish() })
+      if (!info.fast) throw Error('The benchmark never used the fast path')
+      const results = await measure(engines, frames, warmups, round)
+      report.results.push({ name: n ? n + 'x' + n + ' grid' : 'still-life', ...info, comparisons,
+        ...Object.fromEntries(info.paths.map((key,i) => [key,results[i]])) })
     } finally {
-      a.dispose()
-      b.dispose()
+      for (const engine of engines) engine.dispose()
     }
   }
   world.dispose()

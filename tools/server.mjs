@@ -5,7 +5,10 @@ import { once } from 'node:events'
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/depth', ['index.html', 'text/html']],
-  ['/benchmarks', ['../out/render-report.html', 'text/html']],
+  ['/site.js', ['site.js', 'text/javascript']],
+  ['/site.css', ['site.css', 'text/css']],
+  ['/batches.js', ['batches.js', 'text/javascript']],
+  ['/fast.js', ['fast.js', 'text/javascript']],
   ['/world.js', ['world.js', 'text/javascript']],
   ['/stage.js', ['stage.js', 'text/javascript']],
   ['/stage.css', ['stage.css', 'text/css']],
@@ -20,11 +23,15 @@ const files = new Map([
   ['/scene.wasm', ['scene.wasm', 'application/wasm']]
 ])
 
-export async function serve(port = 0, modulePath, benchmark = false) {
+export async function serve(port = 0, modulePath, benchmark = false, site) {
   const assets = new Map(files)
   if (modulePath) {
     assets.set('/', ['stage.html', 'text/html'])
     assets.set('/world.wasm', [modulePath, 'application/wasm'])
+  }
+  if (site) {
+    addStreet(assets, site.street)
+    assets.set('/benchmarks', [site.report, 'text/html'])
   }
   if (benchmark) {
     assets.set('/compare.js', ['compare.js', 'text/javascript'])
@@ -35,13 +42,35 @@ export async function serve(port = 0, modulePath, benchmark = false) {
 // The downloadable demo ships the prebuilt modules and the two Three.js files under web/.
 export function serveDemo(port = 0) {
   const assets = new Map(files)
-  assets.delete('/benchmarks')
+  addStreet(assets, new URL('../web/street/world.wasm', import.meta.url))
+  assets.set('/benchmarks', ['report.html', 'text/html'])
+  assets.set('/street/lod-run.json', ['street/lod-run.json', 'application/json'])
+  assets.set('/street/last-run.json', ['street/last-run.json', 'application/json'])
   assets.set('/depth', ['depth.html', 'text/html'])
   assets.set('/world.wasm', [new URL('../web/world.wasm', import.meta.url), 'application/wasm'])
   for (const name of ['three.module.js', 'three.core.js']) {
     assets.set('/' + name, [name, 'text/javascript'])
   }
   return serveAssets(port, assets)
+}
+
+export function serveStreet(port, modulePath) {
+  const assets = new Map(files)
+  assets.set('/', ['street/index.html','text/html'])
+  addStreet(assets, modulePath)
+  return serveAssets(port, assets)
+}
+
+function addStreet(assets, modulePath) {
+  assets.set('/street', ['street/index.html','text/html'])
+  assets.set('/street/world.wasm', [modulePath,'application/wasm'])
+  assets.set('/compare.js', ['compare.js','text/javascript'])
+  assets.set('/street/lod-run.json', ['../out/street/lod/benchmark.json','application/json'])
+  assets.set('/street/last-run.json', ['../out/street/benchmark.json','application/json'])
+  for (const name of ['lod','mesh','city','cars','surface','film','main','ui','motion','life','animation']) {
+    assets.set('/street/' + name + '.js', ['street/' + name + '.js','text/javascript'])
+  }
+  assets.set('/street/style.css', ['street/style.css','text/css'])
 }
 
 async function serveAssets(port, assets) {
@@ -51,11 +80,16 @@ async function serveAssets(port, assets) {
     if (entry && req.method === 'GET') {
       const [name, type] = entry
       try {
-        const data = await readFile(key === '/world.wasm' ? name : new URL('../web/' + name, import.meta.url))
+        const data = typeof name === 'function' ? name() :
+          await readFile(key.endsWith('/world.wasm') ? name : new URL('../web/' + name, import.meta.url))
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store',
           'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }).end(data)
         return
       } catch (error) {
+        if ((key === '/street/last-run.json' || key === '/street/lod-run.json') && error.code === 'ENOENT') {
+          res.writeHead(204).end()
+          return
+        }
         if (error.code !== 'ENOENT') console.error(error)
       }
     }
