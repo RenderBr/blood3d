@@ -2,16 +2,37 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Rendering benchmarks · blood-web3d</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 'Segoe UI',sans-serif;background:#10111a;color:#edeef9}
-*{box-sizing:border-box}body{margin:0 auto;width:min(1050px,92vw);padding:36px 0}
-header,nav,.legend,.title,.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-header{justify-content:space-between}header strong{font-size:20px;letter-spacing:-.05em}
-h1{font-size:clamp(31px,5vw,52px);line-height:1.1;letter-spacing:-.04em;margin:42px 0 8px}
+*{box-sizing:border-box}body{margin:auto;width:94vw}
+.report{margin:auto;width:min(1050px,100%);padding:12px 0 36px}
+.filters,.legend,.title,.row,.summary{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.tests{display:flex;gap:5px;align-items:center;margin:12px 0;font-size:14px}
+.tests a{padding:6px 12px;border-radius:7px;text-decoration:none;color:#b1b4c9}
+.tests a[aria-current]{background:#302b52;color:white}
+.tests a:hover{color:white}
+#quality{font-size:14px;line-height:1.5;color:#c9c6e3}
+.summary{justify-content:space-between;gap:8px;margin:12px 0 4px}
+.summary p{margin:0;font-size:14px}
+#check{font-size:14px}
+.workloads{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:24px 0 20px}
+.workloads a{display:flex;align-items:center;gap:18px;border:1px solid #34364a;border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;background:#171821;padding:10px}
+.workloads a:hover{background:#202233}
+.workloads a[aria-current]{border-color:#9e92ff;background:#24223b;box-shadow:0 0 0 1px #9e92ff}
+.workloads img{width:100px;height:78px;object-fit:cover;object-position:50% 68%;border-radius:8px}
+.workloads a:first-child img{object-fit:contain;background:#171821}
+.workloads strong{display:block;font-size:19px}
+#open{margin-left:auto;color:#d0cbff;text-decoration:none;font-size:15px;padding:9px 16px;background:#302b52;border-radius:9px}
+#open:hover{background:#494074}
+body:not(:has(.site)) #open{display:none}
+[hidden]{display:none!important}
+h1{font-size:clamp(31px,5vw,52px);line-height:1.1;letter-spacing:-.04em;margin:12px 0 8px}
 p,small{color:#b1b4c9}p{margin:8px 0 22px}
 select{font:inherit;background:#202233;color:inherit;padding:8px 14px;border:1px solid #3f435c;border-radius:9px}
-nav{margin:25px 0 10px}label{display:flex;align-items:center;gap:9px}
+.filters{margin:20px 0 10px;gap:12px;font-size:14px}
+.filters select{padding:8px}label{display:flex;align-items:center;gap:9px}
 .legend{color:#c2c6dd;font-size:14px;margin:20px 0 8px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
 section{padding:20px 0;border-top:1px solid #32344a}
 .title{justify-content:space-between;margin-bottom:14px}.title strong{font-size:18px}
@@ -19,29 +40,111 @@ section{padding:20px 0;border-top:1px solid #32344a}
 .bar{height:19px;border-radius:4px}code{font:15px Consolas,monospace;font-variant-numeric:tabular-nums}
 .blood{background:#ff805b}.three{background:#9185ff}.ok{color:#7addbc}
 footer{border-top:1px solid #34364b;font-size:14px;padding-top:18px}footer p{margin:6px 0}
-@media(max-width:600px){body{padding:22px 0}select{max-width:76vw}h1{margin-top:25px}.title{gap:4px}}
+@media(max-width:870px){
+  .workloads a{gap:10px}.workloads img{width:70px;height:68px}
+  #open{margin-left:0}.filters{gap:10px}
+}
+@media(max-width:660px){
+  select{max-width:68vw;padding:6px 10px}
+  .title{gap:4px}.workloads{gap:9px}
+  .workloads a{flex-direction:column;align-items:stretch;padding:7px;gap:6px}
+  .workloads img{width:100%;height:85px;object-position:50% 78%}
+  .workloads strong{font-size:16px}
+  .workloads small{font-size:12px}
+  .filters{align-items:stretch;flex-direction:column}
+  .filters label{justify-content:space-between}
+  #open{text-align:center}
+}
 </style>
-<header><strong>blood-web3d &nbsp; / &nbsp; Three.js</strong><span id="check"></span></header>
+<body>
+<!--SITE-->
+<div class="report">
 <h1>Rendering time per frame</h1>
-<p>640 × 480 &nbsp; · &nbsp; Three runs, 120 measured frames each &nbsp; · &nbsp; Lower is better</p>
-<nav>
+<div class="workloads" aria-label="Benchmark scenes">
+  <a href="#grid"><img src="data:image/jpeg;base64,__GRID__" alt=""><span><strong>Still life &amp; grids</strong><small>640 × 480 · Draw calls</small></span></a>
+  <a href="#street"><img src="data:image/jpeg;base64,__STREET__" alt=""><span><strong>Golden Hour</strong><small>768 × 1024 · Animation</small></span></a>
+</div>
+<div class="tests" id="tests" hidden><a href="#lod">Adaptive detail</a><a href="#street">Batching</a></div>
+<div class="summary"><p id="method"></p><span id="check" class="ok"></span></div>
+<div class="filters">
 <label>Browser <select id="backend"></select></label>
+<label id="modeLabel">Batching <select id="mode"><option value="both">Both</option><option value="neither">Neither</option><option value="blood">Blood only</option></select></label>
 <label>Time <select id="metric"><option value="synchronized_ms">Synchronized</option><option value="submission_ms">CPU submission</option><option value="gpu_ms">GPU</option></select></label>
 <label>Statistic <select id="stat"><option value="median">Median</option><option value="p95">95th percentile</option></select></label>
-</nav>
+<a id="open" href="/">Open scene →</a>
+</div>
 <p id="desc"></p>
-<div class="legend"><span><i class="blood"></i>blood-web3d</span><span><i class="three"></i>Three.js</span></div>
+<p id="quality" hidden></p>
+<div class="legend" id="legend"><span><i class="blood"></i>blood-web3d</span><span><i class="three"></i>Three.js</span></div>
 <main aria-live="polite"></main>
 <footer><span id="device"></span>
-<p>Both renderers use the same Wasm meshes, camera matrices, opaque GLSL shaders, draw order and viewport. The larger scenes reuse geometry in grids with one draw per object. Culling and instancing are off.</p>
+<p id="notes"></p>
 <p>CPU and GPU timings may overlap. Synchronized time includes a one-pixel readback and driver overhead. These measurements exclude scene loading, camera computation, the ID pass, UI and display refresh.</p></footer>
+</div>
 <script type="application/json" id="data">__REPORT_DATA__</script>
 <script>
 const get = id => document.getElementById(id)
-const data = JSON.parse(get('data').textContent)
-for(const [i,d] of data.entries()) get('backend').add(new Option(d.label, i))
+const reports = JSON.parse(get('data').textContent)
+let data
+function selectWorkload(){
+  const lod = location.hash === '#lod'
+  const street = lod || location.hash === '#street'
+  const workload = lod ? 'lod' : street ? 'street' : 'grid'
+  get('tests').hidden = !street
+  get('quality').hidden = true
+  get('modeLabel').firstChild.textContent = lod ? 'Adaptive ' : 'Batching '
+  get('mode').value = 'both'
+  if(lod) get('metric').value = 'gpu_ms'
+  for (const link of get('tests').children) {
+    if(link.hash === '#' + workload) link.setAttribute('aria-current','true')
+    else link.removeAttribute('aria-current')
+  }
+  for (const link of document.querySelectorAll('.workloads a')) {
+    if (link.hash === (street ? '#street' : '#grid')) link.setAttribute('aria-current','true')
+    else link.removeAttribute('aria-current')
+  }
+  get('open').href = street ? '/street' : '/'
+  if(street && !lod) get('open').search = '?detail=full'
+  get('open').textContent = street ? 'Play Golden Hour →' : 'Open scene viewer →'
+  get('notes').textContent = street ?
+    'Both renderers follow the same camera track and draw the same animated street, shadows and film pass. Draw counts exclude the full-screen pass. Its time is included.' :
+    'Both renderers use the same Wasm meshes, cameras, lighting and draw order. In compiled scenes, blood-web3d merges flat faces, skips those facing away and fits sphere detail to its size on screen. Three.js instances the original double-sided meshes. Unbatched paths draw each object separately.'
+  data = reports.filter(r => r.workload === workload)
+  if (street) {
+    let session
+    try { session = JSON.parse(sessionStorage.getItem(lod?'blood-web3d.street.m6':'blood-web3d.street.m5')) } catch {}
+    if (session?.info && session.blood && session.three) data.unshift({...session, label:'This browser'})
+    data = data.map(r => ({
+      ...r, ...r.info, runs:r.rounds,
+      results:[{...r.info, blood:r.blood, three:r.three, baselineBlood:lod?r.bloodFull:r.bloodUnbatched, baselineThree:lod?r.threeFull:r.threeUnbatched, comparisons:r.comparisons}]
+    }))
+  }
+  get('backend').replaceChildren()
+  for(const [i,d] of data.entries()) get('backend').add(new Option(d.label, i))
+  for(const element of document.querySelectorAll('.filters label, .legend, #desc, #check, footer')) element.hidden = !data.length
+  if (!data.length) {
+    document.querySelector('main').replaceChildren()
+    get('method').textContent = street ?
+      'No street timings yet. Run the benchmark in Golden Hour to see your results here.' :
+      'No grid timings yet. Run npm run benchmark:render from the source project to generate them.'
+    return
+  }
+  update()
+}
 function update(){
-  const d = data[get('backend').value]
+  const source = data[get('backend').value]
+  const lod = source.strategy==='adaptive'
+  const available = lod ? !!source.threeFull : source.results.every(r=>r.bloodUnbatched && r.threeUnbatched || r.baselineThree && r.baselineBlood)
+  get('modeLabel').hidden = !available
+  if (!available) get('mode').value = 'both'
+  const mode = get('mode').value
+  const d = {...source,results:source.results.map(r=>({
+    ...r, blood: mode==='neither' ? (r.baselineBlood ?? r.bloodUnbatched) : r.blood,
+    three: mode==='both' ? r.three : (r.baselineThree ?? r.threeUnbatched),
+    calls:mode==='neither' ? r.sourceDraws : r.fast?.draws ?? r.draws,
+    threeCalls:mode==='both' ? r.draws : r.sourceDraws
+  }))}
+  get('method').textContent = d.runs + ' runs · ' + d.samples + ' frames per run per renderer · Lower is better'
   const stats = get('stat').value
   const gpu = get('metric').options[2]
   gpu.disabled = d.results.some(r => !r.blood.gpu_ms || !r.three.gpu_ms)
@@ -52,11 +155,23 @@ function update(){
     submission_ms:'Time the browser spends submitting WebGL commands before waiting for the result.',
     gpu_ms:'Time measured by the WebGL GPU timer query. GPU clocks varied between runs.'
   }
-  get('desc').textContent = descriptions[metric] + (gpu.disabled ? ' GPU timers unavailable.' : '')
-  get('device').textContent = d.browser + ' · ' + d.backend
-  const checks = d.results.flatMap(r=>r.comparisons)
-  get('check').className = 'ok'
-  get('check').textContent = checks.length + (checks.every(x=>x.max===0) ? ' pixel-identical comparisons' : ' comparisons within tolerance')
+  const note = lod ? (mode==='blood' ? ' Adaptive blood-web3d vs full-detail Three.js. The images differ.' :
+    mode==='neither' ? ' Both renderers use full detail.' : ' Both renderers cull invisible objects and use the same adaptive detail.') :
+    mode==='blood' ? ' Only blood-web3d is batched. This comparison includes the effect of batching.' :
+    mode==='neither' || !d.results[0].strategy ? ' Both renderers use the original draw lists.' :
+    (d.results[0].fast ? ' Both start from the same draw list. blood-web3d uses its fast path.' : ' Both renderers use the same compiled batches.')
+  get('desc').textContent = descriptions[metric] + note + (gpu.disabled ? ' GPU timers unavailable.' : '')
+  get('device').textContent = (d.browser || 'This browser') + ' · ' + d.backend
+  get('quality').hidden = !lod
+  if(lod) {
+    const {triangles,draws} = source.visible
+    const errors = source.comparisons.map(c=>c.quality).filter(Boolean)
+    const quality = errors.length ? ' Worst mean RGB error vs full detail: ' + Math.max(...errors.map(q=>q.mae)).toFixed(2) + '/255.' : ''
+    get('quality').textContent = 'Adaptive · ' + triangles.min.toLocaleString('en-US') + '–' + triangles.max.toLocaleString('en-US') +
+      ' triangles · ' + draws.min + '–' + draws.max + ' draw ranges. Full · ' + source.triangles.toLocaleString('en-US') + ' triangles · 1 draw.' + quality
+  }
+  const checks = d.results.flatMap(r=>r.comparisons.flatMap(c=>c.checks ? Object.values(c.checks) : [c]))
+  get('check').textContent = (lod ? 'Same detail · ' : '') + checks.length + (checks.every(x=>x.max===0) ? ' pixel-identical comparisons' : ' comparisons within tolerance')
   const max = Math.max(...d.results.flatMap(r=>[r.blood[metric][stats],r.three[metric][stats]]))
   const main = document.querySelector('main')
   main.replaceChildren()
@@ -65,23 +180,36 @@ function update(){
     const title = document.createElement('div')
     title.className='title'
     const name = document.createElement('strong'), info = document.createElement('small')
-    name.textContent = r.draws + ' draws · ' + r.triangles.toLocaleString('en-US') + ' triangles'
-    const percent = 100 * (1 - r.blood[metric][stats]/r.three[metric][stats])
-    info.textContent = Math.abs(percent)<1 ? 'Within 1%' : 'blood-web3d took ' + Math.abs(percent).toFixed(1) + '% ' + (percent>0?'less':'more') + ' time'
+    const calls = mode==='blood' || r.calls!==r.threeCalls ? r.calls+' vs '+r.threeCalls+' draws' :
+      (r.calls===1 ? '1 draw' : r.calls+' draws')
+    name.textContent = lod ? (mode==='both' ? 'Both adaptive' : mode==='blood' ? 'Adaptive vs full detail' : 'Both full detail') :
+      calls + ' · ' + (r.fast && mode!=='neither' ? r.fast.triangles.toLocaleString('en-US') + ' vs ' : '') +
+        r.triangles.toLocaleString('en-US') + ' triangles'
+    const left = r.blood[metric][stats], right = r.three[metric][stats]
+    if (!left || !right) info.textContent = 'Below timer precision'
+    else if (Math.abs(left/right-1)<.01) info.textContent = 'Within 1%'
+    else {
+      const faster = left < right ? 'blood-web3d' : 'Three.js'
+      const ratio = Math.max(left,right)/Math.min(left,right)
+      info.textContent = faster + ' · ' + ratio.toFixed(2) + '× speedup · ' + (100*(1-1/ratio)).toFixed(1) + '% less time'
+    }
     title.append(name,info)
     section.append(title)
     for(const key of ['blood','three']){
       const value = r[key][metric][stats]
       const row = document.createElement('div')
       row.className = 'row'
-      row.innerHTML = '<div class="track"><div class="bar '+key+'" style="width:'+value/max*100+'%"></div></div><code>'+value.toFixed(3)+' ms</code>'
+      row.innerHTML = '<div class="track"><div class="bar '+key+'" style="width:'+value/(max||1)*100+'%"></div></div><code>'+value.toFixed(3)+' ms</code>'
       row.setAttribute('aria-label',key + ' ' + value.toFixed(3) + ' milliseconds')
       section.append(row)
     }
     main.append(section)
   }
 }
-document.querySelector('nav').onchange = update
-update()
+document.querySelector('.filters').onchange = update
+window.addEventListener('hashchange',selectWorkload)
+window.addEventListener('pageshow',event=>{if(event.persisted)selectWorkload()})
+selectWorkload()
 </script>
+</body>
 </html>

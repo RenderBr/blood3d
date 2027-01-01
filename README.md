@@ -181,6 +181,7 @@ Open the URL Vite prints. After changing the scene, rerun `node build.mjs` and r
 | Use the authored camera | `world.camera(width / height)` |
 | Orbit and zoom | `world.camera(aspect, [yaw, pitch, distanceScale])` |
 | Draw color or object IDs | `renderer.draw(camera)` or `renderer.draw(camera, true)` |
+| Draw a still with full sphere detail | `renderer.draw(camera, false, true)` |
 | Release resources after stopping the loop | `renderer.dispose()` and `world.dispose()` |
 
 Use meters, radians and +Y up. When resizing, update the canvas drawing-buffer dimensions and pass the new aspect ratio to `world.camera`. See the [scene types and defaults](src/model.blood) and [browser implementation](web/world.js).

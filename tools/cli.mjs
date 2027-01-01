@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs'
-import { nativeReport, buildRunner } from './runner.mjs'
+import { nativeReport } from './runner.mjs'
 import { search } from './reference.mjs'
 
 const args = process.argv.slice(2)
@@ -41,8 +41,8 @@ async function run() {
     return emit({ topics, diagnostics: [] }, 0)
   }
   if (folder && !folder.startsWith('-') && command === 'preview' && !options.length) {
-    const { serve } = await import('./server.mjs')
-    const { url } = await serve(Number(process.env.PORT || 0), buildRunner(folder, 'report'))
+    const { serveSite } = await import('./site.mjs')
+    const { url } = await serveSite(Number(process.env.PORT || 0), folder)
     console.log('blood-web3d listening at ' + url)
     return
   }

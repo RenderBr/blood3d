@@ -1,0 +1,36 @@
+@import url('/engines.css');
+
+body { margin:auto; width:min(1440px,94vw); background:#0c0d14; }
+html:has(.site) { background:#0c0d14; }
+.site {
+  display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap;
+  min-height:88px; padding:20px 0; gap:16px; border:0;
+  font:600 14px/1.5 "Segoe UI",system-ui,sans-serif; letter-spacing:normal;
+}
+.site a { color:#afb2c9; text-decoration:none; }
+.site .brand { display:flex; align-items:center; gap:10px; color:white; font-size:20px; letter-spacing:-.7px; }
+.site nav { display:flex; align-items:center; gap:3px; margin:0 auto 0 16px; }
+.site nav a { padding:8px 13px; border-radius:8px; }
+.site nav a:hover { color:white; background:#1a1c2b; }
+.site nav a[aria-current] { color:#cec9ff; background:#272441; }
+.site a:focus-visible { outline:2px solid #bcb4ff; }
+.cinema .site { display:none; }
+@media(max-width:1100px) {
+  .site { gap:10px; }
+  .site nav { margin-left:0; }
+  .site nav a { padding:8px 9px; }
+}
+@media(max-width:960px) {
+  .site { padding:15px 0; }
+  .site nav { order:3; width:100%; justify-content:center; }
+  .site .engines { margin-left:auto; width:auto; }
+}
+@media(max-width:600px) {
+  .site { gap:10px 4px; }
+  .site .brand { font-size:16px; gap:5px; }
+  .site svg { width:23px; }
+  .site nav { justify-content:space-between; gap:0; }
+  .site nav a { font-size:clamp(10px,3.2vw,14px); padding:7px 1.4vw; }
+  .site .engines button { padding:7px 8px; flex:auto; font-size:12px; }
+  .site small { display:none; }
+}

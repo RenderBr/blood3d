@@ -6,22 +6,12 @@
   <title>Scene viewer · blood-web3d</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="stage.css">
-  <link rel="stylesheet" href="engines.css">
+  <link rel="stylesheet" href="/site.css">
   <script type="module">if (!location.search.includes('benchmark')) import('./stage.js')</script>
 </head>
 <body>
-  <header>
-    <svg width="30" height="27" viewBox="0 0 33 30" aria-hidden="true">
-      <path fill="#8982ff" d="M9 4H33L21 28Z"/><path fill="#ff754d" d="M0 26L12 2L24 26Z"/>
-    </svg>
-    <strong>blood-web3d</strong>
-    <span> / </span> Scene viewer
-    <small id="status">Loading scene…</small>
-    <div class="engines" role="group" aria-label="Renderer">
-      <button data-engine="blood" aria-pressed="true" disabled>blood-web3d</button>
-      <button data-engine="three" aria-pressed="false" disabled>Three.js</button>
-    </div>
-  </header>
+  <header class="site" data-page="/"><small id="status">Loading scene…</small></header>
+  <script src="/site.js"></script>
   <main>
     <section class="stage" aria-label="Scene viewport">
       <canvas aria-label="3D scene. Drag to orbit, scroll to zoom. Use arrow keys to rotate." tabindex="0"></canvas>
@@ -38,6 +28,6 @@
       <div class="line bottom"><span id="size"></span><span id="mesh"></span></div>
     </aside>
   </main>
-  <footer><span>Blood 0.0.30 &nbsp; / &nbsp; WebAssembly &nbsp; / &nbsp; WebGL2</span><a href="/depth">Depth demo ↗</a></footer>
+  <footer><span>Blood 0.0.30 &nbsp; / &nbsp; WebAssembly &nbsp; / &nbsp; WebGL2</span><a href="/street">Play Golden Hour →</a></footer>
 </body>
 </html>

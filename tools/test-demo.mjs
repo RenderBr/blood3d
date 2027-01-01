@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { chromium } from 'playwright'
+import { checkSite } from './check-site.mjs'
 
 const cwd = process.argv[2]
 if (!cwd) throw Error('Pass an extracted demo folder')
@@ -36,7 +37,9 @@ try {
       assert.deepEqual(errors, [])
     }
   }
-  console.log('Extracted demo passed on both renderers and both pages')
+  await checkSite(page, url)
+  assert.deepEqual(errors, [])
+  console.log('Extracted demo passed on both renderers')
 } finally {
   demo.kill()
   await browser.close()
