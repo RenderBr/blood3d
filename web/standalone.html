@@ -56,6 +56,9 @@ async function start() {
   const world = worldFromInstance(instance,scene)
   const renderer = makeRenderer(canvas,world)
   let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
+  // Moving frames may use the fast path, whose sphere detail depends on
+  // earlier frames. Still frames are exact, so a view always looks the same.
+  let moving = false, settle = 0
   function redraw() {
     if (!pending) pending = requestAnimationFrame(paint)
   }
@@ -67,27 +70,36 @@ async function start() {
         last = now
       }
       const camera = world.camera(canvas.width/canvas.height,pose)
-      renderer.draw(camera,ids)
+      renderer.draw(camera,ids,!spinning && !moving)
       document.body.dataset.frame = 'ready'
       if (spinning) redraw()
     } catch (err) { spin(false); fail(err) }
   }
   function spin(on) {
+    const changed = spinning !== on
     spinning = on
     last = 0
     pressed('spin',on)
-    if (on) redraw()
+    if (changed) redraw()
+  }
+  function still() {
+    clearTimeout(settle)
+    moving = false
+    redraw()
   }
   function move(yaw,pitch,factor=1) {
     pose[0] += yaw
     pose[1] = Math.max(-3,Math.min(3,pose[1]+pitch))
     pose[2] = Math.max(.2,Math.min(5,pose[2]*factor))
+    moving = true
+    clearTimeout(settle)
+    settle = setTimeout(still,120)
     redraw()
   }
   function reset() {
     spin(false)
     pose = [...poses.home]
-    redraw()
+    still()
   }
   function size() {
     const w = Math.max(1,canvas.clientWidth), h = Math.max(1,canvas.clientHeight)
@@ -132,6 +144,7 @@ async function start() {
   window.addEventListener('pageshow',size)
   window.addEventListener('pagehide',event => {
     if (!event.persisted) {
+      clearTimeout(settle)
       cancelAnimationFrame(pending)
       renderer.dispose()
       world.dispose()

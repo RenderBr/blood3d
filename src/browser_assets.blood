@@ -36,6 +36,583 @@ priv fn browser_template() -> str {
 </nav>
 <script type="application/json" id="scene">__SCENE__</script>
 <script type="module">
+// Compile immutable scene data once. Cameras, lighting and animation uniforms
+// remain live. Keep source order even when primitives overlap at the same depth.
+export const instanceStride = 23
+export const instanceLayout = [
+  ['basisX',0,4], ['basisY',4,4], ['basisZ',8,4], ['translation',12,4],
+  ['paint',16,4], ['identifier',20,3]
+]
+
+function instances(draws, start, end) {
+  const data = new Float32Array((end - start) * instanceStride)
+  for (let i = start; i < end; i++) {
+    const d = draws[i], offset = (i - start) * instanceStride
+    data.set(d.matrix, offset)
+    data.set(d.color, offset + 16)
+    data[offset + 19] = Number(d.unlit)
+    data.set(d.idColor, offset + 20)
+  }
+  return data
+}
+
+function merge(geometry, draws, start, end, stride) {
+  let floats = 0, count = 0
+  for (let i = start; i < end; i++) {
+    const mesh = geometry.get(draws[i].shape)
+    floats += mesh.vertices.length
+    count += mesh.indices.length
+  }
+  const vertices = new Float32Array(floats)
+  // WebGL2 reserves the largest index for primitive restart.
+  const indices = floats / stride > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+  let offset = 0, cursor = 0
+  for (let i = start; i < end; i++) {
+    const mesh = geometry.get(draws[i].shape)
+    const base = offset / stride
+    vertices.set(mesh.vertices, offset)
+    for (let j = 0; j < mesh.indices.length; j++) indices[cursor++] = base + mesh.indices[j]
+    offset += mesh.vertices.length
+  }
+  return { vertices, indices }
+}
+
+const equal = (a,b) => a === b || (a && b && a.length === b.length && a.every((x,i) => x === b[i]))
+function compatible(a,b) {
+  return a.unlit === b.unlit && equal(a.matrix,b.matrix) &&
+    equal(a.color,b.color) && equal(a.idColor,b.idColor)
+}
+
+export function compileDraws(world, draws) {
+  // Custom surfaces must explicitly guarantee that vertex data encodes all
+  // per-object state and that rebasing indices is safe for their shaders.
+  if (world.surface && !world.surface.mergeable) return { ...world, commands:draws }
+  const instanced = !world.surface
+  const geometry = instanced ? world.geometry : new Map()
+  const commands = []
+  let triangles = 0, bytes = 0
+  for (let i = 0; i < draws.length;) {
+    const first = draws[i]
+    let end = i + 1
+    while (end < draws.length && (instanced ? first.shape === draws[end].shape :
+      compatible(first, draws[end]))) end++
+    if (instanced) {
+      const data = instances(draws, i, end)
+      commands.push({ ...first, instances:data, count:end - i })
+      bytes += data.byteLength
+      triangles += world.geometry.get(first.shape).indices.length / 3 * (end - i)
+    } else {
+      const shape = commands.length
+      const mesh = end === i + 1 ? world.geometry.get(first.shape) :
+        merge(world.geometry, draws, i, end, world.surface.stride)
+      geometry.set(shape, mesh)
+      commands.push({ ...first, shape })
+      triangles += mesh.indices.length / 3
+      bytes += mesh.vertices.byteLength + mesh.indices.byteLength
+    }
+    i = end
+  }
+  return { ...world, geometry, commands, instanced,
+    batch: { strategy:instanced ? 'instanced' : 'merged', sourceDraws:draws.length,
+      draws:commands.length, triangles, bytes } }
+}
+
+// Color path for static primitive scenes. Flat faces are lit once on the CPU
+// and merged in world space, so a whole scene of boxes and planes takes one
+// draw call. Spheres are instanced caps that face the camera, tessellated for
+// their size on screen. Object IDs, clipped solids, unusual projections and
+// anything this file declines go through the exact path in world.js.
+
+
+const facetStride = 16, sphereStride = 52
+// Slices per cap. The reference sphere has 48 slices and 24 rings.
+export const levels = [8, 12, 16, 24, 32, 48, 64]
+// Error budget in pixels for a cap outline, about half the gap at an edge.
+export const outlineError = .1
+const maxVertices = 4e6
+
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+
+// Faces are grouped by the axis they point along, then sorted by position on
+// that axis. The ones facing the camera are then the tail of the bucket, with
+// the nearest plane first for early depth rejection. Coplanar front faces
+// share a bucket and keep their source order, which preserves depth ties.
+const directions = [
+  {axis:2,sign:1}, {axis:0,sign:1}, {axis:0,sign:-1}, {axis:2,sign:-1},
+  null, {axis:1,sign:1}, {axis:1,sign:-1}
+]
+const sloped = directions.indexOf(null)
+function bucketFor(x,y,z) {
+  const limit=1-1e-9
+  return z>limit ? 0 : x>limit ? 1 : x<-limit ? 2 : z<-limit ? 3 : y>limit ? 5 : y<-limit ? 6 : sloped
+}
+
+// Split a flat-shaded mesh into faces that share one normal. Returns null if
+// a normal varies inside a triangle or disagrees with its winding.
+function facesOf({vertices:p,indices}) {
+  const faces=new Map()
+  for (let t=0;t<indices.length;t+=3) {
+    const [i,j,k]=[indices[t]*6,indices[t+1]*6,indices[t+2]*6]
+    const at=q=>[p[q],p[q+1],p[q+2]], n=at(i+3)
+    if ([j,k].some(q=>at(q+3).some((x,r)=>x!==n[r]))) return null
+    const o=at(i), out=cross(at(j).map((x,r)=>x-o[r]),at(k).map((x,r)=>x-o[r]))
+    if (!(dot(out,n)>(1-1e-6)*Math.hypot(...out)*Math.hypot(...n))) return null
+    const key=n.join()
+    if (!faces.has(key)) faces.set(key,{normal:n,corners:new Set(),triangles:[]})
+    const face=faces.get(key)
+    for (let q=0;q<3;q++) face.corners.add(indices[t+q])
+    face.triangles.push(indices[t],indices[t+1],indices[t+2])
+  }
+  return [...faces.values()].map(f=>({...f,corners:[...f.corners]}))
+}
+
+export function compileFast(world, draws) {
+  if (world.surface || world.fast === false || world.cullFaces === false || !draws.length) return null
+  const light = world.scene.lighting
+  let vertices=0, spheres=0, triangles=0
+  const shapes=new Map()
+  for (const {shape,matrix:m} of draws) {
+    for (let i=0;i<16;i++) if (!Number.isFinite(m[i])) return null
+    if (m[3] || m[7] || m[11] || m[15]!==1) return null
+    if (shape==='sphere') { spheres++; continue }
+    if (shape!=='box' && shape!=='plane') return null
+    if (!shapes.has(shape)) {
+      const mesh=world.geometry.get(shape), faces=facesOf(mesh)
+      if (!faces) return null
+      shapes.set(shape,{mesh,faces})
+    }
+    const {mesh}=shapes.get(shape)
+    vertices+=mesh.vertices.length/6
+    // Planes show both sides. Give each side its own winding.
+    triangles+=mesh.indices.length/3*(shape==='plane' ? 2 : 1)
+  }
+  if (vertices > maxVertices) return null
+
+  const data=new ArrayBuffer(vertices*facetStride)
+  const xyz=new Float32Array(data), source=new Uint32Array(data)
+  const color=new Uint8Array(4), word=new Uint32Array(color.buffer)
+  color[3]=255
+  const corners=new Uint32Array(triangles*3), limits=new Float64Array(triangles)
+  const buckets=new Uint8Array(triangles), sizes=new Uint32Array(directions.length)
+  const instances=new ArrayBuffer(spheres*sphereStride)
+  const instanceFloats=new Float32Array(instances), instanceBytes=new Uint8Array(instances)
+  const balls=new Float64Array(spheres*4)
+  const solids=[]
+  const {ambient,directional,toward_light:[lx,ly,lz]}=light
+  let v=0, s=0, t=0
+  for (const d of draws) {
+    const m=d.matrix
+    const m0=m[0],m1=m[1],m2=m[2],m4=m[4],m5=m[5],m6=m[6],m8=m[8],m9=m[9],m10=m[10]
+    // Cofactors transform normals. They equal det * inverse transpose.
+    const ax=m5*m10-m6*m9, ay=m6*m8-m4*m10, az=m4*m9-m5*m8
+    const bx=m9*m2-m10*m1, by=m10*m0-m8*m2, bz=m8*m1-m9*m0
+    const cx=m1*m6-m2*m5, cy=m2*m4-m0*m6, cz=m0*m5-m1*m4
+    const det=m0*ax+m1*ay+m2*az
+    const la=Math.sqrt(m0*m0+m1*m1+m2*m2), lb=Math.sqrt(m4*m4+m5*m5+m6*m6), lc=Math.sqrt(m8*m8+m9*m9+m10*m10)
+    // Near-singular transforms have no usable normal. Leave them alone.
+    if (!(Math.abs(det) > 1e-6*la*lb*lc)) return null
+    const sign=det<0 ? -1 : 1
+    if (d.shape==='sphere') {
+      // A sphere is symmetric, so undo a reflection by negating one axis.
+      instanceFloats.set([m0*sign,m1*sign,m2*sign,m4,m5,m6,m8,m9,m10,m[12],m[13],m[14]],s*13)
+      instanceBytes.set([...d.color.map(x=>Math.round(x*255)),d.unlit ? 255 : 0],s*sphereStride+48)
+      // The Frobenius norm bounds the longest semi-axis of a sheared
+      // ellipsoid. Orthogonal axes give it exactly.
+      const square=la*la+lb*lb+lc*lc
+      const sheared=Math.abs(m0*m4+m1*m5+m2*m6)+Math.abs(m4*m8+m5*m9+m6*m10)+Math.abs(m0*m8+m1*m9+m2*m10) > 1e-5*square
+      balls.set([m[12],m[13],m[14],sheared ? Math.sqrt(square) : Math.max(la,lb,lc)],s*4)
+      s++
+      continue
+    }
+    const {mesh:{vertices:p},faces}=shapes.get(d.shape), base=v
+    for (let i=0;i<p.length;i+=6,v++) {
+      const x=p[i], y=p[i+1], z=p[i+2], q=v*4
+      xyz[q]=m0*x+m4*y+m8*z+m[12]
+      xyz[q+1]=m1*x+m5*y+m9*z+m[13]
+      xyz[q+2]=m2*x+m6*y+m10*z+m[14]
+    }
+    for (const {normal:[x,y,z],corners:used,triangles:list} of faces) {
+      let nx=sign*(ax*x+bx*y+cx*z), ny=sign*(ay*x+by*y+cy*z), nz=sign*(az*x+bz*y+cz*z)
+      const length=Math.sqrt(nx*nx+ny*ny+nz*nz)
+      nx/=length; ny/=length; nz/=length
+      const gain=d.unlit ? 1 : Math.pow(ambient+directional*Math.max(0,nx*lx+ny*ly+nz*lz),1/2.2)
+      for (let r=0;r<3;r++) color[r]=Math.round(Math.min(1,d.color[r]*gain)*255)
+      for (const i of used) source[(base+i)*4+3]=word[0]
+      for (let side=1;side>=(d.shape==='plane' ? -1 : 1);side-=2) {
+        const bucket=bucketFor(side*nx,side*ny,side*nz), axis=directions[bucket]
+        let limit=0
+        if (axis) {
+          limit=Infinity
+          for (const i of used) limit=Math.min(limit,axis.sign*xyz[(base+i)*4+axis.axis])
+        }
+        // A reflection reverses winding, and so does the back of a plane.
+        const j=side*sign>0 ? 1 : 2
+        for (let i=0;i<list.length;i+=3,t++) {
+          corners[t*3]=base+list[i]
+          corners[t*3+1]=base+list[i+j]
+          corners[t*3+2]=base+list[i+3-j]
+          limits[t]=limit
+          buckets[t]=bucket
+          sizes[bucket]++
+        }
+      }
+    }
+    if (d.shape==='box') {
+      const x=(Math.abs(m0)+Math.abs(m4)+Math.abs(m8))/2, y=(Math.abs(m1)+Math.abs(m5)+Math.abs(m9))/2
+      const z=(Math.abs(m2)+Math.abs(m6)+Math.abs(m10))/2
+      solids.push(m[12]-x,m[13]-y,m[14]-z,m[12]+x,m[13]+y,m[14]+z)
+    }
+  }
+  const indices=vertices>65535 ? new Uint32Array(triangles*3) : new Uint16Array(triangles*3)
+  // Store vertices in the order the sorted faces first use them.
+  const packed=new Uint32Array(vertices*4), moved=new Int32Array(vertices).fill(-1)
+  const members=Array.from(sizes,n=>new Uint32Array(n)), filled=new Uint32Array(sizes.length)
+  for (let i=0;i<triangles;i++) members[buckets[i]][filled[buckets[i]]++]=i
+  // Group positions that differ only by rounding, nearest plane first. Source
+  // order breaks ties. Both normally fit in one exact integer, which sorts far
+  // faster than a comparator.
+  const keys=limits.map(x=>-Math.round(x*16384))
+  let low=0, high=0
+  for (let i=0;i<triangles;i++) { low=Math.min(low,keys[i]); high=Math.max(high,keys[i]) }
+  const exact=(high-low+1)*triangles <= Number.MAX_SAFE_INTEGER
+  function sort(list) {
+    if (!exact) return list.sort((a,b)=>keys[a]-keys[b] || a-b)
+    const packedKeys=new Float64Array(list.length)
+    for (let n=0;n<list.length;n++) packedKeys[n]=(keys[list[n]]-low)*triangles+list[n]
+    packedKeys.sort()
+    for (let n=0;n<list.length;n++) list[n]=packedKeys[n]%triangles
+    return list
+  }
+  let cursor=0, placed=0
+  const ranges=members.map((member,index) => {
+    const first=cursor, list=directions[index] ? sort(member) : member
+    const visibleBelow=new Float64Array(list.length)
+    for (let n=0;n<list.length;n++) visibleBelow[n]=limits[list[n]]
+    for (let n=0;n<list.length;n++) for (let q=list[n]*3, end=q+3;q<end;q++) {
+      const from=corners[q]
+      if (moved[from]<0) {
+        for (let w=0;w<4;w++) packed[placed*4+w]=source[from*4+w]
+        moved[from]=placed++
+      }
+      indices[cursor++]=moved[from]
+    }
+    return {first,count:cursor-first,...directions[index],limits:visibleBelow}
+  })
+  const bounds=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]
+  for (let i=0;i<solids.length;i+=6) for (let k=0;k<3;k++) {
+    bounds[k]=Math.min(bounds[k],solids[i+k])
+    bounds[k+3]=Math.max(bounds[k+3],solids[i+k+3])
+  }
+  return {facets:packed,indices,ranges,instances,balls,solids:Float64Array.from(solids),bounds,
+    bytes:data.byteLength+indices.byteLength+instances.byteLength}
+}
+
+// Ring angles cover the visible cap. The shader scales them to the horizon.
+export function cap(slices) {
+  const rings=Math.ceil(slices/4), vertices=[0,1,0,1], indices=[]
+  // A polygon's mean radius falls short of its corners by two thirds of the
+  // gap at each edge. Match the mean outline of the 48-sided exact sphere, so
+  // a moving frame lines up with the settled one.
+  const mean=n=>1-(1-Math.cos(Math.PI/n))*2/3
+  const inflate=mean(48)/mean(slices)
+  vertices[3]=inflate
+  for (let j=1;j<=rings;j++) for (let i=0;i<slices;i++) {
+    const angle=2*Math.PI*i/slices, next=(i+1)%slices
+    vertices.push(j/rings,Math.cos(angle),Math.sin(angle),inflate)
+    const outer=1+(j-1)*slices, inner=outer-slices
+    if (j===1) indices.push(0,outer+i,outer+next)
+    else indices.push(inner+i,outer+i,outer+next,inner+i,outer+next,inner+next)
+  }
+  return {vertices:new Float32Array(vertices),indices:new Uint16Array(indices)}
+}
+
+// Radius in pixels up to which each level stays within the outline error.
+const radii = levels.map(s => 4*outlineError*(s/Math.PI)**2)
+export function levelFor(pixels) {
+  let i=0
+  while (i<levels.length-1 && radii[i]<pixels) i++
+  return i
+}
+
+// The visible part of a bucket is where the eye lies in front of the plane.
+function firstVisible({limits},d) {
+  const limit=d+1e-4*(1+Math.abs(d))
+  let low=0, high=limits.length
+  while (low<high) {
+    const mid=(low+high)>>1
+    if (limits[mid]<limit) high=mid
+    else low=mid+1
+  }
+  return low*3
+}
+
+function insideAny(boxes,x,y,z,pad) {
+  for (let i=0;i<boxes.length;i+=6) {
+    if (x>boxes[i]-pad && x<boxes[i+3]+pad && y>boxes[i+1]-pad && y<boxes[i+4]+pad &&
+        z>boxes[i+2]-pad && z<boxes[i+5]+pad) return true
+  }
+  return false
+}
+
+// Resolve what one camera can see. Returns false if a solid might cross the
+// near plane, where the two-sided API shows its inside.
+export function makeSelector(plan) {
+  const {balls,solids,bounds,ranges}=plan
+  const count=balls.length/4
+  const assigned=new Int8Array(count).fill(-1)
+  const state={eye:new Float32Array(3),viewProjection:new Float32Array(16),
+    spans:new Int32Array(2*directions.length),spanCount:0,assigned,changed:false}
+  state.select=function(camera,height) {
+    const near=cullNear(camera), v=camera.view, p=camera.projection
+    if (!(near>0)) return false
+    // Three unit columns and a determinant of one make a rigid view, so the
+    // transpose inverts it.
+    for (let c=0;c<12;c+=4) if (Math.abs(v[c]*v[c]+v[c+1]*v[c+1]+v[c+2]*v[c+2]-1)>1e-4) return false
+    const det=v[0]*(v[5]*v[10]-v[6]*v[9])-v[4]*(v[1]*v[10]-v[2]*v[9])+v[8]*(v[1]*v[6]-v[2]*v[5])
+    if (Math.abs(det-1)>1e-4) return false
+    const x=-(v[0]*v[12]+v[1]*v[13]+v[2]*v[14])
+    const y=-(v[4]*v[12]+v[5]*v[13]+v[6]*v[14])
+    const z=-(v[8]*v[12]+v[9]*v[13]+v[10]*v[14])
+    // Distance from the eye to the farthest corner of the near plane.
+    const reach=near*1.001*Math.sqrt(1+((1+Math.abs(p[8]))/p[0])**2+((1+Math.abs(p[9]))/p[5])**2)+1e-5
+    if (x>bounds[0]-reach && x<bounds[3]+reach && y>bounds[1]-reach && y<bounds[4]+reach &&
+        z>bounds[2]-reach && z<bounds[5]+reach && insideAny(solids,x,y,z,reach)) return false
+    const half=p[5]*height/2
+    state.changed=false
+    for (let i=0;i<count;i++) {
+      const k=i*4, r=balls[k+3]
+      const dx=balls[k]-x, dy=balls[k+1]-y, dz=balls[k+2]-z
+      if (dx*dx+dy*dy+dz*dz <= (r+reach)*(r+reach)) return false
+      const depth=-(v[2]*balls[k]+v[6]*balls[k+1]+v[10]*balls[k+2]+v[14])-r
+      const level=depth<=0 ? (depth+2*r<=0 ? 0 : levels.length-1) : levelFor(half*r/depth)
+      // Keep a level that is one step finer than needed to avoid flicker
+      // and repeated uploads at a threshold.
+      if (assigned[i]!==level && assigned[i]!==level+1) {
+        assigned[i]=level
+        state.changed=true
+      }
+    }
+    const spans=state.spans
+    let n=0
+    for (let i=0;i<ranges.length;i++) {
+      const range=ranges[i]
+      if (!range.count) continue
+      const end=range.first+range.count
+      const start=range.first+(range.sign ?
+        firstVisible(range,range.sign*(range.axis===0 ? x : range.axis===1 ? y : z)) : 0)
+      if (start===end) continue
+      if (n && spans[2*n-1]===start) spans[2*n-1]=end
+      else { spans[2*n]=start; spans[2*n+1]=end; n++ }
+    }
+    state.spanCount=n
+    state.eye[0]=x; state.eye[1]=y; state.eye[2]=z
+    // cullNear has already established the zeros of a perspective matrix.
+    const o=state.viewProjection
+    for (let c=0;c<16;c+=4) {
+      const w=v[c+2]
+      o[c]=p[0]*v[c]+p[8]*w
+      o[c+1]=p[5]*v[c+1]+p[9]*w
+      o[c+2]=p[10]*w
+      o[c+3]=-w
+    }
+    o[12]+=p[12]; o[13]+=p[13]; o[14]+=p[14]
+    return true
+  }
+  return state
+}
+
+const facetShaders = {
+  vertexShader:`precision highp float;
+in vec3 position;
+in vec4 paint;
+uniform mat4 viewProjection;
+out vec4 color;
+void main() {
+  color = paint;
+  gl_Position = viewProjection * vec4(position, 1.);
+}`,
+  fragmentShader:`precision highp float;
+in vec4 color;
+out vec4 pixel;
+void main() { pixel = color; }`
+}
+
+// point is (ring, cos, sin, inflation). Spheres need no stored normals: the
+// fragment recovers the exact one from its position across the cap. Values
+// constant over an instance stay smooth, because flat varyings are emulated
+// with a geometry shader on Direct3D.
+const sphereShaders = {
+  vertexShader:`precision highp float;
+in vec4 point;
+in vec3 axisX, axisY, axisZ, center;
+in vec4 paint;
+uniform mat4 viewProjection;
+uniform vec3 eye;
+out vec3 across, toward;
+out vec2 disc;
+out vec4 material;
+void main() {
+  vec3 cx = cross(axisY, axisZ), cy = cross(axisZ, axisX), cz = cross(axisX, axisY);
+  vec3 e = eye - center;
+  vec3 local = vec3(dot(cx, e), dot(cy, e), dot(cz, e)) / dot(axisX, cx);
+  float d = length(local);
+  vec3 w = local / d;
+  float s = w.z < 0. ? -1. : 1.;
+  float a = -1. / (s + w.z), b = w.x * w.y * a;
+  vec3 u = vec3(1. + s * w.x * w.x * a, s * b, -s * w.x);
+  vec3 v = vec3(b, s + w.y * w.y * a, -w.y);
+  float angle = point.x * acos(1. / d);
+  disc = point.yz * sin(angle) * point.w;
+  vec3 side = u * disc.x + v * disc.y;
+  mat3 cofactor = mat3(cx, cy, cz);
+  // Normalizing by the facing direction keeps tiny spheres in range.
+  float unit = 1. / length(cofactor * w);
+  across = cofactor * side * unit;
+  toward = cofactor * w * unit;
+  material = paint;
+  vec3 p = side + w * cos(angle) * point.w;
+  gl_Position = viewProjection * vec4(mat3(axisX, axisY, axisZ) * p + center, 1.);
+}`,
+  fragmentShader:`precision highp float;
+in vec3 across, toward;
+in vec2 disc;
+in vec4 material;
+uniform vec3 towardLight;
+uniform vec2 intensity;
+out vec4 pixel;
+void main() {
+  vec3 normal = across + toward * sqrt(max(0., 1. - dot(disc, disc)));
+  float light = intensity.x + intensity.y * max(0., dot(normalize(normal), towardLight));
+  pixel = vec4(material.rgb * (material.a > .5 ? 1. : pow(light, 1./2.2)), 1.);
+}`
+}
+
+export function makeFast(gl, world, draws) {
+  const plan=compileFast(world,draws)
+  if (!plan) return null
+  const selector=makeSelector(plan), {assigned}=selector
+  const buffers=[], arrays=[], programs=[]
+  const buffer=(target,data,usage=gl.STATIC_DRAW)=>{
+    const b=gl.createBuffer()
+    buffers.push(b)
+    gl.bindBuffer(target,b)
+    gl.bufferData(target,data,usage)
+    return b
+  }
+  const vertexArray=()=>{
+    const a=gl.createVertexArray()
+    arrays.push(a)
+    gl.bindVertexArray(a)
+    return a
+  }
+  const build=shaders=>{
+    const p=programFor(gl,shaders)
+    programs.push(p)
+    gl.useProgram(p)
+    return [p,name=>gl.getUniformLocation(p,name)]
+  }
+  function attribute(program,name,size,type,stride,offset,divisor=0) {
+    const a=gl.getAttribLocation(program,name)
+    gl.enableVertexAttribArray(a)
+    gl.vertexAttribPointer(a,size,type,type===gl.UNSIGNED_BYTE,stride,offset)
+    if (divisor) gl.vertexAttribDivisor(a,divisor)
+  }
+
+  let facets=null
+  const indexType=plan.indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
+  const indexBytes=plan.indices.BYTES_PER_ELEMENT
+  if (plan.indices.length) {
+    const [program,uniform]=build(facetShaders)
+    const vao=vertexArray()
+    buffer(gl.ARRAY_BUFFER,plan.facets)
+    attribute(program,'position',3,gl.FLOAT,facetStride,0)
+    attribute(program,'paint',4,gl.UNSIGNED_BYTE,facetStride,12)
+    buffer(gl.ELEMENT_ARRAY_BUFFER,plan.indices)
+    facets={program,vao,matrix:uniform('viewProjection')}
+  }
+
+  let round=null
+  const tiers=levels.map(()=>null)
+  const words=new Uint32Array(plan.instances), scratch=new Uint32Array(words.length)
+  if (words.length) {
+    const [program,uniform]=build(sphereShaders)
+    const light=world.scene.lighting
+    gl.uniform3fv(uniform('towardLight'),light.toward_light)
+    gl.uniform2f(uniform('intensity'),light.ambient,light.directional)
+    round={program,matrix:uniform('viewProjection'),eye:uniform('eye')}
+  }
+  function tier(i) {
+    if (tiers[i]) return tiers[i]
+    const mesh=cap(levels[i]), {program}=round, vao=vertexArray()
+    buffer(gl.ARRAY_BUFFER,mesh.vertices)
+    attribute(program,'point',4,gl.FLOAT,16,0)
+    buffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices)
+    const data=buffer(gl.ARRAY_BUFFER,plan.instances.byteLength,gl.DYNAMIC_DRAW)
+    for (const [j,name] of ['axisX','axisY','axisZ','center'].entries()) attribute(program,name,3,gl.FLOAT,sphereStride,12*j,1)
+    attribute(program,'paint',4,gl.UNSIGNED_BYTE,sphereStride,48,1)
+    return tiers[i]={vao,data,indices:mesh.indices.length,count:0}
+  }
+  function assign() {
+    for (let i=0;i<levels.length;i++) {
+      let n=0
+      for (let j=0;j<assigned.length;j++) {
+        if (assigned[j]!==i) continue
+        for (let k=0;k<13;k++) scratch[n*13+k]=words[j*13+k]
+        n++
+      }
+      if (!n && !tiers[i]) continue
+      const t=tier(i)
+      t.count=n
+      if (!n) continue
+      gl.bindBuffer(gl.ARRAY_BUFFER,t.data)
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,scratch,0,n*13)
+    }
+  }
+  gl.bindVertexArray(null)
+
+  const stats={calls:0,triangles:0}
+  // The caller clears, sets the viewport and enables back-face culling.
+  // Returns false to decline a camera.
+  function prepare(camera,height) { return selector.select(camera,height) }
+  function draw() {
+    if (selector.changed) assign()
+    stats.calls=stats.triangles=0
+    if (facets && selector.spanCount) {
+      const {spans,spanCount}=selector
+      gl.useProgram(facets.program)
+      gl.uniformMatrix4fv(facets.matrix,false,selector.viewProjection)
+      gl.bindVertexArray(facets.vao)
+      for (let i=0;i<spanCount;i++) {
+        const first=spans[2*i], n=spans[2*i+1]-first
+        gl.drawElements(gl.TRIANGLES,n,indexType,first*indexBytes)
+        stats.triangles+=n/3
+      }
+      stats.calls+=spanCount
+    }
+    if (round) {
+      gl.useProgram(round.program)
+      gl.uniformMatrix4fv(round.matrix,false,selector.viewProjection)
+      gl.uniform3fv(round.eye,selector.eye)
+      for (let i=0;i<tiers.length;i++) {
+        const t=tiers[i]
+        if (!t || !t.count) continue
+        gl.bindVertexArray(t.vao)
+        gl.drawElementsInstanced(gl.TRIANGLES,t.indices,gl.UNSIGNED_SHORT,0,t.count)
+        stats.calls++
+        stats.triangles+=t.indices/3*t.count
+      }
+    }
+  }
+  function dispose() {
+    for (const a of arrays) gl.deleteVertexArray(a)
+    for (const b of buffers) gl.deleteBuffer(b)
+    for (const p of programs) gl.deleteProgram(p)
+  }
+  return {prepare,draw,dispose,stats,bytes:plan.bytes}
+}
+
+
 export const rgb = value => [(value >> 16) & 255, (value >> 8) & 255, value & 255].map(x => x / 255)
 export const hex = value => '#' + value.toString(16).padStart(6, '0')
 export const poses = {
@@ -81,6 +658,8 @@ export function worldFromInstance(instance, report) {
     const v = alloc(n * 4), i = alloc(m * 2)
     if (e.mesh(kind, v, n, i, m) !== sizes) throw new Error('Mesh size changed')
     geometry.set(name, {
+      // Only the built-in solid meshes guarantee outward-facing winding.
+      halfExtent: name === 'sphere' ? 1 : name === 'box' ? .5 : null,
       vertices: new Float32Array(e.memory.buffer, v, n).slice(),
       indices: new Uint16Array(e.memory.buffer, i, m).slice()
     })
@@ -118,10 +697,15 @@ export function drawsFor(scene) {
 }
 
 export const contextOptions = { alpha: false, depth: true, antialias: false, stencil: false }
-export function context(canvas) {
-  const gl = canvas.getContext('webgl2', contextOptions)
+export function context(canvas, antialias = false) {
+  const gl = canvas.getContext('webgl2', { ...contextOptions, antialias })
   if (!gl || !gl.getParameter(gl.DEPTH_BITS)) throw new Error('WebGL2 with depth required')
   gl.disable(gl.DITHER)
+  // Direct3D takes flat varyings from the first vertex and WebGL from the
+  // last, which ANGLE emulates with a geometry shader. Our flat values are
+  // equal across each triangle, so either vertex gives the same image.
+  const provoking = gl.getExtension('WEBGL_provoking_vertex')
+  provoking?.provokingVertexWEBGL(provoking.FIRST_VERTEX_CONVENTION_WEBGL)
   return gl
 }
 export function backend(gl) {
@@ -134,20 +718,41 @@ export const vertexShader = `
 precision highp float;
 in vec3 position;
 in vec3 normal;
-uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
+uniform mat4 viewMatrix, projectionMatrix;
+#ifdef INSTANCED
+in vec4 basisX, basisY, basisZ, translation, paint;
+in vec3 identifier;
+uniform bool ids;
+flat out vec4 material;
+#else
+uniform mat4 modelMatrix;
+#endif
 out vec3 worldNormal;
 void main() {
+#ifdef INSTANCED
+  mat4 modelMatrix = mat4(basisX, basisY, basisZ, translation);
+  material = ids ? vec4(identifier, 1.) : paint;
+#endif
   worldNormal = transpose(inverse(mat3(modelMatrix))) * normal;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }`
 export const fragmentShader = `
 precision highp float;
 in vec3 worldNormal;
-uniform vec3 tint, towardLight;
-uniform vec2 intensity;
+uniform vec3 towardLight;
+#ifdef INSTANCED
+flat in vec4 material;
+#else
+uniform vec3 tint;
 uniform bool unlit;
+#endif
+uniform vec2 intensity;
 out vec4 pixel;
 void main() {
+#ifdef INSTANCED
+  bool unlit = material.a > .5;
+  vec3 tint = material.rgb;
+#endif
   if (unlit) {
     pixel = vec4(tint, 1.0);
   } else {
@@ -156,9 +761,15 @@ void main() {
   }
 }`
 
-function programFor(gl) {
+export function shadersFor(world) {
+  if (world.surface) return world.surface
+  const prefix = world.instanced ? '#define INSTANCED\n' : ''
+  return { vertexShader:prefix + vertexShader, fragmentShader:prefix + fragmentShader }
+}
+
+export function programFor(gl, shaders = { vertexShader, fragmentShader }) {
   const program = gl.createProgram()
-  for (const [type, source] of [[gl.VERTEX_SHADER, vertexShader], [gl.FRAGMENT_SHADER, fragmentShader]]) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, shaders.vertexShader], [gl.FRAGMENT_SHADER, shaders.fragmentShader]]) {
     const shader = gl.createShader(type)
     gl.shaderSource(shader, '#version 300 es\n' + source)
     gl.compileShader(shader)
@@ -171,13 +782,63 @@ function programFor(gl) {
   return program
 }
 
+// Compute one conservative world bound for a static run. A reflected or
+// singular transform, open mesh or non-affine transform stays double-sided.
+export function solidBounds(mesh, command) {
+  const radius = mesh.halfExtent
+  if (!radius) return null
+  const m = command.instances ?? command.matrix
+  const min = [Infinity,Infinity,Infinity], max = [-Infinity,-Infinity,-Infinity]
+  for (let i=0;i<m.length;i+=instanceStride) {
+    const det = m[i]*(m[i+5]*m[i+10]-m[i+6]*m[i+9]) -
+      m[i+4]*(m[i+1]*m[i+10]-m[i+2]*m[i+9]) + m[i+8]*(m[i+1]*m[i+6]-m[i+2]*m[i+5])
+    if (!(det>0) || m[i+3] || m[i+7] || m[i+11] || m[i+15]!==1) return null
+    for(let axis=0;axis<3;axis++) {
+      const k=i+axis
+      const r=radius*(Math.abs(m[k])+Math.abs(m[k+4])+Math.abs(m[k+8]))
+      min[axis]=Math.min(min[axis],m[k+12]-r)
+      max[axis]=Math.max(max[axis],m[k+12]+r)
+    }
+  }
+  return {min,max}
+}
+
+// Reject back faces only when the entire closed batch is beyond the near
+// plane. Clipping through a solid exposes its interior in the two-sided API.
+export function cullNear({view:v,projection:p}) {
+  if (!(p[0]>0 && p[5]>0 && p[11]===-1 && p[15]===0) ||
+      p[1] || p[2] || p[3] || p[4] || p[6] || p[7]) return false
+  const det = v[0]*(v[5]*v[10]-v[6]*v[9]) -
+    v[4]*(v[1]*v[10]-v[2]*v[9]) + v[8]*(v[1]*v[6]-v[2]*v[5])
+  if (!(det>0) || v[3] || v[7] || v[11] || v[15]!==1) return false
+  return p[14]/(p[10]-1)
+}
+
+export function canCullFaces(box,v,near) {
+  if (!box || !(near>0)) return false
+  let z=v[14], magnitude=Math.abs(z)
+  for(let i=0;i<3;i++) {
+    const a=v[i*4+2], term=a*(a>0 ? box.max[i] : box.min[i])
+    z+=term
+    magnitude+=Math.abs(term)
+  }
+  return z < -near-1e-5*(1+magnitude)
+}
+
 export function makeRenderer(canvas, world, draws = drawsFor(world.scene)) {
-  const gl = context(canvas)
-  const program = programFor(gl)
+  const gl = context(canvas, world.surface?.antialias)
+  // A single instance needs no per-instance stream. Reuse the ordinary
+  // uniform shader for these draws without reordering the compiled plan.
+  const source = world.commands ?? draws
+  const instanced = world.instanced && source.some(d => d.count > 1)
+  const cullSolids = world.instanced && world.cullFaces !== false
+  const mixed = instanced && source.some(d => d.count === 1)
+  const program = programFor(gl, shadersFor({...world, instanced}))
   const uniform = name => gl.getUniformLocation(program, name)
   const view = uniform('viewMatrix'), projection = uniform('projectionMatrix')
-  const model = uniform('modelMatrix'), tint = uniform('tint'), unlit = uniform('unlit')
+  const idPass = uniform('ids')
   gl.useProgram(program)
+  const surface = world.surface?.bind(gl, program)
   gl.disable(gl.CULL_FACE)
   gl.disable(gl.BLEND)
   gl.depthMask(true)
@@ -187,48 +848,171 @@ export function makeRenderer(canvas, world, draws = drawsFor(world.scene)) {
   const clear = rgb(light.background)
   gl.uniform3fv(uniform('towardLight'), light.toward_light)
   gl.uniform2f(uniform('intensity'), light.ambient, light.directional)
+  const single = mixed ? programFor(gl) : program
+  const location = name => gl.getUniformLocation(single,name)
+  const singleView = location('viewMatrix'), singleProjection = location('projectionMatrix')
+  const singleModel = location('modelMatrix'), singleTint = location('tint'), singleUnlit = location('unlit')
+  if (mixed) {
+    gl.useProgram(single)
+    gl.uniform3fv(location('towardLight'), light.toward_light)
+    gl.uniform2f(location('intensity'), light.ambient, light.directional)
+    gl.useProgram(program)
+  }
   const meshes = new Map()
   for (const [shape, {vertices, indices}] of world.geometry) {
-    const vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer()
-    gl.bindVertexArray(vao)
+    const vbo = gl.createBuffer(), ibo = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
-    for (const [name, offset] of [['position', 0], ['normal', 12]]) {
-      const attribute = gl.getAttribLocation(program, name)
-      gl.enableVertexAttribArray(attribute)
-      gl.vertexAttribPointer(attribute, 3, gl.FLOAT, false, 24, offset)
-    }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo)
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW)
-    meshes.set(shape, { vao, vbo, ibo, count: indices.length })
+    meshes.set(shape, { vbo, ibo, count:indices.length, type:indices instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT })
   }
-  function draw(camera, ids = false) {
-    gl.viewport(0, 0, canvas.width, canvas.height)
-    gl.clearColor(...(ids ? [0, 0, 0] : clear), 1)
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    gl.uniformMatrix4fv(view, false, camera.view)
-    gl.uniformMatrix4fv(projection, false, camera.projection)
-    for (const d of draws) {
-      const mesh = meshes.get(d.shape)
-      gl.bindVertexArray(mesh.vao)
-      gl.uniformMatrix4fv(model, false, d.matrix)
-      gl.uniform3fv(tint, ids ? d.idColor : d.color)
-      gl.uniform1i(unlit, ids || d.unlit)
-      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0)
+  function layout(attributes, stride, divisor, shader = program) {
+    for (const [name, offset, size] of attributes) {
+      const attribute = gl.getAttribLocation(shader, name)
+      gl.enableVertexAttribArray(attribute)
+      gl.vertexAttribPointer(attribute, size, gl.FLOAT, false, 4 * stride, 4 * offset)
+      if (divisor) gl.vertexAttribDivisor(attribute, divisor)
     }
   }
+  const arrays = new Map()
+  const commands = source.map(d => {
+    const mesh = meshes.get(d.shape)
+    const batch = instanced && d.count > 1
+    const shader = batch ? program : single
+    const bounds = cullSolids ? solidBounds(world.geometry.get(d.shape), d) : null
+    const key = batch ? d.instances : mesh
+    if (arrays.has(key)) return { d, mesh, batch, bounds, vao:arrays.get(key).vao }
+    const vao = gl.createVertexArray()
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo)
+    layout(world.surface?.attributes ?? [['position',0,3], ['normal',3,3]], world.surface?.stride ?? 6, 0, shader)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo)
+    const buffer = batch ? gl.createBuffer() : null
+    if (buffer) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+      gl.bufferData(gl.ARRAY_BUFFER, d.instances, gl.STATIC_DRAW)
+      layout(instanceLayout, instanceStride, 1)
+    }
+    arrays.set(key, { vao, buffer })
+    return { d, mesh, batch, bounds, vao }
+  })
+  const stats = { direct:commands.filter(c=>!c.batch).length, calls:commands.length, triangles:commands.reduce((n,{mesh,d}) =>
+    n + mesh.count / 3 * (d.count ?? 1), 0) }
+  const fast = makeFast(gl, world, draws)
+  const exactStats = { direct:stats.direct, calls:stats.calls, triangles:stats.triangles, path:'exact' }
+  const select = world.selectRanges
+  const multi = select && gl.getExtension('WEBGL_multi_draw')
+  let counts = new Int32Array(0), offsets = new Int32Array(0)
+  let width = 0, height = 0, cleared = null, culled = false
+  // Object IDs and settled or saved frames use the exact path, which shares
+  // its vertex math with the reference renderer. Other frames may take the
+  // fast path. It differs by isolated pixels along edges.
+  function draw(camera, ids = false, exact = false) {
+    if (width !== canvas.width || height !== canvas.height) {
+      width = canvas.width
+      height = canvas.height
+      gl.viewport(0, 0, width, height)
+    }
+    if (cleared !== ids) {
+      cleared = ids
+      gl.clearColor(...(ids ? [0, 0, 0] : clear), 1)
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    if (fast) {
+      if (!ids && !exact && fast.prepare(camera, height)) {
+        if (!culled) gl.enable(gl.CULL_FACE)
+        culled = true
+        fast.draw()
+        stats.calls = fast.stats.calls
+        stats.triangles = fast.stats.triangles
+        stats.direct = 0
+        stats.path = 'fast'
+        return
+      }
+      Object.assign(stats, exactStats)
+      if (culled) gl.disable(gl.CULL_FACE)
+      culled = false
+      gl.useProgram(program)
+    }
+    gl.uniformMatrix4fv(view, false, camera.view)
+    gl.uniformMatrix4fv(projection, false, camera.projection)
+    surface?.update(camera)
+    if (instanced) gl.uniform1i(idPass, ids)
+    // Keep ID rasterization double-sided, including depth ties on silhouettes.
+    const near = cullSolids && !ids && cullNear(camera)
+    let active = program, culling = false
+    if (mixed) {
+      gl.useProgram(single)
+      gl.uniformMatrix4fv(singleView,false,camera.view)
+      gl.uniformMatrix4fv(singleProjection,false,camera.projection)
+      active = single
+    }
+    for (const {d,mesh,vao,batch,bounds} of commands) {
+      const shader = batch ? program : single
+      if (active !== shader) {
+        gl.useProgram(shader)
+        active = shader
+      }
+      const cull = canCullFaces(bounds,camera.view,near)
+      if (cull !== culling) {
+        if (cull) gl.enable(gl.CULL_FACE)
+        else gl.disable(gl.CULL_FACE)
+        culling = cull
+      }
+      gl.bindVertexArray(vao)
+      if (batch) {
+        gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.type, 0, d.count)
+        continue
+      }
+      if (singleModel) gl.uniformMatrix4fv(singleModel, false, d.matrix)
+      if (singleTint) gl.uniform3fv(singleTint, ids ? d.idColor : d.color)
+      if (singleUnlit) gl.uniform1i(singleUnlit, ids || d.unlit)
+      if (select) {
+        const selection = select(camera, canvas.height)
+        const {ranges,triangles} = selection
+        stats.calls = ranges.length
+        stats.triangles = triangles
+        stats.selection = selection
+        const stride = mesh.type === gl.UNSIGNED_INT ? 4 : 2
+        if (multi && ranges.length) {
+          if (counts.length < ranges.length) {
+            counts = new Int32Array(ranges.length * 2)
+            offsets = new Int32Array(counts.length)
+          }
+          for (let i=0; i<ranges.length; i++) {
+            counts[i] = ranges[i].count
+            offsets[i] = ranges[i].first * stride
+          }
+          multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, mesh.type, offsets, 0, ranges.length)
+        } else {
+          for (const range of ranges) gl.drawElements(gl.TRIANGLES, range.count, mesh.type, range.first*stride)
+        }
+        stats.submissions = multi && ranges.length ? 1 : ranges.length
+      } else gl.drawElements(gl.TRIANGLES, mesh.count, mesh.type, 0)
+    }
+    if (culling) gl.disable(gl.CULL_FACE)
+    if (active !== program) gl.useProgram(program)
+  }
   function dispose() {
+    fast?.dispose()
+    surface?.dispose()
     gl.bindVertexArray(null)
+    for (const {vao,buffer} of arrays.values()) {
+      gl.deleteVertexArray(vao)
+      if (buffer) gl.deleteBuffer(buffer)
+    }
+    arrays.clear()
     for (const m of meshes.values()) {
-      gl.deleteVertexArray(m.vao)
       gl.deleteBuffer(m.vbo)
       gl.deleteBuffer(m.ibo)
     }
     meshes.clear()
     gl.useProgram(null)
+    if (mixed) gl.deleteProgram(single)
     gl.deleteProgram(program)
   }
-  return { gl, draws, draw, dispose, meshCount: meshes.size }
+  return { gl, draws, stats, fast:!!fast, selectRanges:select, draw, dispose, meshCount: meshes.size }
 }
 
 export function readPixels(gl) {
@@ -272,6 +1056,9 @@ async function start() {
   const world = worldFromInstance(instance,scene)
   const renderer = makeRenderer(canvas,world)
   let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
+  // Moving frames may use the fast path, whose sphere detail depends on
+  // earlier frames. Still frames are exact, so a view always looks the same.
+  let moving = false, settle = 0
   function redraw() {
     if (!pending) pending = requestAnimationFrame(paint)
   }
@@ -283,27 +1070,36 @@ async function start() {
         last = now
       }
       const camera = world.camera(canvas.width/canvas.height,pose)
-      renderer.draw(camera,ids)
+      renderer.draw(camera,ids,!spinning && !moving)
       document.body.dataset.frame = 'ready'
       if (spinning) redraw()
     } catch (err) { spin(false); fail(err) }
   }
   function spin(on) {
+    const changed = spinning !== on
     spinning = on
     last = 0
     pressed('spin',on)
-    if (on) redraw()
+    if (changed) redraw()
+  }
+  function still() {
+    clearTimeout(settle)
+    moving = false
+    redraw()
   }
   function move(yaw,pitch,factor=1) {
     pose[0] += yaw
     pose[1] = Math.max(-3,Math.min(3,pose[1]+pitch))
     pose[2] = Math.max(.2,Math.min(5,pose[2]*factor))
+    moving = true
+    clearTimeout(settle)
+    settle = setTimeout(still,120)
     redraw()
   }
   function reset() {
     spin(false)
     pose = [...poses.home]
-    redraw()
+    still()
   }
   function size() {
     const w = Math.max(1,canvas.clientWidth), h = Math.max(1,canvas.clientHeight)
@@ -348,6 +1144,7 @@ async function start() {
   window.addEventListener('pageshow',size)
   window.addEventListener('pagehide',event => {
     if (!event.persisted) {
+      clearTimeout(settle)
       cancelAnimationFrame(pending)
       renderer.dispose()
       world.dispose()
