@@ -1,6 +1,6 @@
 {
   "name": "blood-web3d",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A Three.js alternative written in Blood. Build interactive 3D scenes and export them as standalone HTML files.",
   "license": "MIT",
   "engines": { "node": ">=20" },

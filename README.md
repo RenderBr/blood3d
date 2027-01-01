@@ -13,7 +13,7 @@ With [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) ins
 ```sh
 blood new gallery
 cd gallery
-blood pkg add github:RenderBr/blood3d@v0.1.2
+blood pkg add github:RenderBr/blood3d@v0.1.3
 ```
 
 Already have a Blood project? Run just the last command. Keep your own namespace and give the calling application filesystem access to write the file.
@@ -49,6 +49,8 @@ blood run
 Open **`scene.html`** in a WebGL2 browser. Drag or press the arrow keys to orbit. Scroll to zoom. **Orbit** rotates the camera automatically, **Reset** restores the authored view, and **IDs** gives each mesh a distinct color.
 
 Edit `main.blood`, rerun `blood run`, and refresh the tab. After the initial install, `blood run --offline --frozen` works without a connection. Commit `package.blood` and `package.lock` with your application.
+
+**New in 0.1.3** — The viewer batches compatible objects and adjusts sphere detail while the camera moves. It restores full detail when you stop and always uses full detail for object IDs. Rebuild previously exported HTML files with the updated package to pick up these changes.
 
 ### What runs where
 
@@ -88,7 +90,7 @@ Use Node.js 24, npm, Git, Blood 0.0.30, Clang with the wasm32 target, and `wasm-
 
 ```sh
 npm init -y
-npm install --save-dev "github:RenderBr/blood3d#v0.1.2"
+npm install --save-dev "github:RenderBr/blood3d#v0.1.3"
 cd node_modules/blood-web3d
 blood pkg fetch --frozen
 cd ../..
@@ -130,7 +132,7 @@ The `placements` rules position the ball. The separate `supports` assertion chec
 
 ### Add a canvas to your app
 
-This example uses Vite to bundle the browser module. If you already have a bundler, use its public assets directory for the Wasm file. The build helper and browser module below use the file paths shipped in v0.1.2.
+This example uses Vite to bundle the browser module. If you already have a bundler, use its public assets directory for the Wasm file. The build helper and browser module below use the file paths shipped in v0.1.3.
 
 Create **`build.mjs`** in your app root.
 
@@ -202,7 +204,7 @@ For automated tests, `validate` exits with code 1 when a scene assertion fails. 
 - [Nested transforms](examples/nested/scene.blood) shows how groups affect child meshes.
 - [Camera framing](examples/framed/scene.blood) fits a group with a fixed margin.
 - [Agent skill](skills/blood-web3d/SKILL.md) and [JSON schema](schemas/report-v1.json) support automated scene editing.
-- [Performance measurements](BENCHMARK.md) describe the Three.js comparisons and which results apply to the development build.
+- [Performance measurements](BENCHMARK.md#fast-path) compare the renderer with Three.js across scene sizes and include a tuned Three.js baseline.
 
 ## Develop the package
 

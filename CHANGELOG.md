@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.3 — Faster WebGL2 rendering
+
+- Standalone HTML exports now use the optimized renderer automatically. It batches compatible draws, skips hidden faces on closed solids and adjusts sphere detail to screen size during camera movement. When the camera stops, the viewer restores full detail. Object-ID passes and CLI captures retain full detail.
+- The browser API accepts `renderer.draw(camera, false, true)` for a full-detail color frame. The existing `blood3d.html(move scene)` call is unchanged. Rebuild older HTML exports to include the new renderer.
+- The batched box transform and bounds calculations use SIMD. The Golden Hour demo adds adaptive detail, visibility culling and comparisons with Three.js.
+- See the [benchmark results](BENCHMARK.md#fast-path) for timings by workload, image quality checks and comparisons with tuned Three.js.
+
 ## 0.1.2 — Standalone browser scenes
 
 - Use `blood3d.html(move scene)` in a native Blood application to produce one offline HTML page. Open it directly in a WebGL2 browser.
