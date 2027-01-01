@@ -1,0 +1,11 @@
+.engines { display:inline-flex; gap:3px; padding:4px; border-radius:11px; background:#161724; border:1px solid #34364a; }
+header strong + .engines { margin-left:auto; }
+.engines button { border:0; background:transparent; border-radius:7px; padding:8px 14px; font:600 14px "Segoe UI",system-ui; color:#b2b5cf; cursor:pointer; }
+.engines button:hover { background:#303247; color:white; }
+.engines button[aria-pressed=true] { background:#594bd0; color:white; }
+.engines button:disabled { cursor:wait; }
+@media(max-width:640px) {
+  header { flex-wrap:wrap; }
+  header .engines { width:100%; }
+  .engines button { flex:1; }
+}

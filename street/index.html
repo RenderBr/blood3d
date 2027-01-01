@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/blood-web3d/street/style.css">
+  <link rel="stylesheet" href="/blood-web3d/site.css">
+  <title>Golden Hour · blood-web3d</title>
+</head>
+<body>
+  <header class="site" data-page="/blood-web3d/street/"></header>
+  <script src="/blood-web3d/site.js"></script>
+  <button id="leave" hidden>Exit cinema</button>
+  <main>
+    <section class="viewer" aria-label="Interactive street">
+      <div id="frame"><span id="loading">Building the street…</span></div>
+      <div class="transport">
+        <button id="play" class="icon" aria-label="Play camera track" title="Play camera track" disabled>▶</button>
+        <input type="range" id="track" min="0" max="96" step=".001" value="0" aria-label="Time in scene" disabled>
+        <time id="elapsed">0:00</time>
+        <button id="reset" class="icon" aria-label="Reset camera" title="Reset camera" disabled>↺</button>
+        <button id="save" title="Save current view" disabled>↓ PNG</button>
+        <button id="cinema" title="Cinema view" disabled>⛶ Cinema</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h1>Golden Hour</h1>
+      <p class="caption">A hillside in motion · 1:36 loop · WebGL2</p>
+      <div class="metrics">
+        <div><small>Triangles</small><strong id="triangles">—</strong></div>
+        <div><small>Draws</small><strong id="draws">—</strong></div>
+        <div><small>Vehicles</small><strong id="vehicles">—</strong></div>
+      </div>
+      <div class="head"><h2>Frame timings</h2><span>ms · lower is better</span></div>
+      <table>
+        <thead><tr><th>Metric</th><th>blood-web3d</th><th>Three.js</th></tr></thead>
+        <tbody>
+          <tr><td>CPU submission</td><td>—</td><td>—</td></tr>
+          <tr><td>GPU time</td><td>—</td><td>—</td></tr>
+          <tr><td>Sync median</td><td>—</td><td>—</td></tr>
+          <tr><td>Sync p95</td><td>—</td><td>—</td></tr>
+        </tbody>
+      </table>
+      <p id="status" role="status">Preparing both renderers…</p>
+      <p id="software" hidden>Software rendering detected. A full run may take several minutes. Use a hardware-accelerated browser for GPU timings.</p>
+      <button id="run" disabled>Run benchmark</button>
+      <div class="bottom"><button id="export" disabled>↓ Results JSON</button><a href="/blood-web3d/benchmarks/#street">View charts →</a></div>
+      <details><summary>Method &amp; graphics device</summary>
+        <p id="device"></p>
+        <p>Both paths share animated geometry, lighting, shadows and a film pass at 768 × 1024. Five times in the cycle are checked for pixel agreement first. Draws exclude the single full-screen pass.</p>
+        <p>Three rounds measure 120 frames per renderer. Each round discards 10 warm-up frames, then times 40 frames per engine in alternating order. CPU and GPU times overlap. Sync includes a one-pixel readback and is independent of display refresh. An unavailable GPU timer appears as a dash.</p>
+      </details>
+    </section>
+  </main>
+  <script type="module">if(!location.search.includes('capture')) import('/blood-web3d/street/ui.js')</script>
+</body>
+</html>
