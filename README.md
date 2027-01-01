@@ -1,22 +1,60 @@
 # blood3d
 
-Build 3D scenes in [Blood](https://github.com/anomalyco/blood). Define meshes and groups, place objects relative to each other, fit a camera, and check the result in a unit test. For browser apps, the optional **blood-web3d** renderer draws the same scene on a WebGL2 canvas without Three.js.
+Build interactive 3D scenes in [Blood](https://github.com/anomalyco/blood). Run `blood run` to write a **single HTML file** you can open offline, share or host on a static site. No Node.js, npm, JavaScript authoring, separate WebAssembly build or local server required.
 
-[Live demo](https://renderbr.github.io/blood3d/) · [Scene examples](examples/) · [CLI guide](GUIDE.md) · [Release notes](CHANGELOG.md)
+[Live demo](https://renderbr.github.io/blood3d/) · [Starter code](browser/main.blood) · [CLI guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
-## Install with Blood
+## Build your first browser scene
 
-From a [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) project, run
+With [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30) installed, create an application and add the package.
 
 ```sh
-blood pkg add github:RenderBr/blood3d@v0.1.1
+blood new gallery
+cd gallery
+blood pkg add github:RenderBr/blood3d@v0.1.2
 ```
 
-That installs `blood3d` and its math dependency. The library needs no permission flags, Node.js or browser. Commit the updated `package.blood` and `package.lock` with your project.
+Already have a Blood project? Run just the last command. Keep your own namespace and give the calling application filesystem access to write the file.
 
-## Try it in Blood
+Replace `main.blood` in the new project with [this example](browser/main.blood).
 
-Starting from scratch? Run `blood new gallery --lib`, change into `gallery`, then run the install command above. Add this test to `lib.blood` below the existing namespace declaration.
+```blood
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError } {
+    let camera = blood3d.Camera {}
+    camera.eye.x = 3.0
+    camera.eye.y = 3.2
+    let scene = blood3d.Scene {
+        camera: camera
+        nodes: [
+            blood3d.Node { id: "display" },
+            blood3d.Node { id: "base", parent: "display", shape: .Box, color: 0x5364ed },
+            blood3d.Node { id: "ball", parent: "display", shape: .Sphere,
+                           radius: 0.45, color: 0xff7849 }
+        ]
+        placements: [blood3d.center_on("ball", "base"), blood3d.place_on("ball", "base")]
+        framing: .Some(blood3d.frame("display", 0.16))
+    }
+    std.sys.write_text("scene.html", blood3d.html(move scene))?
+}
+```
+
+```sh
+blood run
+```
+
+Open **`scene.html`** in a WebGL2 browser. Drag or press the arrow keys to orbit. Scroll to zoom. **Orbit** rotates the camera automatically, **Reset** restores the authored view, and **IDs** gives each mesh a distinct color.
+
+Edit `main.blood`, rerun `blood run`, and refresh the tab. After the initial install, `blood run --offline --frozen` works without a connection. Commit `package.blood` and `package.lock` with your application.
+
+### What runs where
+
+`blood3d.html(move scene)` resolves the scene in native Blood and returns HTML as a string. Your code chooses where to save it. The page includes a snapshot of your objects, an embedded Blood WebAssembly module for meshes and camera math, and the bundled JavaScript WebGL2 renderer. Nothing is fetched at runtime. The browser runs the viewer and camera controls. To change the scene itself, regenerate the file.
+
+## Test a scene in Blood
+
+Add a test to your Blood application to catch a placement error before you open the browser.
 
 ```blood
 test "the ball rests on its base" {
@@ -36,9 +74,9 @@ test "the ball rests on its base" {
 
 Run `blood test --frozen`. The placement rules move the ball onto the base. The support assertion independently checks contact within 1 mm. Remove `place_on` and rerun the test to see it catch the overlap.
 
-## Render in a browser
+## Optional JavaScript integration
 
-The optional **blood-web3d** tools compile a standalone Blood scene to WebAssembly and draw it with WebGL2. Install them in your web app if you want a preview, a JavaScript render loop or image captures. The browser tools bundle their own copy of the library.
+Use this route if you want to control a canvas from an existing JavaScript app, customize the render loop, or use the preview and capture CLI. The companion **blood-web3d** package includes the Blood sources and compiles your scene to WebAssembly. You can skip this section for the standalone page.
 
 **Coming from Three.js?** Port your scene definitions and rendering calls to the API below. The built-in shapes are boxes, spheres and planes. You can combine them in nested groups, use diffuse or unlit materials, and add ambient and directional lighting. The built-in API has no glTF loader, physically based materials or skeletal animation.
 
@@ -48,7 +86,7 @@ Use Node.js 24, npm, Git, Blood 0.0.30, Clang with the wasm32 target, and `wasm-
 
 ```sh
 npm init -y
-npm install --save-dev "github:RenderBr/blood3d#v0.1.1"
+npm install --save-dev "github:RenderBr/blood3d#v0.1.2"
 cd node_modules/blood-web3d
 blood pkg fetch --frozen
 cd ../..
@@ -90,7 +128,7 @@ The `placements` rules position the ball. The separate `supports` assertion chec
 
 ### Add a canvas to your app
 
-This example uses Vite to bundle the browser module. If you already have a bundler, use its public assets directory for the Wasm file. The build helper and browser module below use the file paths shipped in v0.1.1.
+This example uses Vite to bundle the browser module. If you already have a bundler, use its public assets directory for the Wasm file. The build helper and browser module below use the file paths shipped in v0.1.2.
 
 Create **`build.mjs`** in your app root.
 
@@ -164,6 +202,8 @@ For automated tests, `validate` exits with code 1 when a scene assertion fails. 
 - [Performance measurements](BENCHMARK.md) describe the Three.js comparisons and which results apply to the development build.
 
 ## Develop the package
+
+The commands below are for contributors. If you change the WebGL2 host or the Blood camera or mesh implementation, regenerate the bundled browser assets with `npm run pack:browser` and rerun `npm test`.
 
 From a source checkout, use Node.js 20+ and the Blood toolchain above. The project installs Three.js for the comparison viewers and tests.
 

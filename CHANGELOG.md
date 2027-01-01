@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.2 — Standalone browser scenes
+
+- Use `blood3d.html(move scene)` in a native Blood application to produce one offline HTML page. Open it directly in a WebGL2 browser.
+- Drag, zoom, auto-orbit, reset the camera and inspect mesh IDs. The viewer embeds the Blood mesh and camera module and the JavaScript WebGL2 renderer.
+- See the [standalone example](browser/main.blood). Node.js and npm are optional integration and development tools.
+
 ## 0.1.1 — Install with Blood
 
 - The repository and Blood package now share the name `blood3d`. Install with `blood pkg add github:RenderBr/blood3d@v0.1.1`.

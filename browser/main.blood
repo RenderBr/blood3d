@@ -1,0 +1,19 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError } {
+    let camera = blood3d.Camera {}
+    camera.eye.x = 3.0
+    camera.eye.y = 3.2
+    let scene = blood3d.Scene {
+        camera: camera
+        nodes: [
+            blood3d.Node { id: "display" },
+            blood3d.Node { id: "base", parent: "display", shape: .Box, color: 0x5364ed },
+            blood3d.Node { id: "ball", parent: "display", shape: .Sphere,
+                           radius: 0.45, color: 0xff7849 }
+        ]
+        placements: [blood3d.center_on("ball", "base"), blood3d.place_on("ball", "base")]
+        framing: .Some(blood3d.frame("display", 0.16))
+    }
+    std.sys.write_text("scene.html", blood3d.html(move scene))?
+}

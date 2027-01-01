@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>blood3d · Scene</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#151728;color:#f4f4fa;font:14px system-ui,sans-serif}
+  canvas {display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+  canvas:active {cursor:grabbing}
+  nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#131423ee;
+    border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
+  nav {bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:3px;white-space:nowrap}
+  output {top:16px;width:max-content;max-width:90%;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  button {font:inherit;font-weight:550;background:none;color:inherit;border:0;border-radius:9px;cursor:pointer;
+    min-width:38px;min-height:40px;padding:0 10px}
+  button:hover {background:#ffffff20}
+  button[aria-pressed=true] {background:#ece9ff;color:#18182a}
+  button:focus-visible,canvas:focus-visible {outline:2px solid #bcafff;outline-offset:-2px}
+  #minus,#plus {font-size:21px}
+  [hidden] {display:none}
+</style>
+<canvas tabindex="0" aria-label="3D scene. Drag or use arrow keys to orbit. Scroll to zoom."></canvas>
+<output>Loading scene…</output>
+<nav hidden aria-label="Scene controls">
+  <button id="spin" aria-pressed="false" title="Turn the camera around the scene">Orbit</button>
+  <button id="minus" aria-label="Zoom out">−</button>
+  <button id="plus" aria-label="Zoom in">+</button>
+  <button id="reset" title="Restore the authored camera">Reset</button>
+  <button id="ids" aria-pressed="false" title="Show object ID colors">IDs</button>
+</nav>
+<script type="application/json" id="scene">__SCENE__</script>
+<script type="module">
+__ENGINE__
+
+const canvas = document.querySelector('canvas')
+const message = document.querySelector('output')
+const button = name => document.getElementById(name)
+const pressed = (name,value) => button(name).setAttribute('aria-pressed',String(value))
+
+function fail(error) {
+  message.hidden = false
+  message.textContent = error.message
+  document.body.dataset.frame = 'error'
+}
+
+async function start() {
+  const scene = JSON.parse(document.getElementById('scene').textContent)
+  if (scene.diagnostics.length) {
+    message.textContent = scene.diagnostics.map(d => d.code+' · '+d.object+' · '+d.hint).join('\n')
+    if (!scene.camera) throw Error(message.textContent)
+  } else message.hidden = true
+  const bytes = Uint8Array.from(atob('__WASM__'), c => c.charCodeAt(0))
+  const {instance} = await WebAssembly.instantiate(bytes)
+  const world = worldFromInstance(instance,scene)
+  const renderer = makeRenderer(canvas,world)
+  let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
+  function redraw() {
+    if (!pending) pending = requestAnimationFrame(paint)
+  }
+  function paint(now) {
+    pending = 0
+    try {
+      if (spinning) {
+        if (last) pose[0] += Math.min(100,now-last)*.00045
+        last = now
+      }
+      const camera = world.camera(canvas.width/canvas.height,pose)
+      renderer.draw(camera,ids)
+      document.body.dataset.frame = 'ready'
+      if (spinning) redraw()
+    } catch (err) { spin(false); fail(err) }
+  }
+  function spin(on) {
+    spinning = on
+    last = 0
+    pressed('spin',on)
+    if (on) redraw()
+  }
+  function move(yaw,pitch,factor=1) {
+    pose[0] += yaw
+    pose[1] = Math.max(-3,Math.min(3,pose[1]+pitch))
+    pose[2] = Math.max(.2,Math.min(5,pose[2]*factor))
+    redraw()
+  }
+  function reset() {
+    spin(false)
+    pose = [...poses.home]
+    redraw()
+  }
+  function size() {
+    const w = Math.max(1,canvas.clientWidth), h = Math.max(1,canvas.clientHeight)
+    const scale = Math.min(devicePixelRatio,2,4096/Math.max(w,h))
+    canvas.width = Math.max(1,Math.round(w*scale))
+    canvas.height = Math.max(1,Math.round(h*scale))
+    redraw()
+  }
+  button('ids').onclick = () => { ids = !ids; pressed('ids',ids); redraw() }
+  button('spin').onclick = () => spin(!spinning)
+  button('reset').onclick = reset
+  button('minus').onclick = () => move(0,0,1.2)
+  button('plus').onclick = () => move(0,0,1/1.2)
+  canvas.onwheel = event => {
+    event.preventDefault()
+    move(0,0,Math.exp(event.deltaY*.001))
+  }
+  let x,y
+  canvas.onpointerdown = event => {
+    if (!event.isPrimary) return
+    spin(false)
+    canvas.setPointerCapture(event.pointerId)
+    x = event.clientX
+    y = event.clientY
+  }
+  canvas.onpointermove = event => {
+    if (!event.isPrimary || !canvas.hasPointerCapture(event.pointerId)) return
+    move((x-event.clientX)*.009,(event.clientY-y)*.009)
+    x = event.clientX
+    y = event.clientY
+  }
+  canvas.onkeydown = event => {
+    if (event.key === 'Home') reset()
+    else if (event.key === 'ArrowLeft') move(-.1,0)
+    else if (event.key === 'ArrowRight') move(.1,0)
+    else if (event.key === 'ArrowUp') move(0,.1)
+    else if (event.key === 'ArrowDown') move(0,-.1)
+    else return
+    event.preventDefault()
+  }
+  window.addEventListener('resize',size)
+  window.addEventListener('pageshow',size)
+  window.addEventListener('pagehide',event => {
+    if (!event.persisted) {
+      cancelAnimationFrame(pending)
+      renderer.dispose()
+      world.dispose()
+    }
+  })
+  document.querySelector('nav').hidden = false
+  size()
+}
+start().catch(fail)
+</script>
+</html>

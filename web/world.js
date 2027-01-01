@@ -12,6 +12,12 @@ export async function loadWorld(url) {
   const response = await fetch(url)
   if (!response.ok) throw new Error('Scene module unavailable')
   const { instance } = await WebAssembly.instantiateStreaming(response)
+  return worldFromInstance(instance)
+}
+
+// A standalone HTML file carries its native Blood report alongside a
+// scene-independent Wasm module. Both paths share meshes and camera math.
+export function worldFromInstance(instance, report) {
   const e = instance.exports
   e.__wasm_call_ctors?.()
   function alloc(bytes) {
@@ -19,11 +25,15 @@ export async function loadWorld(url) {
     if (!ptr) throw new Error('Wasm allocation failed')
     return ptr
   }
-  const size = e.report(0, 0) >>> 0
-  const ptr = alloc(size)
-  if (e.report(ptr, size) !== size) throw new Error('Scene changed while loading')
-  const scene = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, ptr, size)))
-  e.blood_free(ptr, size)
+  function readReport() {
+    const size = e.report(0, 0) >>> 0
+    const ptr = alloc(size)
+    if (e.report(ptr, size) !== size) throw new Error('Scene changed while loading')
+    const text = new TextDecoder().decode(new Uint8Array(e.memory.buffer, ptr, size))
+    e.blood_free(ptr, size)
+    return JSON.parse(text)
+  }
+  const scene = report ?? readReport()
   if (!scene.camera) throw new Error(JSON.stringify(scene.diagnostics))
   const geometry = new Map()
   for (const [kind, name] of ['box', 'sphere', 'plane'].entries()) {

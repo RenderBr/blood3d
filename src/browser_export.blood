@@ -1,0 +1,9 @@
+namespace blood3d
+
+// Return an offline WebGL2 page. The caller owns file I/O. Scene data goes
+// into an inert JSON script element, never into executable JavaScript.
+pub fn html(move scene: Scene) -> str {
+    let report = resolve(move scene)
+    let data = std.json.encode(report).replace("<", r"\u003c")
+    browser_template().replace("__SCENE__", data)
+}

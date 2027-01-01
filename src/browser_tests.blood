@@ -1,0 +1,16 @@
+namespace blood3d
+
+test "HTML keeps scene names inside JSON" {
+    let id = "</script><script>alert(1)</script>"
+    let page = html(Scene { nodes: [Node { id: id.clone(), shape: .Sphere }] })
+    assert !page.contains(id)
+    assert page.contains(r"\u003c/script>")
+    assert !page.contains("__SCENE__")
+    assert !page.contains("__WASM__")
+    assert page.contains("WebAssembly.instantiate(")
+}
+
+test "HTML reports invalid scenes" {
+    let page = html(Scene { nodes: [Node { id: "", shape: .Box }] })
+    assert page.contains("node.missing_id")
+}

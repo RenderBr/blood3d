@@ -21,18 +21,21 @@ function execute(cmd, args, cwd, env = process.env) {
 export function buildRunner(folder, target) {
   const files = { 'package.lock': read('package.lock') }
   const wasm = target !== 'native'
-  const symbols = target === 'report' ? ['report', 'mesh', 'camera_frame'] : [target]
+  const geometry = target === 'report' || target === 'geometry'
+  const symbols = geometry ? ['mesh', 'camera_frame'] : [target]
+  if (target === 'report') symbols.push('report')
   // Only the generated application needs a host entry point or Wasm exports.
   const host = wasm ? 'caps: []\n    ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }'
     : 'caps: [.Stdio]\n    entry: "blood3d.main"'
   files['package.blood'] = read('package.blood').replace('caps: []', host)
   for (const name of readdirSync(join(root, 'src')).sort()) {
-    if (name.endsWith('.blood') && !name.endsWith('_tests.blood')) {
+    if (name.endsWith('.blood') && !name.endsWith('_tests.blood') && !name.startsWith('browser_')) {
       files['src/' + name] = read('src/' + name)
     }
   }
   if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
-  files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')
+  if (geometry) files['src/geometry.blood'] = read('tools/geometry.blood')
+  if (target !== 'geometry') files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')
   const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 24)
   const cwd = join(root, 'out', 'runners', hash)
   const binary = join(cwd, wasm ? 'runner.wasm' : process.platform === 'win32' ? 'runner.exe' : 'runner')
