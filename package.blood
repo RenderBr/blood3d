@@ -1,0 +1,9 @@
+Package {
+    name: "blood3d"
+    version: "0.1.0"
+    src: "src"
+    toolchain: "0.0.30"
+    caps: []
+    ffi: Ffi { symbols: ["vertices", "color"] }
+    deps: [Dep { name: "math", source: .Blood }]
+}

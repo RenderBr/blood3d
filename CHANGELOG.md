@@ -1,0 +1,21 @@
+# Release notes
+
+## 0.1.0 — First preview
+
+Build a small 3D scene in Blood, check its geometry from the command line and inspect the rendered result in a WebGL2 browser.
+
+- Compose boxes, spheres and planes into named groups. Use local transforms, solid colors, diffuse or unlit materials and a perspective camera.
+- Place an object on a support, center it or fit a hierarchy to the viewport. Validate contact and framing with measurements and structured diagnostics.
+- Render color and object-ID images, count visible pixels and save camera matrices and hashes. Compare the same scene and camera in blood-web3d and Three.js.
+- Use the versioned JSON CLI, five example scenes and the included agent skill. Run the grader controls locally without making model calls.
+
+The first [30-trial benchmark](AGENT-BENCHMARK.md) recorded 15/15 successful edits with prepared tool feedback and 13/15 with source and preview. Both misses involved portrait framing. These results cover one model and a small set of one-shot tasks.
+
+### Scope and limitations
+
+- The source toolchain targets Blood 0.0.30. Run only trusted scene code. The CLI compiles and executes it locally.
+- The prebuilt demo targets WebGL2 and includes a fixed still life and depth test. Use the source distribution to edit scenes.
+- The renderer supports opaque primitives. Textures, imported models, shadows, animation and WebGPU are outside this preview.
+- Windows and pinned headless Chromium are the tested release configuration. Rendering speed and image details can vary by browser and graphics driver.
+
+See the [release guide](RELEASE.md) for archive contents, verification and build steps.

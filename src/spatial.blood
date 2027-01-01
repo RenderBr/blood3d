@@ -1,0 +1,96 @@
+namespace blood3d
+
+pub fn local_matrix(position: math.Vec3, rotation: math.Vec3, scale: math.Vec3) -> math.Mat4 {
+    math.Mat4.from_translation(position)
+        .mul(math.Mat4.from_rotation_z(rotation.z))
+        .mul(math.Mat4.from_rotation_y(rotation.y))
+        .mul(math.Mat4.from_rotation_x(rotation.x))
+        .mul(math.Mat4.from_scale(scale))
+}
+
+priv fn corner(b: math.Aabb, i: u64) -> math.Vec3 {
+    math.Vec3.new(
+        if i % 2 == 0 { b.min.x } else { b.max.x },
+        if (i / 2) % 2 == 0 { b.min.y } else { b.max.y },
+        if i < 4 { b.min.z } else { b.max.z }
+    )
+}
+
+pub fn box_bounds(world: math.Mat4, size: math.Vec3) -> math.Aabb {
+    let local = math.Aabb.new(size.scale(-0.5), size.scale(0.5))
+    let b = math.Aabb.EMPTY
+    for i in 0..8 { b = b.expand(world.transform_point3(corner(local, i))) }
+    b
+}
+
+priv fn geometry_bounds(n: Node, world: math.Mat4) -> math.Aabb {
+    match n.shape {
+        .Box => box_bounds(world, n.size)
+        .Plane => box_bounds(world, math.Vec3.new(n.size.x, 0.0, n.size.z))
+        .Group => math.Aabb.EMPTY
+        .Sphere => {
+            // Each row norm gives the exact extent of a transformed unit sphere.
+            let t = world.transpose()
+            let r = math.Vec3.new(
+                t.transform_vector3(math.Vec3.X).length(),
+                t.transform_vector3(math.Vec3.Y).length(),
+                t.transform_vector3(math.Vec3.Z).length()
+            ).scale(n.radius)
+            let c = world.transform_point3(math.Vec3.ZERO)
+            math.Aabb.new(c.sub(r), c.add(r))
+        }
+    }
+}
+
+priv fn valid_camera(c: Camera) -> bool {
+    let forward = c.target.sub(c.eye).normalize_or_zero()
+    c.eye.is_finite() && c.target.is_finite() && c.up.is_finite() &&
+        forward.cross(c.up.normalize_or_zero()).length_sq() > 0.00000001 &&
+        std.f32.is_finite(c.fov_y) && c.fov_y > 0.0 && c.fov_y < std.f32.PI &&
+        std.f32.is_finite(c.aspect) && c.aspect > 0.0 &&
+        std.f32.is_finite(c.near) && std.f32.is_finite(c.far) &&
+        c.near > 0.0 && c.far > c.near
+}
+
+// WebGL clip volume is -w..w on all three axes. Only reject a box
+// when all eight corners lie outside the same half-space.
+priv fn classify(b: math.Aabb, vp: math.Mat4) -> str {
+    if b.is_empty() { return "empty" }
+    let counts: [u64; 6] = [0; 6]
+    for i in 0..8 {
+        let v = corner(b, i)
+        let p = vp.mul_vec4(math.Vec4.new(v.x, v.y, v.z, 1.0))
+        let distances: [f32; 6] = [p.w+p.x, p.w-p.x, p.w+p.y, p.w-p.y, p.w+p.z, p.w-p.z]
+        for j in 0..6 {
+            if distances[j] < 0.0 { counts[j] += 1 }
+        }
+    }
+    let result = "inside"
+    for j in 0..6 {
+        if counts[j] == 8 { return "outside" }
+        if counts[j] > 0 { result = "crossing" }
+    }
+    result
+}
+
+priv fn columns(m: math.Mat4) -> Vec<f32> {
+    let a = m.x_axis
+    let b = m.y_axis
+    let c = m.z_axis
+    let d = m.w_axis
+    [a.x,a.y,a.z,a.w, b.x,b.y,b.z,b.w, c.x,c.y,c.z,c.w, d.x,d.y,d.z,d.w]
+}
+
+priv fn shape_name(s: Shape) -> str {
+    match s {
+        .Box => "box"
+        .Plane => "plane"
+        .Sphere => "sphere"
+        .Group => "group"
+    }
+}
+
+priv fn bounds_info(b: math.Aabb) -> Option<Bounds> {
+    if b.is_empty() { return .None }
+    .Some(Bounds { min: [b.min.x,b.min.y,b.min.z], max: [b.max.x,b.max.y,b.max.z] })
+}

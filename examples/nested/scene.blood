@@ -1,0 +1,14 @@
+namespace blood3d
+
+pub fn scene() -> Scene {
+    Scene {
+        camera: Camera { eye: math.Vec3.new(3.0, 4.0, 8.0), aspect: 1.7 }
+        nodes: [
+            Node { id: "box", parent: "pivot", shape: .Box, size: math.Vec3.new(1.0, 2.0, 3.0),
+                   position: math.Vec3.new(0.5, 0.25, 0.0) },
+            Node { id: "root", position: math.Vec3.new(1.0, 0.0, -1.0),
+                   scale: math.Vec3.new(2.0, 1.0, 1.0) },
+            Node { id: "pivot", parent: "root", rotation: math.Vec3.new(0.2, 0.5, 0.1) }
+        ]
+    }
+}

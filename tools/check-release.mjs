@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, existsSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+
+const read = file => readFileSync(file, 'utf8')
+const pkg = JSON.parse(read('package.json'))
+const lock = JSON.parse(read('package-lock.json'))
+const blood = read('package.blood')
+assert.equal(pkg.name, 'blood-web3d')
+assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
+assert.equal(pkg.version, blood.match(/version:\s*"([^"]+)"/)?.[1])
+assert.equal(pkg.version, lock.version)
+for (const key of ['name', 'version', 'license', 'engines', 'devDependencies']) {
+  assert.deepEqual(lock.packages[''][key], pkg[key], 'Outdated lockfile field ' + key)
+}
+assert.equal(pkg.license, 'MIT')
+assert.match(read('LICENSE'), /^MIT License\s+Copyright \(c\) \d{4} blood-web3d contributors/)
+assert(read('CHANGELOG.md').includes('## ' + pkg.version + ' '), 'Missing release notes')
+const cli = execFileSync(process.execPath, [pkg.bin[pkg.name], '--version'], { encoding: 'utf8' })
+assert.equal(cli.trim(), pkg.name + ' ' + pkg.version)
+for (const file of ['README.md','GUIDE.md','PLAN.md','BENCHMARK.md','AGENT-BENCHMARK.md',
+  'AGENTS.md','RELEASE.md','CHANGELOG.md','skills/blood-web3d/SKILL.md']) {
+  for (const [, link] of read(file).matchAll(/\]\(([^)#\s]+)/g)) {
+    if (!/^https?:/.test(link)) assert(existsSync(resolve(dirname(file), link)), file + ' missing ' + link)
+  }
+}
+console.log('Verified metadata, license, CLI and documentation for ' + cli.trim())

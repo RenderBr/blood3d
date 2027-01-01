@@ -1,0 +1,74 @@
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const read = path => readFileSync(join(root, path), 'utf8')
+
+function execute(cmd, args, cwd, env = process.env) {
+  const result = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 })
+  if (result.error) throw result.error
+  if (result.status !== 0) {
+    throw new Error((result.stderr + result.stdout).trim() || 'Runner failed with status ' + result.status)
+  }
+  return result.stdout
+}
+
+// A scene is a single Blood entry point. Compile it together with the exact
+// core sources and dependency lock, without editing the user's scene.
+export function buildRunner(folder, target) {
+  const files = { 'package.lock': read('package.lock') }
+  const wasm = target !== 'native'
+  const symbols = target === 'report' ? ['report', 'mesh', 'camera_frame'] : [target]
+  files['package.blood'] = read('package.blood')
+    .replace('caps: []', wasm ? 'caps: []' : 'caps: [.Stdio]')
+    .replace('ffi: Ffi { symbols: ["vertices", "color"] }', wasm ?
+      'ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }' : 'entry: "blood3d.main"')
+  for (const name of readdirSync(join(root, 'src')).sort()) {
+    if (name.endsWith('.blood') && !name.endsWith('_tests.blood') && name !== 'scene.blood') {
+      files['src/' + name] = read('src/' + name)
+    }
+  }
+  if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
+  files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')
+  const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 24)
+  const cwd = join(root, 'out', 'runners', hash)
+  const binary = join(cwd, wasm ? 'runner.wasm' : process.platform === 'win32' ? 'runner.exe' : 'runner')
+  if (!existsSync(binary)) {
+    mkdirSync(join(cwd, 'src'), { recursive: true })
+    for (const [name, contents] of Object.entries(files)) writeFileSync(join(cwd, name), contents)
+    const flags = wasm ? ['--target', 'wasm32-unknown-unknown', '--emit', 'cdylib'] : []
+    const env = { ...process.env }
+    if (env.BLOOD_DB) env.BLOOD_DB = resolve(env.BLOOD_DB + '-runner-' + hash)
+    try {
+      execute('blood', ['build', '--frozen', '--release', ...flags, '-o', binary], cwd, env)
+    } catch (error) {
+      error.buildFailed = true
+      throw error
+    }
+  }
+  return binary
+}
+
+export function nativeReport(folder) {
+  const executable = buildRunner(folder, 'native')
+  return JSON.parse(execute(executable, [], root))
+}
+
+export function loadWasm(path) {
+  const e = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(path))).exports
+  e.__wasm_call_ctors?.()
+  return e
+}
+
+export function wasmReport(folder) {
+  const e = loadWasm(buildRunner(folder, 'report'))
+  const size = e.report(0, 0) >>> 0
+  const ptr = e.blood_alloc(size, 16) >>> 0
+  if (!ptr || e.report(ptr, size) !== size) throw new Error('Unexpected Wasm report length')
+  const result = new TextDecoder().decode(new Uint8Array(e.memory.buffer, ptr, size))
+  e.blood_free(ptr, size)
+  return JSON.parse(result)
+}

@@ -1,0 +1,32 @@
+{
+  "name": "blood-web3d",
+  "version": "0.1.0",
+  "description": "Build, inspect and render Blood scenes with WebGL2 and a local CLI.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "private": true,
+  "type": "module",
+  "bin": {
+    "blood-web3d": "./tools/cli.mjs"
+  },
+  "scripts": {
+    "release:check": "node tools/check-release.mjs",
+    "cli": "node tools/cli.mjs",
+    "benchmark": "node tools/benchmark.mjs",
+    "benchmark:render": "node tools/benchmark-render.mjs",
+    "benchmark:chrome": "node tools/benchmark-render.mjs --chrome",
+    "benchmark:agents": "node bench/agents/run.mjs",
+    "report:agents": "node bench/agents/report.mjs",
+    "test:agents": "node bench/agents/test.mjs",
+    "test:scene": "node tools/test-scene.mjs",
+    "test:render": "node tools/test-render.mjs",
+    "build": "blood build --target wasm32-unknown-unknown --emit cdylib --frozen -o web/scene.wasm",
+    "preview": "node tools/preview.mjs",
+    "test": "npm run release:check && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run build && node tools/verify.mjs && npm run test:render && npm run test:agents"
+  },
+  "devDependencies": {
+    "ajv": "8.21.0",
+    "playwright": "1.66.1",
+    "three": "0.188.0"
+  }
+}

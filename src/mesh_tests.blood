@@ -1,0 +1,18 @@
+namespace blood3d
+
+test "unit mesh topology" {
+    let b = primitive(.Box)
+    let p = primitive(.Plane)
+    let s = primitive(.Sphere)
+    assert b.vertices.len() == 24 * 6 && b.indices.len() == 36
+    assert p.vertices.len() == 4 * 6 && p.indices.len() == 6
+    assert s.vertices.len() == 48 * 25 * 6 && s.indices.len() == 48 * 23 * 6
+    for i in s.indices { assert i.to_u64() < 48 * 25 }
+}
+
+test "quarter orbit preserves distance and target height" {
+    let c = Camera {}
+    let v = orbit(c, std.f32.HALF_PI, 0.0, 1.0)
+    assert std.f32.abs(v.x - 5.0) < 0.00001
+    assert std.f32.abs(v.z) < 0.00001 && v.y == 1.0
+}

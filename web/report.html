@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendering benchmarks · blood-web3d</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 'Segoe UI',sans-serif;background:#10111a;color:#edeef9}
+*{box-sizing:border-box}body{margin:0 auto;width:min(1050px,92vw);padding:36px 0}
+header,nav,.legend,.title,.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}header strong{font-size:20px;letter-spacing:-.05em}
+h1{font-size:clamp(31px,5vw,52px);line-height:1.1;letter-spacing:-.04em;margin:42px 0 8px}
+p,small{color:#b1b4c9}p{margin:8px 0 22px}
+select{font:inherit;background:#202233;color:inherit;padding:8px 14px;border:1px solid #3f435c;border-radius:9px}
+nav{margin:25px 0 10px}label{display:flex;align-items:center;gap:9px}
+.legend{color:#c2c6dd;font-size:14px;margin:20px 0 8px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+section{padding:20px 0;border-top:1px solid #32344a}
+.title{justify-content:space-between;margin-bottom:14px}.title strong{font-size:18px}
+.row{flex-wrap:nowrap;gap:12px;margin:6px 0}.track{flex:1;background:#202231;border-radius:4px}
+.bar{height:19px;border-radius:4px}code{font:15px Consolas,monospace;font-variant-numeric:tabular-nums}
+.blood{background:#ff805b}.three{background:#9185ff}.ok{color:#7addbc}
+footer{border-top:1px solid #34364b;font-size:14px;padding-top:18px}footer p{margin:6px 0}
+@media(max-width:600px){body{padding:22px 0}select{max-width:76vw}h1{margin-top:25px}.title{gap:4px}}
+</style>
+<header><strong>blood-web3d &nbsp; / &nbsp; Three.js</strong><span id="check"></span></header>
+<h1>Rendering time per frame</h1>
+<p>640 × 480 &nbsp; · &nbsp; Three runs, 120 measured frames each &nbsp; · &nbsp; Lower is better</p>
+<nav>
+<label>Browser <select id="backend"></select></label>
+<label>Time <select id="metric"><option value="synchronized_ms">Synchronized</option><option value="submission_ms">CPU submission</option><option value="gpu_ms">GPU</option></select></label>
+<label>Statistic <select id="stat"><option value="median">Median</option><option value="p95">95th percentile</option></select></label>
+</nav>
+<p id="desc"></p>
+<div class="legend"><span><i class="blood"></i>blood-web3d</span><span><i class="three"></i>Three.js</span></div>
+<main aria-live="polite"></main>
+<footer><span id="device"></span>
+<p>Both renderers use the same Wasm meshes, camera matrices, opaque GLSL shaders, draw order and viewport. The larger scenes reuse geometry in grids with one draw per object. Culling and instancing are off.</p>
+<p>CPU and GPU timings may overlap. Synchronized time includes a one-pixel readback and driver overhead. These measurements exclude scene loading, camera computation, the ID pass, UI and display refresh.</p></footer>
+<script type="application/json" id="data">__REPORT_DATA__</script>
+<script>
+const get = id => document.getElementById(id)
+const data = JSON.parse(get('data').textContent)
+for(const [i,d] of data.entries()) get('backend').add(new Option(d.label, i))
+function update(){
+  const d = data[get('backend').value]
+  const stats = get('stat').value
+  const gpu = get('metric').options[2]
+  gpu.disabled = d.results.some(r => !r.blood.gpu_ms || !r.three.gpu_ms)
+  if(gpu.disabled && get('metric').value === 'gpu_ms') get('metric').value = 'synchronized_ms'
+  const metric = get('metric').value
+  const descriptions = {
+    synchronized_ms:'Time from drawing the frame until the browser returns a pixel from it.',
+    submission_ms:'Time the browser spends submitting WebGL commands before waiting for the result.',
+    gpu_ms:'Time measured by the WebGL GPU timer query. GPU clocks varied between runs.'
+  }
+  get('desc').textContent = descriptions[metric] + (gpu.disabled ? ' GPU timers unavailable.' : '')
+  get('device').textContent = d.browser + ' · ' + d.backend
+  const checks = d.results.flatMap(r=>r.comparisons)
+  get('check').className = 'ok'
+  get('check').textContent = checks.length + (checks.every(x=>x.max===0) ? ' pixel-identical comparisons' : ' comparisons within tolerance')
+  const max = Math.max(...d.results.flatMap(r=>[r.blood[metric][stats],r.three[metric][stats]]))
+  const main = document.querySelector('main')
+  main.replaceChildren()
+  for(const r of d.results){
+    const section = document.createElement('section')
+    const title = document.createElement('div')
+    title.className='title'
+    const name = document.createElement('strong'), info = document.createElement('small')
+    name.textContent = r.draws + ' draws · ' + r.triangles.toLocaleString('en-US') + ' triangles'
+    const percent = 100 * (1 - r.blood[metric][stats]/r.three[metric][stats])
+    info.textContent = Math.abs(percent)<1 ? 'Within 1%' : 'blood-web3d took ' + Math.abs(percent).toFixed(1) + '% ' + (percent>0?'less':'more') + ' time'
+    title.append(name,info)
+    section.append(title)
+    for(const key of ['blood','three']){
+      const value = r[key][metric][stats]
+      const row = document.createElement('div')
+      row.className = 'row'
+      row.innerHTML = '<div class="track"><div class="bar '+key+'" style="width:'+value/max*100+'%"></div></div><code>'+value.toFixed(3)+' ms</code>'
+      row.setAttribute('aria-label',key + ' ' + value.toFixed(3) + ' milliseconds')
+      section.append(row)
+    }
+    main.append(section)
+  }
+}
+document.querySelector('nav').onchange = update
+update()
+</script>
+</html>

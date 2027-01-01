@@ -1,0 +1,152 @@
+import { loadWorld, makeRenderer, readPixels, countIDs, poses, backend, hex } from './world.js'
+import { bindEngines } from './engines.js'
+
+const el = id => document.getElementById(id)
+const canvas = document.querySelector('canvas')
+const headless = new URLSearchParams(location.search).has('capture')
+
+function fail(error) {
+  document.body.dataset.frame = 'error'
+  el('status').textContent = error.message
+  el('status').style.color = '#ff8276'
+}
+
+async function start() {
+  const world = await loadWorld('./world.wasm')
+  let renderer = makeRenderer(canvas, world)
+  const { gl, draws } = renderer
+  const draw = (camera, ids) => renderer.draw(camera, ids)
+  const camera = world.scene.camera
+  let pose = [...poses.home], ids = false, pending = 0, settle = 0
+  const rows = draws.map(d => {
+    const row = document.createElement('div')
+    row.className = 'row'
+    const swatch = document.createElement('i')
+    const name = document.createElement('span')
+    name.textContent = d.id
+    const pixels = document.createElement('code')
+    row.append(swatch, name, pixels)
+    el('objects').append(row)
+    return { swatch, pixels, color: hex(world.scene.objects.find(o => o.id === d.id).color) }
+  })
+  el('count').textContent = draws.length
+  el('mesh').textContent = renderer.meshCount + ' meshes'
+  const format = new Intl.NumberFormat('en-US')
+  function resize(w, h) {
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
+    if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) throw new Error('Viewport is too large')
+    el('size').textContent = w + ' × ' + h
+  }
+  function render(measure = true) {
+    const frame = world.camera(canvas.width / canvas.height, pose)
+    if (measure) {
+      draw(frame, true)
+      const map = countIDs(readPixels(gl), draws)
+      map.forEach((entry, i) => {
+        rows[i].swatch.style.background = ids ? entry.color : rows[i].color
+        rows[i].pixels.textContent = format.format(entry.pixels)
+      })
+    }
+    if (!measure || !ids) draw(frame, ids)
+    el('status').textContent = measure ? 'Ready' : 'Orbiting'
+    document.body.dataset.frame = measure ? 'ready' : 'moving'
+    return frame
+  }
+  // Synchronous readback and PNG encoding occur before browser compositing.
+  function capture({ width, height, pose: name, passes }) {
+    resize(width, height)
+    const frame = world.camera(width / height, poses[name])
+    const images = {}
+    draw(frame, true)
+    const map = countIDs(readPixels(gl), draws)
+    if (passes.includes('id')) images.id = canvas.toDataURL('image/png')
+    if (passes.includes('color')) {
+      draw(frame)
+      images.color = canvas.toDataURL('image/png')
+    }
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('Capture failed')
+    return { images, map, metadata: {
+      viewport: { width, height }, pose: name, passes, time_s: 0, seed: 0,
+      camera: { ...camera, aspect: width / height, eye: [...frame.eye],
+        projection: [...frame.projection], view: [...frame.view] },
+      lighting: world.scene.lighting, renderer: backend(gl), webgl: gl.getParameter(gl.VERSION),
+      depthBits: gl.getParameter(gl.DEPTH_BITS), meshes: renderer.meshCount,
+      diagnostics: world.scene.diagnostics
+    } }
+  }
+  function orbit() {
+    if (!pending) pending = requestAnimationFrame(() => { pending = 0; render(false) })
+    clearTimeout(settle)
+    settle = setTimeout(() => {
+      cancelAnimationFrame(pending)
+      pending = 0
+      render()
+    }, 120)
+  }
+  const observer = new ResizeObserver(() => {
+    const dpr = Math.min(devicePixelRatio, 2)
+    resize(Math.max(1, Math.round(canvas.clientWidth*dpr)), Math.max(1, Math.round(canvas.clientHeight*dpr)))
+    render()
+  })
+  function dispose() {
+    observer.disconnect()
+    clearTimeout(settle)
+    cancelAnimationFrame(pending)
+    renderer.dispose()
+    world.dispose()
+  }
+  window.addEventListener('pagehide', event => { if (!event.persisted) dispose() }, { once: true })
+  canvas.addEventListener('webglcontextlost', () => fail(new Error('WebGL context lost. Reload the scene.')))
+  if (headless) {
+    window.captureFrame = capture
+    resize(320, 240)
+    render()
+    return
+  }
+  bindEngines(three => {
+    renderer.dispose()
+    renderer = three ? three.reference(canvas, world, draws) : makeRenderer(canvas, world, draws)
+    render()
+  }, fail)
+  observer.observe(canvas)
+  for (const key of ['color', 'id']) el(key).onclick = () => {
+    ids = key === 'id'
+    el('id').setAttribute('aria-pressed', String(ids))
+    el('color').setAttribute('aria-pressed', String(!ids))
+    render()
+  }
+  el('home').onclick = () => { pose = [...poses.home]; render() }
+  el('save').onclick = () => {
+    render()
+    const a = document.createElement('a')
+    a.download = ids ? 'id.png' : 'color.png'
+    a.href = canvas.toDataURL()
+    a.click()
+  }
+  let prev
+  canvas.onpointerdown = event => {
+    canvas.setPointerCapture(event.pointerId)
+    prev = [event.clientX, event.clientY]
+  }
+  canvas.onpointermove = event => {
+    if (!canvas.hasPointerCapture(event.pointerId)) return
+    pose[0] -= (event.clientX - prev[0]) * .009
+    pose[1] = Math.max(-3, Math.min(3, pose[1] + (event.clientY - prev[1]) * .009))
+    prev = [event.clientX, event.clientY]
+    orbit()
+  }
+  canvas.onwheel = event => {
+    event.preventDefault()
+    pose[2] = Math.max(.2, Math.min(5, pose[2] * Math.exp(event.deltaY * .001)))
+    orbit()
+  }
+  canvas.onkeydown = event => {
+    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) return
+    event.preventDefault()
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') pose[0] += event.key === 'ArrowLeft' ? -.1 : .1
+    else pose[1] += event.key === 'ArrowUp' ? .1 : -.1
+    orbit()
+  }
+}
+start().catch(fail)

@@ -1,0 +1,83 @@
+namespace blood3d
+
+test "support diagnostics serialize" {
+    let r = resolve(Scene {
+        nodes: [
+            Node { id: "base", shape: .Box, position: math.Vec3.new(0.0, 0.5, 0.0) },
+            Node { id: "ball", shape: .Sphere, position: math.Vec3.new(0.0, 1.4, 0.0) }
+        ]
+        supports: [Support { object: "ball", support: "base" }]
+    })
+    assert r.diagnostics.len() == 1
+    assert r.diagnostics[0].code == "support.height_mismatch"
+    assert std.json.encode(r).contains("-0.1")
+}
+
+priv fn diagnostic(move s: Scene) -> str {
+    let r = resolve(move s)
+    assert r.diagnostics.len() == 1
+    r.diagnostics[0].code.clone()
+}
+
+test "invalid graphs have stable diagnostics" {
+    assert diagnostic(Scene { nodes: [Node { id: "" }] }) == "node.missing_id"
+    assert diagnostic(Scene { nodes: [Node { id: "a" }, Node { id: "a" }] }) == "node.duplicate_id"
+    assert diagnostic(Scene { nodes: [Node { id: "a", parent: "b" }] }) == "node.missing_parent"
+    assert diagnostic(Scene { nodes: [Node { id: "b", parent: "a" }, Node { id: "a", parent: "b" }] }) == "node.cycle"
+    assert diagnostic(Scene { nodes: [Node { id: "a", parent: "a" }] }) == "node.cycle"
+    assert diagnostic(Scene { nodes: [Node { id: "a", shape: .Box }, Node { id: "b", parent: "a" }] }) == "node.invalid_parent"
+    assert diagnostic(Scene { nodes: [Node { id: "a", radius: std.f32.NAN }] }) == "node.non_finite"
+    assert diagnostic(Scene { nodes: [Node { id: "a", shape: .Sphere, radius: -1.0 }] }) == "node.invalid_geometry"
+}
+
+test "camera rejects singular views and invalid projections" {
+    assert diagnostic(Scene { nodes: [], camera: Camera { aspect: 0.0 } }) == "camera.invalid"
+    assert diagnostic(Scene { nodes: [], camera: Camera { near: 2.0, far: 1.0 } }) == "camera.invalid"
+    assert diagnostic(Scene { nodes: [], camera: Camera { fov_y: std.f32.PI } }) == "camera.invalid"
+    assert diagnostic(Scene { nodes: [], camera: Camera { eye: math.Vec3.Y } }) == "camera.invalid"
+    assert diagnostic(Scene { nodes: [], camera: Camera { up: math.Vec3.Z } }) == "camera.invalid"
+}
+
+test "input order does not affect nested transforms or aggregate bounds" {
+    let a = resolve(Scene { nodes: [
+        Node { id: "child", parent: "root", shape: .Box, position: math.Vec3.X },
+        Node { id: "root", scale: math.Vec3.new(2.0, 1.0, 3.0), position: math.Vec3.Y }
+    ] })
+    let b = resolve(Scene { nodes: [
+        Node { id: "root", scale: math.Vec3.new(2.0, 1.0, 3.0), position: math.Vec3.Y },
+        Node { id: "child", parent: "root", shape: .Box, position: math.Vec3.X }
+    ] })
+    assert std.json.encode(a) == std.json.encode(b)
+    assert a.objects[0].world[12] == 2.0
+    assert a.objects[0].world[13] == 1.0
+    let .Some(bounds) = a.objects[1].bounds else { assert false; return }
+    assert bounds.min[0] == 1.0 && bounds.max[0] == 3.0
+    assert bounds.min[2] == -1.5 && bounds.max[2] == 1.5
+}
+
+test "frustum is distinct from pixel visibility" {
+    let r = resolve(Scene { nodes: [
+        Node { id: "a", shape: .Plane },
+        Node { id: "b", shape: .Sphere, position: math.Vec3.new(0.0, 1.0, 5.0) },
+        Node { id: "c", shape: .Box, position: math.Vec3.new(0.0, 1.0, 9.0) },
+        Node { id: "d" }
+    ] })
+    assert r.objects[0].frustum == "inside"
+    assert r.objects[1].frustum == "crossing"
+    assert r.objects[2].frustum == "outside"
+    assert r.objects[3].frustum == "empty"
+    assert r.objects[0].visibility == "unknown"
+}
+
+test "horizontal and vertical support are independent" {
+    let r = resolve(Scene {
+        nodes: [
+            Node { id: "ground", shape: .Plane },
+            Node { id: "ball", shape: .Sphere, position: math.Vec3.new(2.0, 0.6, 0.0) }
+        ]
+        supports: [Support { object: "ball", support: "ground" }]
+    })
+    assert r.diagnostics.len() == 2
+    assert r.diagnostics[0].code == "support.off_edge"
+    assert (r.diagnostics[1].gap_m ?? 0.0) == 0.1
+}

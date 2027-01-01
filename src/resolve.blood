@@ -1,0 +1,214 @@
+namespace blood3d
+
+priv fn issue(code: str, id: str, hint: str) -> Diagnostic {
+    Diagnostic { code: code.clone(), object: id.clone(), hint: hint.clone() }
+}
+
+priv fn invalid(code: str, id: str, hint: str) -> Report {
+    Report { diagnostics: [issue(code, id, hint)] }
+}
+
+priv fn dimensions(n: Node) -> bool {
+    if n.scale.x == 0.0 || n.scale.y == 0.0 || n.scale.z == 0.0 { return false }
+    match n.shape {
+        .Sphere => n.radius > 0.0
+        .Box => n.size.x > 0.0 && n.size.y > 0.0 && n.size.z > 0.0
+        .Plane => n.size.x > 0.0 && n.size.z > 0.0
+        .Group => true
+    }
+}
+
+priv fn meters(x: f32) -> f64 {
+    std.f64.round(x.to_f64() * 1000000.0) / 1000000.0
+}
+
+priv fn check_support(rule: Support, nodes: Vec<Node>, ids: Map<str,u64>,
+                      worlds: Vec<math.Mat4>, boxes: Vec<math.Aabb>, mut issues: Vec<Diagnostic>,
+                      mut measurements: Vec<Measurement>) {
+    let .Some(i) = ids.lookup(rule.object) else {
+        issues.push(issue("node.not_found", rule.object, "Choose an existing object."))
+        return
+    }
+    let .Some(j) = ids.lookup(rule.support) else {
+        issues.push(issue("node.not_found", rule.support, "Choose an existing support."))
+        return
+    }
+    if i == j || boxes[i].is_empty() || !horizontal_base(nodes[j], worlds[j]) {
+        issues.push(issue("support.unsupported", rule.object, "Use a distinct axis-aligned box or plane and a nonempty object."))
+        return
+    }
+    let tol = rule.tolerance_m
+    if !std.f32.is_finite(tol) || tol < 0.0 {
+        issues.push(issue("support.invalid_tolerance", rule.object, "Use a finite nonnegative tolerance."))
+        return
+    }
+    let b = boxes[i]
+    let base = boxes[j]
+    let center = b.center()
+    let over = center.x >= base.min.x && center.x <= base.max.x && center.z >= base.min.z && center.z <= base.max.z
+    if !over {
+        issues.push(issue("support.off_edge", rule.object, "Move the center over ${rule.support} in X and Z."))
+    }
+    let gap = b.min.y - base.max.y
+    if !std.f32.is_finite(gap) {
+        issues.push(issue("node.non_finite", rule.object, "Reduce the world coordinates."))
+        return
+    }
+    measurements.push(Measurement { object: rule.object.clone(), support: rule.support.clone(),
+        gap_m: meters(gap), tolerance_m: meters(tol), over_support: over, within_tolerance: std.f32.abs(gap) <= tol })
+    if std.f32.abs(gap) > tol {
+        let action = if gap < 0.0 { "Raise" } else { "Lower" }
+        let amount = meters(std.f32.abs(gap))
+        issues.push(Diagnostic {
+            code: "support.height_mismatch", object: rule.object.clone(),
+            support: .Some(rule.support.clone()), bottom_y_m: .Some(meters(b.min.y)),
+            top_y_m: .Some(meters(base.max.y)), gap_m: .Some(meters(gap)),
+            tolerance_m: .Some(meters(tol)), hint: "$action ${rule.object} by $amount m in world Y."
+        })
+    }
+}
+
+priv fn coords(v: math.Vec3) -> Vec<f32> { [v.x, v.y, v.z] }
+
+priv fn mesh_dimensions(n: Node) -> Vec<f32> {
+    match n.shape {
+        .Sphere => [n.radius, n.radius, n.radius]
+        .Plane => [n.size.x, 1.0, n.size.z]
+        .Box => coords(n.size)
+        .Group => [1.0, 1.0, 1.0]
+    }
+}
+
+pub fn resolve(move scene: Scene) -> Report {
+    let l = scene.lighting
+    let direction = l.toward_light.normalize_or_zero()
+    if !std.f32.is_finite(l.ambient) || !std.f32.is_finite(l.directional) ||
+       l.ambient < 0.0 || l.directional < 0.0 || !l.toward_light.is_finite() ||
+       direction.length_sq() < 0.5 || l.background > 0xffffff {
+        return invalid("lighting.invalid", "lighting", "Use nonnegative intensities, a nonzero light vector and RGB24 background.")
+    }
+    let c = scene.camera
+    if !valid_camera(c) {
+        return invalid("camera.invalid", "camera", "Check eye, target, up, vertical FOV, aspect and 0 < near < far.")
+    }
+    let nodes = move scene.nodes
+    nodes.sort_by { a, b => std.text.cmp(a.id, b.id) }
+    let count = nodes.len()
+    let ids: Map<str,u64> = Map.new()
+    for i in 0..count {
+        let n = nodes[i]
+        if n.id.trim().is_empty() { return invalid("node.missing_id", "", "Set a nonblank ID.") }
+        if ids.contains(n.id) { return invalid("node.duplicate_id", n.id, "Give each node a unique ID.") }
+        ids.insert(n.id.clone(), i)
+        if !n.position.is_finite() || !n.rotation.is_finite() || !n.scale.is_finite() ||
+           !n.size.is_finite() || !std.f32.is_finite(n.radius) {
+            return invalid("node.non_finite", n.id, "Use finite transform and geometry values.")
+        }
+        if !dimensions(n) || n.color > 0xffffff {
+            return invalid("node.invalid_geometry", n.id, "Use positive dimensions, nonzero scales and an RGB24 color.")
+        }
+    }
+
+    let parents: Vec<u64> = Vec.filled(count, count)
+    for i in 0..count {
+        if !nodes[i].parent.is_empty() {
+            let .Some(p) = ids.lookup(nodes[i].parent) else {
+                return invalid("node.missing_parent", nodes[i].id, "Unknown parent '${nodes[i].parent}'.")
+            }
+            parents[i] = p
+        }
+    }
+
+    // Walk up until a root or a resolved ancestor, then evaluate in reverse.
+    // State 1 denotes the current path, 2 a completed transform.
+    let state: Vec<u8> = Vec.filled(count, 0)
+    let worlds = Vec.filled(count, math.Mat4.IDENTITY)
+    let boxes = Vec.filled(count, math.Aabb.EMPTY)
+    let order: Vec<u64> = []
+    let path: Vec<u64> = []
+    for start in 0..count {
+        let k = start
+        while k != count && state[k] != 2 {
+            if state[k] == 1 { return invalid("node.cycle", nodes[k].id, "Break the parent cycle.") }
+            state[k] = 1
+            path.push(k)
+            k = parents[k]
+        }
+        for offset in 0..path.len() {
+            let i = path[path.len() - offset - 1]
+            let n = nodes[i]
+            let local = local_matrix(n.position, n.rotation, n.scale)
+            let world = if parents[i] == count { local } else { worlds[parents[i]].mul(local) }
+            let b = geometry_bounds(n, world)
+            if !world.is_finite() || (n.shape != .Group && (!b.is_finite() || b.is_empty())) {
+                return invalid("node.non_finite", n.id, "Reduce the world transform or geometry size.")
+            }
+            worlds[i] = world
+            boxes[i] = b
+            state[i] = 2
+            order.push(i)
+        }
+        path.clear()
+    }
+    for i in order {
+        let p = parents[i]
+        if p != count && nodes[p].shape != .Group {
+            return invalid("node.invalid_parent", nodes[i].id, "Only a group can have children.")
+        }
+    }
+    aggregate(nodes, order, parents, mut boxes)
+    for op in scene.placements {
+        if position_node(op, ids, nodes, order, parents, mut worlds, mut boxes) is .Some(problem) {
+            return Report { diagnostics: [problem] }
+        }
+    }
+    let fit: Option<FitInfo> = .None
+    if scene.framing is .Some(request) {
+        let .Some(i) = ids.lookup(request.object) else {
+            return invalid("node.not_found", request.object, "Choose an existing camera target.")
+        }
+        let .Some(fitted) = fit_camera(c, boxes[i], request.margin) else {
+            return invalid("frame.invalid", request.object, "Use nonempty bounds, margin in [0, 0.5) and sufficient far distance.")
+        }
+        c = fitted
+        fit = .Some(FitInfo { object: request.object.clone(), margin: request.margin,
+                              min: coords(boxes[i].min), max: coords(boxes[i].max) })
+    }
+    let view_matrix = math.Mat4.look_at_rh(c.eye, c.target, c.up)
+    let projection = math.Mat4.perspective_rh_no(c.fov_y, c.aspect, c.near, c.far)
+    let vp = projection.mul(view_matrix)
+    if !vp.is_finite() || projection.x_axis.x <= 0.0 || projection.y_axis.y <= 0.0 {
+        return invalid("camera.invalid", "camera", "Use a finite nondegenerate projection.")
+    }
+    let report = Report { lighting: .Some(LightInfo {
+        ambient: l.ambient, directional: l.directional, toward_light: coords(direction),
+        background: l.background
+    }), camera: .Some(CameraInfo {
+        fit: move fit, eye: coords(c.eye), target: coords(c.target), up: coords(c.up),
+        view: columns(view_matrix), projection: columns(projection),
+        near: c.near, far: c.far, fov_y: c.fov_y, aspect: c.aspect
+    }) }
+    for i in 0..count {
+        let n = nodes[i]
+        report.objects.push(ObjectInfo {
+            id: n.id.clone(), parent: n.parent.clone(), shape: shape_name(n.shape),
+            material: if n.material == .Unlit { "unlit" } else { "diffuse" },
+            dimensions: mesh_dimensions(n),
+            color: n.color, world: columns(worlds[i]), bounds: bounds_info(boxes[i]),
+            frustum: classify(boxes[i], vp)
+        })
+    }
+    for rule in scene.supports {
+        check_support(rule, nodes, ids, worlds, boxes, mut report.diagnostics, mut report.measurements)
+    }
+    for rule in scene.in_frame {
+        if ids.lookup(rule.object) is .Some(i) {
+            if !within_frame(boxes[i], vp, rule.margin) {
+                report.diagnostics.push(issue("frame.outside", rule.object, "Check the margin and clipping distances or frame the object."))
+            }
+        } else {
+            report.diagnostics.push(issue("node.not_found", rule.object, "Choose an existing object for the framing assertion."))
+        }
+    }
+    report
+}

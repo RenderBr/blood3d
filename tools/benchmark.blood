@@ -1,0 +1,38 @@
+namespace blood3d
+
+// Shared layout for both implementations. Parent then local matrices,
+// each column-major. Output is one world matrix and six bounds per box.
+priv fn column(data: [f32], i: u64) -> math.Vec4 {
+    math.Vec4.new(data[i], data[i+1], data[i+2], data[i+3])
+}
+
+priv fn matrix(data: [f32], i: u64) -> math.Mat4 {
+    math.Mat4.from_cols(column(data,i), column(data,i+4), column(data,i+8), column(data,i+12))
+}
+
+priv fn store_column(mut out: [f32], i: u64, v: math.Vec4) {
+    out[i] = v.x
+    out[i+1] = v.y
+    out[i+2] = v.z
+    out[i+3] = v.w
+}
+
+@export("benchmark")
+pub fn benchmark(data: [f32], mut out: [f32]) {
+    let parent = matrix(data, 0)
+    for i in 0..(out.len() / 22) {
+        let world = parent.mul(matrix(data, 16 + i * 16))
+        let b = box_bounds(world, math.Vec3.ONE)
+        let k = i * 22
+        store_column(mut out, k, world.x_axis)
+        store_column(mut out, k+4, world.y_axis)
+        store_column(mut out, k+8, world.z_axis)
+        store_column(mut out, k+12, world.w_axis)
+        out[k+16] = b.min.x
+        out[k+17] = b.min.y
+        out[k+18] = b.min.z
+        out[k+19] = b.max.x
+        out[k+20] = b.max.y
+        out[k+21] = b.max.z
+    }
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Depth test · blood-web3d</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="engines.css">
+  <script type="module" src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <svg width="33" height="30" viewBox="0 0 33 30" aria-hidden="true">
+      <path fill="#8982ff" d="M9 4H33L21 28Z"/>
+      <path fill="#ff754d" d="M0 26L12 2L24 26Z"/>
+    </svg>
+    <strong>blood-web3d</strong>
+    <div class="engines" role="group" aria-label="Renderer">
+      <button data-engine="blood" aria-pressed="true" disabled>blood-web3d</button>
+      <button data-engine="three" aria-pressed="false" disabled>Three.js</button>
+    </div>
+  </header>
+  <main>
+    <h1>Depth test</h1>
+    <p>Swap the draw order. With depth testing on, the orange triangle should stay in front.</p>
+    <div class="lab">
+      <figure>
+        <canvas width="960" height="720" aria-label="Two overlapping triangles. Orange is closer to the camera."></canvas>
+        <figcaption>
+          <span><i class="near"></i>Near <small>−0.5</small></span>
+          <span><i class="far"></i>Far <small>+0.5</small></span>
+          <span class="size">960 × 720</span>
+        </figcaption>
+      </figure>
+      <section aria-label="Render controls">
+        <fieldset disabled>
+          <legend>Draw order</legend>
+          <div class="order">
+            <label><input type="radio" name="order" value="near" checked><span>Near first</span></label>
+            <label><input type="radio" name="order" value="far"><span>Far first</span></label>
+          </div>
+          <label class="toggle">Depth testing <input type="checkbox" id="depth" checked></label>
+        </fieldset>
+        <h2>Pixel samples</h2>
+        <dl>
+          <dt>Overlap</dt><dd id="overlap">—</dd>
+          <dt>Near only</dt><dd id="near">—</dd>
+          <dt>Far only</dt><dd id="far">—</dd>
+          <dt>Background</dt><dd id="background">—</dd>
+        </dl>
+        <output aria-live="polite">Loading scene…</output>
+      </section>
+    </div>
+    <footer>Blood 0.0.30 <b>→</b> WebAssembly <b>→</b> WebGL2 <span id="bits"></span></footer>
+  </main>
+</body>
+</html>

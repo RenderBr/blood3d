@@ -1,0 +1,150 @@
+namespace blood3d
+
+@derive(Copy, Eq)
+pub enum Shape { Group, Box, Sphere, Plane }
+
+@derive(Copy, Eq)
+pub enum Material { Diffuse, Unlit }
+
+@derive(Copy)
+pub struct Lighting {
+    pub ambient: f32 = 0.26
+    pub directional: f32 = 0.86
+    pub toward_light: math.Vec3 = math.Vec3 { x: -0.6, y: 1.0, z: 0.5 }
+    pub background: u32 = 0x151728
+}
+
+pub struct Node {
+    pub id: str
+    pub parent: str = ""
+    pub shape: Shape = .Group
+    pub position: math.Vec3 = math.Vec3.ZERO
+    pub rotation: math.Vec3 = math.Vec3.ZERO
+    pub scale: math.Vec3 = math.Vec3.ONE
+    pub size: math.Vec3 = math.Vec3.ONE
+    pub radius: f32 = 0.5
+    pub color: u32 = 0xffffff
+    pub material: Material = .Diffuse
+}
+
+@derive(Copy)
+pub struct Camera {
+    pub eye: math.Vec3 = math.Vec3 { x: 0.0, y: 1.0, z: 5.0 }
+    pub target: math.Vec3 = math.Vec3 { x: 0.0, y: 1.0, z: 0.0 }
+    pub up: math.Vec3 = math.Vec3.Y
+    pub fov_y: f32 = 1.04719755
+    pub aspect: f32 = 1.33333333
+    pub near: f32 = 0.1
+    pub far: f32 = 100.0
+}
+
+pub struct Support {
+    pub object: str
+    pub support: str
+    pub tolerance_m: f32 = 0.001
+}
+
+@derive(Copy, Eq)
+pub enum PlacementKind { Center, Rest }
+
+pub struct Placement {
+    pub object: str
+    pub reference: str
+    pub kind: PlacementKind
+}
+
+pub struct Frame {
+    pub object: str
+    pub margin: f32
+}
+
+pub struct Scene {
+    pub lighting: Lighting = Lighting {}
+    pub nodes: Vec<Node>
+    pub camera: Camera = Camera {}
+    pub placements: Vec<Placement> = []
+    pub framing: Option<Frame> = .None
+    pub in_frame: Vec<Frame> = []
+    pub supports: Vec<Support> = []
+}
+
+@derive(std.Json)
+pub struct Diagnostic {
+    pub code: str
+    pub object: str
+    pub hint: str
+    @std.Json(omit_empty) pub support: Option<str> = .None
+    @std.Json(omit_empty) pub bottom_y_m: Option<f64> = .None
+    @std.Json(omit_empty) pub top_y_m: Option<f64> = .None
+    @std.Json(omit_empty) pub gap_m: Option<f64> = .None
+    @std.Json(omit_empty) pub tolerance_m: Option<f64> = .None
+}
+
+@derive(std.Json)
+pub struct Bounds {
+    pub min: Vec<f32>
+    pub max: Vec<f32>
+}
+
+@derive(std.Json)
+pub struct ObjectInfo {
+    pub id: str
+    pub parent: str
+    pub shape: str
+    pub color: u32
+    pub material: str
+    pub dimensions: Vec<f32>
+    pub world: Vec<f32>
+    pub bounds: Option<Bounds>
+    pub frustum: str
+    pub visibility: str = "unknown"
+}
+
+@derive(std.Json)
+pub struct FitInfo {
+    pub object: str
+    pub margin: f32
+    pub min: Vec<f32>
+    pub max: Vec<f32>
+}
+
+@derive(std.Json)
+pub struct Measurement {
+    pub object: str
+    pub support: str
+    pub gap_m: f64
+    pub tolerance_m: f64
+    pub over_support: bool
+    pub within_tolerance: bool
+}
+
+@derive(std.Json)
+pub struct CameraInfo {
+    @std.Json(omit_empty) pub fit: Option<FitInfo> = .None
+    pub eye: Vec<f32>
+    pub target: Vec<f32>
+    pub up: Vec<f32>
+    pub view: Vec<f32>
+    pub projection: Vec<f32>
+    pub near: f32
+    pub far: f32
+    pub fov_y: f32
+    pub aspect: f32
+}
+
+@derive(std.Json)
+pub struct LightInfo {
+    pub ambient: f32
+    pub directional: f32
+    pub toward_light: Vec<f32>
+    pub background: u32
+}
+
+@derive(std.Json)
+pub struct Report {
+    pub measurements: Vec<Measurement> = []
+    pub lighting: Option<LightInfo> = .None
+    pub objects: Vec<ObjectInfo> = []
+    pub camera: Option<CameraInfo> = .None
+    pub diagnostics: Vec<Diagnostic> = []
+}

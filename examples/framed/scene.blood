@@ -1,0 +1,19 @@
+namespace blood3d
+
+pub fn scene() -> Scene {
+    Scene {
+        camera: Camera { eye: math.Vec3.new(4.0, 3.0, 8.0) }
+        nodes: [
+            Node { id: "assembly", position: math.Vec3.new(3.0, 1.0, -2.0) },
+            Node { id: "pivot", parent: "assembly", rotation: math.Vec3.new(0.0, -0.3, 0.0) },
+            Node { id: "base", parent: "assembly", shape: .Box, color: 0x6557fd,
+                   size: math.Vec3.new(3.0, 0.65, 1.4) },
+            Node { id: "orb", parent: "pivot", shape: .Sphere, radius: 0.72, color: 0xff7046,
+                   position: math.Vec3.new(5.0, 1.0, -2.0) }
+        ]
+        placements: [center_on("orb", "base"), place_on("orb", "base")]
+        framing: .Some(frame("assembly", 0.1))
+        supports: [Support { object: "orb", support: "base" }]
+        in_frame: [frame("assembly", 0.1)]
+    }
+}

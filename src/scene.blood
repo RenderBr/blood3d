@@ -1,0 +1,41 @@
+namespace blood3d
+
+// The host provides space for two consecutive triangles in clip space.
+// Each vertex is three f32 values. The near triangle is always first in memory.
+@export("vertices")
+pub fn vertices(mut xyz: [f32]) -> u32 {
+    if xyz.len() != 18 { return 0 }
+    let near: f32 = -0.5
+    let far: f32 = 0.5
+    let positions: [f32; 18] = [
+        -0.79, -0.60, near,
+         0.39, -0.60, near,
+        -0.20,  0.76, near,
+        -0.39,  0.60, far,
+         0.20, -0.76, far,
+         0.79,  0.60, far
+    ]
+    for i in 0..18 { xyz[i] = positions[i] }
+    6
+}
+
+// RGB8, packed as 0xRRGGBB. Slot 2 is the clear color.
+@export("color")
+pub fn color(slot: u32) -> u32 {
+    match slot {
+        0 => 0xff754d
+        1 => 0x8982ff
+        _ => 0x131525
+    }
+}
+
+test "near and far occupy separate depth planes" {
+    let xyz: [f32; 18] = [0.0; 18]
+    assert vertices(mut xyz) == 6
+    for i in 0..3 {
+        assert xyz[i * 3 + 2] < xyz[i * 3 + 11]
+    }
+    assert color(0) != color(1)
+    assert color(2) != color(0)
+    assert color(2) != color(1)
+}

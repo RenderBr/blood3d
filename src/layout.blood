@@ -1,0 +1,124 @@
+namespace blood3d
+
+pub fn center_on(object: str, reference: str) -> Placement {
+    Placement { object: object.clone(), reference: reference.clone(), kind: .Center }
+}
+
+pub fn place_on(object: str, support: str) -> Placement {
+    Placement { object: object.clone(), reference: support.clone(), kind: .Rest }
+}
+
+pub fn frame(object: str, margin: f32) -> Frame {
+    Frame { object: object.clone(), margin: margin }
+}
+
+priv fn horizontal_base(n: Node, m: math.Mat4) -> bool {
+    (n.shape == .Box || n.shape == .Plane) &&
+        m.x_axis.y == 0.0 && m.x_axis.z == 0.0 && m.y_axis.x == 0.0 &&
+        m.y_axis.z == 0.0 && m.z_axis.x == 0.0 && m.z_axis.y == 0.0
+}
+
+// Traverse leaves first so moving a child can shrink its old group bounds.
+priv fn aggregate(nodes: Vec<Node>, order: Vec<u64>, parents: Vec<u64>, mut boxes: Vec<math.Aabb>) {
+    for i in order {
+        if nodes[i].shape == .Group { boxes[i] = math.Aabb.EMPTY }
+    }
+    for offset in 0..order.len() {
+        let i = order[order.len() - offset - 1]
+        let parent = parents[i]
+        if parent != nodes.len() && !boxes[i].is_empty() {
+            let combined = boxes[parent].expand(boxes[i].min).expand(boxes[i].max)
+            boxes[parent] = combined
+        }
+    }
+}
+
+priv fn ancestor(a: u64, b: u64, parents: Vec<u64>) -> bool {
+    let current = b
+    while current != parents.len() {
+        if current == a { return true }
+        current = parents[current]
+    }
+    false
+}
+
+priv fn position_node(op: Placement, ids: Map<str,u64>, nodes: Vec<Node>,
+                      order: Vec<u64>, parents: Vec<u64>, mut worlds: Vec<math.Mat4>,
+                      mut boxes: Vec<math.Aabb>) -> Option<Diagnostic> {
+    let .Some(i) = ids.lookup(op.object) else {
+        return .Some(issue("node.not_found", op.object, "Choose an existing object to move."))
+    }
+    let .Some(j) = ids.lookup(op.reference) else {
+        return .Some(issue("node.not_found", op.reference, "Choose an existing placement reference."))
+    }
+    if ancestor(i, j, parents) || ancestor(j, i, parents) || boxes[i].is_empty() || boxes[j].is_empty() {
+        return .Some(issue("placement.invalid", op.object, "Choose nonempty objects in separate subtrees."))
+    }
+    if op.kind == .Rest && !horizontal_base(nodes[j], worlds[j]) {
+        return .Some(issue("support.unsupported", op.reference, "Use an axis-aligned box or plane."))
+    }
+    let difference = boxes[j].center().sub(boxes[i].center())
+    let shift = match op.kind {
+        .Rest => math.Vec3.new(0.0, boxes[j].max.y - boxes[i].min.y, 0.0)
+        .Center => math.Vec3.new(difference.x, 0.0, difference.z)
+    }
+    // A world translation on the left also works for rotated, scaled parents.
+    let translation = math.Mat4.from_translation(shift)
+    let moving: Vec<bool> = Vec.filled(nodes.len(), false)
+    for k in order {
+        moving[k] = k == i || (parents[k] != nodes.len() && moving[parents[k]])
+        if moving[k] {
+            let world = translation.mul(worlds[k])
+            let bounds = geometry_bounds(nodes[k], world)
+            if !world.is_finite() || (nodes[k].shape != .Group && !bounds.is_finite()) {
+                return .Some(issue("node.non_finite", nodes[k].id, "Reduce the placement distance."))
+            }
+            worlds[k] = world
+            boxes[k] = bounds
+        }
+    }
+    aggregate(nodes, order, parents, mut boxes)
+    .None
+}
+
+priv fn valid_margin(m: f32) -> bool {
+    std.f32.is_finite(m) && m >= 0.0 && m < 0.5
+}
+
+// Margin is the fraction reserved at EACH edge of the viewport. Solve
+// all eight constraints along the viewing axis, including near/far depth.
+priv fn fit_camera(c: Camera, b: math.Aabb, margin: f32) -> Option<Camera> {
+    if b.is_empty() || !valid_margin(margin) { return .None }
+    let f = c.target.sub(c.eye).normalize_or_zero()
+    let right = f.cross(c.up).normalize_or_zero()
+    let up = right.cross(f)
+    let center = b.center()
+    let slope = std.f32.tan(c.fov_y * 0.5) * (1.0 - 2.0 * margin)
+    let distance: f32 = 0.0
+    let limit: f32 = std.f32.MAX
+    for i in 0..8 {
+        let delta = corner(b, i).sub(center)
+        let depth = delta.dot(f)
+        let dx = std.f32.abs(delta.dot(right)) / (slope * c.aspect)
+        let dy = std.f32.abs(delta.dot(up)) / slope
+        distance = std.f32.max(distance, std.f32.max(c.near, std.f32.max(dx, dy)) - depth)
+        limit = std.f32.min(limit, c.far - depth)
+    }
+    if !std.f32.is_finite(distance) || distance > limit { return .None }
+    let d = std.f32.min(limit, distance * 1.00001)
+    let fitted = Camera { target: center, eye: center.sub(f.scale(d)), ..c }
+    if !valid_camera(fitted) { return .None }
+    .Some(fitted)
+}
+
+priv fn within_frame(b: math.Aabb, vp: math.Mat4, margin: f32) -> bool {
+    if b.is_empty() || !valid_margin(margin) { return false }
+    for i in 0..8 {
+        let v = corner(b, i)
+        let p = vp.mul_vec4(math.Vec4.new(v.x, v.y, v.z, 1.0))
+        let edge = p.w * (1.0 - 2.0 * margin + 0.000001)
+        if p.w <= 0.0 || std.f32.abs(p.x) > edge || std.f32.abs(p.y) > edge ||
+           std.f32.abs(p.z) > p.w * 1.000001 { return false }
+    }
+    true
+}

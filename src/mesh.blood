@@ -1,0 +1,87 @@
+namespace blood3d
+
+// Interleaved local-space position and unit normal. Indices address vertices.
+pub struct Mesh {
+    pub vertices: Vec<f32> = []
+    pub indices: Vec<u16> = []
+}
+
+priv fn vertex(mut m: Mesh, p: math.Vec3, normal: math.Vec3) {
+    m.vertices.push(p.x)
+    m.vertices.push(p.y)
+    m.vertices.push(p.z)
+    m.vertices.push(normal.x)
+    m.vertices.push(normal.y)
+    m.vertices.push(normal.z)
+}
+
+priv fn triangle(mut m: Mesh, a: u64, b: u64, c: u64) {
+    m.indices.push(a.to_u16())
+    m.indices.push(b.to_u16())
+    m.indices.push(c.to_u16())
+}
+
+priv fn face(mut m: Mesh, center: math.Vec3, normal: math.Vec3, tangent: math.Vec3) {
+    let a = m.vertices.len() / 6
+    let u = tangent.scale(0.5)
+    let v = normal.cross(u)
+    vertex(mut m, center.sub(u).sub(v), normal)
+    vertex(mut m, center.add(u).sub(v), normal)
+    vertex(mut m, center.add(u).add(v), normal)
+    vertex(mut m, center.sub(u).add(v), normal)
+    triangle(mut m, a, a+1, a+2)
+    triangle(mut m, a, a+2, a+3)
+}
+
+priv fn sphere(mut m: Mesh) {
+    let slices: u64 = 48
+    let rings: u64 = 24
+    for j in 0..=rings {
+        let angle = std.f32.PI * (j.to_f32() / rings.to_f32() - 0.5)
+        let (y, radius) = std.f32.sin_cos(angle)
+        for i in 0..slices {
+            let (s, c) = std.f32.sin_cos(2.0 * std.f32.PI * i.to_f32() / slices.to_f32())
+            let p = if j == 0 { math.Vec3.Y.scale(-1.0) }
+                    else if j == rings { math.Vec3.Y }
+                    else { math.Vec3.new(radius*c, y, -radius*s) }
+            vertex(mut m, p, p)
+            if j < rings {
+                let a = j*slices+i
+                let b = j*slices+(i+1)%slices
+                if j != 0 { triangle(mut m, a, b, a+slices) }
+                if j+1 < rings { triangle(mut m, b, b+slices, a+slices) }
+            }
+        }
+    }
+}
+
+pub fn primitive(shape: Shape) -> Mesh {
+    let m = Mesh {}
+    match shape {
+        .Plane => face(mut m, math.Vec3.ZERO, math.Vec3.Y, math.Vec3.X)
+        .Box => {
+            let signs: [f32; 2] = [1.0, -1.0]
+            for sign in signs {
+                let x = math.Vec3.X.scale(sign)
+                let y = math.Vec3.Y.scale(sign)
+                let z = math.Vec3.Z.scale(sign)
+                face(mut m, x.scale(0.5), x, math.Vec3.Y)
+                face(mut m, y.scale(0.5), y, math.Vec3.X)
+                face(mut m, z.scale(0.5), z, math.Vec3.X)
+            }
+        }
+        .Sphere => sphere(mut m)
+        .Group => ()
+    }
+    m
+}
+
+pub fn orbit(c: Camera, yaw: f32, pitch: f32, zoom: f32) -> math.Vec3 {
+    let up = c.up.normalize_or_zero()
+    let offset = c.eye.sub(c.target)
+    let right = up.cross(offset).normalize_or_zero()
+    let elevation = std.f32.asin(std.num.clamp(offset.normalize_or_zero().dot(up), -1.0, 1.0))
+    let tilt = if pitch == 0.0 { 0.0 } else { std.num.clamp(elevation + pitch, -1.56, 1.56) - elevation }
+    let rotated = math.Mat4.from_axis_angle(up, yaw).mul(math.Mat4.from_axis_angle(right, -tilt))
+    c.target.add(rotated.transform_vector3(offset).scale(zoom))
+}

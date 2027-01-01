@@ -1,0 +1,6 @@
+namespace blood3d
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let result = resolve(scene())
+    std.sys.Stdio.write_out(std.json.encode(result))?
+}
