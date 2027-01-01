@@ -1,7 +1,7 @@
 {
   "name": "blood-web3d",
   "version": "0.1.2",
-  "description": "Build, inspect and render Blood scenes with WebGL2 and a local CLI.",
+  "description": "A Three.js alternative written in Blood. Build interactive 3D scenes and export them as standalone HTML files.",
   "license": "MIT",
   "engines": { "node": ">=20" },
   "private": true,

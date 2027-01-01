@@ -1,6 +1,8 @@
 # blood3d
 
-Build interactive 3D scenes in [Blood](https://github.com/anomalyco/blood). Run `blood run` to write a **single HTML file** you can open offline, share or host on a static site. No Node.js, npm, JavaScript authoring, separate WebAssembly build or local server required.
+**blood3d is a Three.js alternative written in [Blood](https://github.com/anomalyco/blood).** Define meshes, materials, lights and cameras in Blood, then use `blood run` to export an interactive 3D scene as a **single HTML file**.
+
+Open it offline, share it or host it on a static site. You don't need Node.js, npm, a local server or any JavaScript of your own.
 
 [Live demo](https://renderbr.github.io/blood3d/) · [Starter code](browser/main.blood) · [CLI guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
