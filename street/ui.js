@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id)
 const status=$('status')
 const switches=[...document.querySelectorAll('button[data-engine]')]
 let active=0, playing=false, result, raf
-const controls=[...switches,$('cinema'),$('play'),$('track'),$('reset'),$('save'),$('run')]
+const controls=[...switches,$('detail'),$('cinema'),$('play'),$('track'),$('reset'),$('save'),$('run')]
 const lock=busy=>{for(const control of controls) control.disabled=busy}
 function download(name,url) {
   const a=document.createElement('a')
@@ -48,19 +48,43 @@ async function init(){
   window.addEventListener('pointermove',reveal)
   window.addEventListener('pointerdown',reveal)
   cinema(query.has('cinema'))
-  const app=await setup()
+  const adaptive=query.get('detail')!=='full'
+  const storageKey=adaptive?'blood-web3d.street.m6':'blood-web3d.street.m5'
+  const app=await setup(768,1024,false,adaptive)
+  const charts=document.querySelector('.bottom a')
+  if(adaptive)charts.hash='lod'
+  $('detail').value=adaptive?'adaptive':'full'
+  $('detail').onchange=()=>{
+    const url=new URL(location.href)
+    url.searchParams.set('detail',$('detail').value)
+    url.searchParams.set('time',$('track').value)
+    if(!playing)url.searchParams.set('pause','')
+    else url.searchParams.delete('pause')
+    location.replace(url)
+  }
+  $('draw-label').textContent=adaptive?'Draw ranges':'Draws'
+  $('method').textContent=adaptive?'Both renderers cull invisible geometry and reduce leaf detail with distance. Counts follow the current camera.':'Both renderers draw the full street in one batch.'
   $('frame').replaceChildren(...app.canvases)
   for(const key of ['triangles','draws','vehicles']) $(key).textContent=app.info[key].toLocaleString('en-US')
+  $('draws').textContent=app.info.sourceDraws+' → '+app.info.draws
   $('device').textContent=app.info.backend
   $('software').hidden=!/swiftshader|llvmpipe|software/i.test(app.info.backend)
   const track=$('track')
   track.max=app.info.duration
+  track.value=Number(query.get('time'))||0
   function current(){
     const seconds=Number(track.value)
     $('elapsed').textContent=Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
     return app.frame(seconds)
   }
-  function render(){app.engines[active].draw(current())}
+  function render(){
+    const engine=app.engines[active]
+    engine.draw(current())
+    if(adaptive) {
+      $('triangles').textContent=engine.stats.triangles.toLocaleString('en-US')
+      $('draws').textContent=engine.stats.calls
+    }
+  }
   function select(i){
     active=i
     selectEngine(switches[i].dataset.engine)
@@ -120,7 +144,7 @@ async function init(){
       })
       show(data,'This browser')
       $('device').textContent=app.info.backend
-      try { sessionStorage.setItem('blood-web3d.street',JSON.stringify(data)) } catch {}
+      try { sessionStorage.setItem(storageKey,JSON.stringify(data)) } catch {}
     }catch(err){fail(err)}
     finally{
       $('run').textContent='Run benchmark'
@@ -133,10 +157,10 @@ async function init(){
   lock(true)
   status.textContent='Ready to compare both renderers'
   let session
-  try { session=JSON.parse(sessionStorage.getItem('blood-web3d.street')) } catch {}
-  const saved=session || await fetch('/blood3d/street/last-run.json')
+  try { session=JSON.parse(sessionStorage.getItem(storageKey)) } catch {}
+  const saved=session || await fetch(adaptive?'/blood3d/street/lod-run.json':'/blood3d/street/last-run.json')
     .then(r=>r.ok && r.status!==204?r.json():null).catch(()=>null)
-  if(saved?.info?.triangles===app.info.triangles && saved.info.width===app.info.width && saved.info.height===app.info.height){
+  if(saved?.info?.strategy===app.info.strategy && saved.info.draws===app.info.draws && saved.info.triangles===app.info.triangles && saved.info.width===app.info.width && saved.info.height===app.info.height){
     show(saved,session?'This browser':'Saved run · Chrome '+saved.browser.split('.')[0])
     if(!session) $('device').textContent='Saved run — '+saved.info.backend+' · Current — '+app.info.backend
   }

@@ -1,5 +1,6 @@
 import * as THREE from './three.module.js'
-import { rgb, context, vertexShader, fragmentShader } from './world.js'
+import { rgb, context, shadersFor } from './world.js'
+import { instanceLayout, instanceStride } from './batches.js'
 
 export function reference(canvas, world, draws) {
   const gl = context(canvas, world.surface?.antialias)
@@ -25,21 +26,40 @@ export function reference(canvas, world, draws) {
   }
   const materials = new Map()
   const surface = world.surface?.three(THREE)
-  for (const d of draws) {
-    const key = d.color.join(',') + d.unlit
+  const {vertexShader, fragmentShader} = shadersFor(world)
+  const idUniform = { value:false }
+  const batches = []
+  const commands = world.commands ?? draws
+  for (const d of commands) {
+    // The tuned baseline lets Three.js skip back faces of closed solids.
+    const side = world.singleSided && d.shape !== 'plane' ? THREE.FrontSide : THREE.DoubleSide
+    const key = world.instanced ? 'instances' + side : d.color.join(',') + d.unlit
     if (!materials.has(key)) {
       materials.set(key, new THREE.RawShaderMaterial({
-        glslVersion: THREE.GLSL3, vertexShader: world.surface?.vertexShader ?? vertexShader,
-        fragmentShader: world.surface?.fragmentShader ?? fragmentShader, side: THREE.DoubleSide,
+        glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side,
         uniforms: {
           towardLight: { value: light.toward_light }, intensity: { value: [light.ambient, light.directional] },
-          tint: { value: d.color }, unlit: { value: d.unlit }, ...surface?.uniforms
+          ids:idUniform, tint: { value: d.color }, unlit: { value: d.unlit }, ...surface?.uniforms
         }
       }))
     }
-    const obj = new THREE.Mesh(meshes.get(d.shape), materials.get(key))
+    let geometry = meshes.get(d.shape)
+    if (d.instances) {
+      const g = new THREE.InstancedBufferGeometry()
+      g.setIndex(geometry.index)
+      for (const [name,attribute] of Object.entries(geometry.attributes)) g.setAttribute(name,attribute)
+      const buffer = new THREE.InstancedInterleavedBuffer(d.instances, instanceStride)
+      for (const [name,offset,size] of instanceLayout) {
+        g.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, size, offset))
+      }
+      g.instanceCount = d.count
+      batches.push(g)
+      geometry = g
+    }
+    const material = materials.get(key)
+    const obj = new THREE.Mesh(geometry, world.selectRanges ? [material] : material)
     obj.matrixAutoUpdate = obj.matrixWorldAutoUpdate = obj.frustumCulled = false
-    obj.matrixWorld.fromArray(d.matrix)
+    if (!world.instanced) obj.matrixWorld.fromArray(d.matrix)
     scene.add(obj)
   }
   let idPass = false
@@ -53,8 +73,9 @@ export function reference(canvas, world, draws) {
     if (idPass !== ids) {
       idPass = ids
       renderer.setClearColor(ids ? 0 : clear, 1)
-      scene.children.forEach((mesh, i) => {
-        const d = draws[i]
+      idUniform.value = ids
+      if (!world.instanced) scene.children.forEach((mesh, i) => {
+        const d = commands[i]
         if (!mesh.userData.surface) {
           mesh.userData.surface = mesh.material
           const flat = mesh.material.clone()
@@ -69,11 +90,19 @@ export function reference(canvas, world, draws) {
     camera.matrixWorld.copy(camera.matrixWorldInverse).invert()
     camera.projectionMatrix.fromArray(c.projection)
     surface?.update(c)
+    if (world.selectRanges) {
+      const g = scene.children[0].geometry
+      const selection = world.selectRanges(c,height)
+      g.clearGroups()
+      for (const range of selection.ranges) g.addGroup(range.first,range.count,0)
+      renderer.info.render.selection = selection
+    }
     renderer.render(scene, camera)
   }
   return { gl, draw, meshCount: meshes.size, stats: renderer.info.render, dispose() {
     surface?.dispose()
     for (const mesh of scene.children) mesh.userData.idMaterial?.dispose()
+    for (const g of batches) g.dispose()
     for (const g of meshes.values()) g.dispose()
     for (const m of materials.values()) m.dispose()
     renderer.resetState()

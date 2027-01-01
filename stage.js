@@ -1,4 +1,5 @@
-import { loadWorld, makeRenderer, readPixels, countIDs, poses, backend, hex } from './world.js'
+import { loadWorld, drawsFor, makeRenderer, readPixels, countIDs, poses, backend, hex } from './world.js'
+import { compileDraws } from './batches.js'
 import { bindEngines } from './engines.js'
 
 const el = id => document.getElementById(id)
@@ -13,9 +14,12 @@ function fail(error) {
 
 async function start() {
   const world = await loadWorld('./world.wasm')
-  let renderer = makeRenderer(canvas, world)
-  const { gl, draws } = renderer
-  const draw = (camera, ids) => renderer.draw(camera, ids)
+  const draws = drawsFor(world.scene)
+  const plan = compileDraws(world, draws)
+  let renderer = makeRenderer(canvas, plan, draws)
+  const { gl } = renderer
+  // Orbiting may take the fast path. Settled frames and captures are exact.
+  const draw = (camera, ids, moving = false) => renderer.draw(camera, ids, !moving)
   const camera = world.scene.camera
   let pose = [...poses.home], ids = false, pending = 0, settle = 0
   const rows = draws.map(d => {
@@ -48,7 +52,7 @@ async function start() {
         rows[i].pixels.textContent = format.format(entry.pixels)
       })
     }
-    if (!measure || !ids) draw(frame, ids)
+    if (!measure || !ids) draw(frame, ids, !measure)
     el('status').textContent = measure ? 'Ready' : 'Orbiting'
     document.body.dataset.frame = measure ? 'ready' : 'moving'
     return frame
@@ -106,7 +110,7 @@ async function start() {
   }
   bindEngines(three => {
     renderer.dispose()
-    renderer = three ? three.reference(canvas, world, draws) : makeRenderer(canvas, world, draws)
+    renderer = three ? three.reference(canvas, plan, draws) : makeRenderer(canvas, plan, draws)
     render()
   }, fail)
   observer.observe(canvas)

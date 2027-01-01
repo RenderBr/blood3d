@@ -10,8 +10,12 @@ function tree(m,o,r) {
   m.rod([0,0,0],[-.15,height,.2],h*.023,stick,10,9,.106)
   const leaves=[0x304234,0x344831,0x395338,0x4a592b,0x395644,0x485b41]
   const base=leaves[Math.floor(r()*leaves.length)]
+  // Index boundaries allow the visibility compiler to keep the branch and
+  // canopy shell while varying individual leaf density. No RNG changes.
+  m.branches=[]
   const clusters=near?65:d<235?19:10
   for(let b=0;b<clusters;b++){
+    const leaves=[]
     const a=b*2.4, f=r(), spread=h*(.092+.188*r())*(1-f*f*.7)
     const center=[Math.cos(a)*spread,h*(.398+f*.52),Math.sin(a)*spread]
     const fork=[center[0]*.38,center[1]*.735,center[2]*.43]
@@ -22,6 +26,7 @@ function tree(m,o,r) {
     for(let j=0;j<(near?5:2);j++){
       const radius=(.027+r()*.055)*h*(near?1:1.56)
       const q=add(center,[r()-.5,r()-.5,r()-.5],radius*1.92)
+      const twig=m.i.length
       if(near){
         m.rod(center,q,.032,stick,10,4,.008)
         for(let z=0;z<3;z++){
@@ -31,7 +36,7 @@ function tree(m,o,r) {
       }
       const col=tint(color,(.53+r()*.68)*(.9+f*.37))
       const rows=near?5:3,cols=near?8:5
-      let first=m.v.length/10
+      const shell=m.i.length, first=m.v.length/10
       for(let l=0;l<=rows;l++){
         const el=Math.PI*(l/rows-.5)
         for(let i=0;i<cols;i++){
@@ -43,6 +48,7 @@ function tree(m,o,r) {
         }
       }
       const count=near?(d<80?306:148):d<220?41:9
+      leaves.push({twig,shell,first,rows,cols,offset:m.i.length,count,scale:near?1:2.8})
       for(let l=0;l<count;l++){
         const n=unit([r()-.5,r()-.5,r()-.5])
         const p=add(q,n,radius*(.42+r()*.64))
@@ -54,6 +60,7 @@ function tree(m,o,r) {
         m.quad(add(p,u),add(p,v),add(p,u,-.9),add(p,v,-.9),tint(col,.56+r()*1.14),5,normal)
       }
     }
+    m.branches.push({end:m.i.length, leaves})
   }
 }
 
@@ -244,7 +251,7 @@ export function streetGeometry(scene) {
   function batch(id,build) {
     const m=new Mesh()
     build(m)
-    geometry.set(id,m.build())
+    geometry.set(id,{...m.build(),branches:m.branches})
     draws.push({shape:id,id,color:[1,1,1],matrix})
   }
   batch('avenue',m=>avenue(m,knots.map(p=>p[2]),ground))

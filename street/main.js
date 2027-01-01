@@ -1,59 +1,72 @@
-import { loadWorld, makeRenderer, readPixels, backend } from '../world.js'
-import { reference } from '../three-view.js'
-import { compare, timer } from '../compare.js'
+import { loadWorld, readPixels } from '../world.js'
+import { renderPaths, measure, compare } from '../compare.js'
 import { REVISION } from '../three.module.js'
 import { shot, period } from './motion.js'
+import { compileVisibility } from './lod.js'
 import { film } from './film.js'
 import { streetGeometry } from './city.js'
 import { makeSurface } from './surface.js'
 
-export async function setup(width=768,height=1024){
+export async function setup(width=768,height=1024,baselines=false,adaptive=false){
   const world=await loadWorld('/blood3d/street/world.wasm')
   if(world.scene.diagnostics.length) throw Error(JSON.stringify(world.scene.diagnostics))
   const {geometry,draws,ground}=streetGeometry(world.scene)
   world.geometry=geometry
   world.surface=makeSurface(geometry,world.scene.lighting)
-  const canvases=[0,1].map(()=>Object.assign(document.createElement('canvas'),{width,height}))
-  const engines=[makeRenderer(canvases[0],world,draws),reference(canvases[1],world,draws)].map(film)
-  const triangles=[...geometry.values()].reduce((n,g)=>n+g.indices.length/3,0)
-  const info={duration:period,width,height,threeRevision:REVISION,blood:'0.0.30',filmPasses:1,
+  const {engines,canvases,info:batch,check}=renderPaths(world,draws,width,height,baselines,film,adaptive ? compileVisibility : null)
+  // Rendering uses uploaded buffers. Let the source arrays go after the
+  // shadow bake and compilation (Three.js retains any arrays it still needs).
+  geometry.clear()
+  const info={...batch,duration:period,width,height,threeRevision:REVISION,blood:'0.0.30',filmPasses:1,
     vehicles:1+world.scene.objects.filter(o=>/^(park-|traffic-|crossing)/.test(o.id)).length,
     trees:world.scene.objects.filter(o=>o.id.startsWith('tree-')).length,
-    buildings:world.scene.objects.filter(o=>o.id.startsWith('house-')).length,backend:backend(engines[0].gl),nodes:world.scene.objects.length,draws:draws.length,triangles}
-  if(info.backend!==backend(engines[1].gl)) throw Error('Graphics backends differ')
+    buildings:world.scene.objects.filter(o=>o.id.startsWith('house-')).length,nodes:world.scene.objects.length}
   const frame=(t=0)=>shot(world,width/height,t,ground)
   const track=frame
   function pair(c){
-    for(const engine of engines)engine.draw(c)
-    if(engines[1].stats.triangles!==triangles||engines[1].stats.calls!==draws.length)throw Error('Workload mismatch')
-    const a=readPixels(engines[0].gl),b=readPixels(engines[1].gl)
+    const {pixels:a,checks,quality}=check(c)
+    if(quality && (quality.mae>3 || quality.over10>.13 || (quality.psnr!==null && quality.psnr<28)))
+      throw Error('Street detail error outside budget at '+c.seconds+' s '+JSON.stringify(quality))
     let low=255,high=0
     for(let i=0;i<a.length;i+=36){low=Math.min(low,a[i]);high=Math.max(high,a[i])}
     if(high-low<115)throw Error('Blank or low contrast frame')
-    return compare(a,b,world.scene.lighting.background)
+    return {...checks.three,checks,quality}
   }
   function capture(c){
     const comparison=pair(c)
-    const images=canvases.map(canvas=>canvas.toDataURL())
+    const images=canvases.slice(0,adaptive && baselines ? 4 : 2).map(canvas=>canvas.toDataURL())
     return {images,comparison,info,camera:{eye:[...c.eye],view:[...c.view],projection:[...c.projection]}}
   }
   function close(){for(const engine of engines)engine.dispose();world.dispose()}
   async function run({rounds=3,samples=40,warmups=10}={},progress=()=>{}) {
-    const comparisons=[0,8,23,48,81].map(t=>({t,...pair(track(t))}))
+    const times=adaptive && baselines ? [0,5.9,8,12.6,18,23,32,40,48,54,64,72,81,88,94] : [0,8,23,48,81]
+    const comparisons=times.map(t=>{
+      const c=track(t)
+      const result={t,...pair(c)}
+      if(adaptive && baselines) {
+        // Isolate culling mistakes from intentional LOD changes. Geometry
+        // stays at the original level for this extra untimed check.
+        engines[0].draw({...c,cullOnly:true})
+        result.cullOnly=compare(readPixels(engines[0].gl),readPixels(engines[2].gl),world.scene.lighting.background)
+      }
+      return result
+    })
     const path=Array.from({length:samples},(_,i)=>track(period*i/samples))
+    const frameStats=adaptive ? path.map(frame=>{
+      const {ranges,triangles,levels,culled,hiddenBranches}=engines[0].selectRanges(frame,height)
+      return {t:frame.seconds,draws:ranges.length,triangles,levels,culled,hiddenBranches}
+    }) : undefined
+    if (frameStats) {
+      const stats=key=>{
+        const sorted=frameStats.map(row=>row[key]).sort((a,b)=>a-b)
+        return {min:sorted[0],median:sorted[Math.floor(sorted.length/2)],max:sorted.at(-1)}
+      }
+      info.visible={triangles:stats('triangles'),draws:stats('draws'),culled:stats('culled'),
+        hiddenBranches:stats('hiddenBranches'),multiDraw:engines[0].stats.submissions===1}
+    }
     const results=[]
     for(let run=0;run<rounds;run++){
-      const timers=engines.map(timer)
-      for(let i=-warmups;i<samples;i++){
-        const c=path[(i+samples)%samples],k=(i+run+warmups)%2
-        timers[k].sample(c,i>=0)
-        timers[1-k].sample(c,i>=0)
-        if(i%4===0){
-          progress((run*(samples+warmups)+warmups+i+1)/(rounds*(samples+warmups)))
-          await new Promise(resolve=>setTimeout(resolve,0))
-        }
-      }
-      results.push(await Promise.all(timers.map(t=>t.finish())))
+      results.push(await measure(engines,path,warmups,run,fraction=>progress((run+fraction)/rounds)))
     }
     const summary=results[0].map((_,index)=>{
       const data={}
@@ -66,7 +79,8 @@ export async function setup(width=768,height=1024){
       }
       return data
     })
-    return {info,rounds,samples,warmups,comparisons,blood:summary[0],three:summary[1],results,
+    return {info,rounds,samples,warmups,comparisons,results,frameStats,
+      ...Object.fromEntries(info.paths.map((name,i)=>[name,summary[i]])),
       userAgent:navigator.userAgent,isolated:crossOriginIsolated}
   }
   return {info,frame,track,engines,canvases,pair,capture,run,close}

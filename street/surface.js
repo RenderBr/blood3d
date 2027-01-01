@@ -285,7 +285,7 @@ void main(){
 export function makeSurface(geometry,lighting) {
   const [x,y,z]=lighting.toward_light,sun=[x,y,-z]
   const {data,width,height}=bake(geometry,sun)
-  return { vertexShader,fragmentShader,antialias:true,stride:10,attributes:[['position',0,3],['normal',3,3],['pigment',6,4]],
+  return { vertexShader,fragmentShader,mergeable:true,antialias:true,stride:10,attributes:[['position',0,3],['normal',3,3],['pigment',6,4]],
     bind(gl,program){
       const texture=gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D,texture)

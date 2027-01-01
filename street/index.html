@@ -26,10 +26,12 @@
     </section>
     <section class="panel">
       <h1>Golden Hour</h1>
-      <p class="caption">A hillside in motion · 1:36 loop · WebGL2</p>
+      <div class="caption"><span>1:36 loop · WebGL2</span>
+        <label>Detail <select id="detail" disabled><option value="adaptive">Adaptive</option><option value="full">Full</option></select></label>
+      </div>
       <div class="metrics">
         <div><small>Triangles</small><strong id="triangles">—</strong></div>
-        <div><small>Draws</small><strong id="draws">—</strong></div>
+        <div><small id="draw-label">Draws</small><strong id="draws">—</strong></div>
         <div><small>Vehicles</small><strong id="vehicles">—</strong></div>
       </div>
       <div class="head"><h2>Frame timings</h2><span>ms · lower is better</span></div>
@@ -48,7 +50,8 @@
       <div class="bottom"><button id="export" disabled>↓ Results JSON</button><a href="/blood3d/benchmarks/#street">View charts →</a></div>
       <details><summary>Method &amp; graphics device</summary>
         <p id="device"></p>
-        <p>Both paths share animated geometry, lighting, shadows and a film pass at 768 × 1024. Five times in the cycle are checked for pixel agreement first. Draws exclude the single full-screen pass.</p>
+        <p id="method"></p>
+        <p>Both engines share animated geometry, lighting, shadows and a film pass at 768 × 1024. Five times in the cycle are checked for pixel agreement first. Draws exclude the single full-screen pass.</p>
         <p>Three rounds measure 120 frames per renderer. Each round discards 10 warm-up frames, then times 40 frames per engine in alternating order. CPU and GPU times overlap. Sync includes a one-pixel readback and is independent of display refresh. An unavailable GPU timer appears as a dash.</p>
       </details>
     </section>
