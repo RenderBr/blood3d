@@ -1,4 +1,4 @@
-namespace blood3d
+namespace depth
 
 // The host provides space for two consecutive triangles in clip space.
 // Each vertex is three f32 values. The near triangle is always first in memory.

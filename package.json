@@ -1,6 +1,6 @@
 {
   "name": "blood-web3d",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Build, inspect and render Blood scenes with WebGL2 and a local CLI.",
   "license": "MIT",
   "engines": { "node": ">=20" },
@@ -20,9 +20,10 @@
     "test:agents": "node bench/agents/test.mjs",
     "test:scene": "node tools/test-scene.mjs",
     "test:render": "node tools/test-render.mjs",
-    "build": "blood build --target wasm32-unknown-unknown --emit cdylib --frozen -o web/scene.wasm",
+    "test:depth": "cd demo/depth && blood test --db ../../out/depth-store --frozen",
+    "build": "cd demo/depth && blood build --db ../../out/depth-store --target wasm32-unknown-unknown --emit cdylib --frozen -o ../../web/scene.wasm",
     "preview": "node tools/preview.mjs",
-    "test": "npm run release:check && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run build && node tools/verify.mjs && npm run test:render && npm run test:agents"
+    "test": "npm run release:check && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run test:depth && npm run build && node tools/verify.mjs && npm run test:render && npm run test:agents"
   },
   "devDependencies": {
     "ajv": "8.21.0",

@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.1 — Install with Blood
+
+- The repository and Blood package now share the name `blood3d`. Install with `blood pkg add github:RenderBr/blood3d@v0.1.1`.
+- The depth demo owns its two WebAssembly exports. The library needs no FFI or callback grants. Code that used the demo-only `vertices` or `color` functions can find them in [demo/depth](demo/depth/scene.blood).
+- The optional JavaScript package and CLI keep the name `blood-web3d`.
+
 ## 0.1.0 — First preview
 
 Build a small 3D scene in Blood, check its geometry from the command line and inspect the rendered result in a WebGL2 browser.

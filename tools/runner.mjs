@@ -22,12 +22,12 @@ export function buildRunner(folder, target) {
   const files = { 'package.lock': read('package.lock') }
   const wasm = target !== 'native'
   const symbols = target === 'report' ? ['report', 'mesh', 'camera_frame'] : [target]
-  files['package.blood'] = read('package.blood')
-    .replace('caps: []', wasm ? 'caps: []' : 'caps: [.Stdio]')
-    .replace('ffi: Ffi { symbols: ["vertices", "color"] }', wasm ?
-      'ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }' : 'entry: "blood3d.main"')
+  // Only the generated application needs a host entry point or Wasm exports.
+  const host = wasm ? 'caps: []\n    ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }'
+    : 'caps: [.Stdio]\n    entry: "blood3d.main"'
+  files['package.blood'] = read('package.blood').replace('caps: []', host)
   for (const name of readdirSync(join(root, 'src')).sort()) {
-    if (name.endsWith('.blood') && !name.endsWith('_tests.blood') && name !== 'scene.blood') {
+    if (name.endsWith('.blood') && !name.endsWith('_tests.blood')) {
       files['src/' + name] = read('src/' + name)
     }
   }
