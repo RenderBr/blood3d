@@ -134,7 +134,7 @@ async function init(){
   status.textContent='Ready to compare both renderers'
   let session
   try { session=JSON.parse(sessionStorage.getItem('blood-web3d.street')) } catch {}
-  const saved=session || await fetch('/blood-web3d/street/last-run.json')
+  const saved=session || await fetch('/blood3d/street/last-run.json')
     .then(r=>r.ok && r.status!==204?r.json():null).catch(()=>null)
   if(saved?.info?.triangles===app.info.triangles && saved.info.width===app.info.width && saved.info.height===app.info.height){
     show(saved,session?'This browser':'Saved run · Chrome '+saved.browser.split('.')[0])

@@ -86,7 +86,7 @@ export function timer(engine) {
 }
 
 export async function benchmark() {
-  const world = await loadWorld('/blood-web3d/world.wasm')
+  const world = await loadWorld('/blood3d/world.wasm')
   const width = 640, height = 480, samples = 120, warmups = 40
   const report = { threeRevision: REVISION, width, height, samples, warmups,
     isolated: crossOriginIsolated, results: [] }

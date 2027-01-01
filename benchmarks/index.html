@@ -51,7 +51,7 @@ footer{border-top:1px solid #34364b;font-size:14px;padding-top:18px}footer p{mar
 }
 </style>
 <body>
-<link rel="stylesheet" href="/blood-web3d/site.css"><header class="site" data-page="/blood-web3d/benchmarks/"></header><script src="/blood-web3d/site.js"></script>
+<link rel="stylesheet" href="/blood3d/site.css"><header class="site" data-page="/blood3d/benchmarks/"></header><script src="/blood3d/site.js"></script>
 <div class="report">
 <h1>Rendering time per frame</h1>
 <div class="workloads" aria-label="Benchmark scenes">
@@ -63,7 +63,7 @@ footer{border-top:1px solid #34364b;font-size:14px;padding-top:18px}footer p{mar
 <label>Browser <select id="backend"></select></label>
 <label>Time <select id="metric"><option value="synchronized_ms">Synchronized</option><option value="submission_ms">CPU submission</option><option value="gpu_ms">GPU</option></select></label>
 <label>Statistic <select id="stat"><option value="median">Median</option><option value="p95">95th percentile</option></select></label>
-<a id="open" href="/blood-web3d/">Open scene →</a>
+<a id="open" href="/blood3d/">Open scene →</a>
 </div>
 <p id="desc"></p>
 <div class="legend" id="legend"><span><i class="blood"></i>blood-web3d</span><span><i class="three"></i>Three.js</span></div>
@@ -84,7 +84,7 @@ function selectWorkload(){
     if (link.hash === '#' + workload) link.setAttribute('aria-current','true')
     else link.removeAttribute('aria-current')
   }
-  get('open').href = street ? '/blood-web3d/street/' : '/blood-web3d/'
+  get('open').href = street ? '/blood3d/street/' : '/blood3d/'
   get('open').textContent = street ? 'Play Golden Hour →' : 'Open scene viewer →'
   get('notes').textContent = street ?
     'Both renderers follow the same camera track and draw the same animated street, shadows and film pass. Draw counts exclude the full-screen pass. Its time is included.' :

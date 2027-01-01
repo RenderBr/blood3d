@@ -1,4 +1,4 @@
-@import url('/blood-web3d/engines.css');
+@import url('/blood3d/engines.css');
 
 body { margin:auto; width:min(1440px,94vw); background:#0c0d14; }
 html:has(.site) { background:#0c0d14; }

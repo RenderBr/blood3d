@@ -8,7 +8,7 @@ import { streetGeometry } from './city.js'
 import { makeSurface } from './surface.js'
 
 export async function setup(width=768,height=1024){
-  const world=await loadWorld('/blood-web3d/street/world.wasm')
+  const world=await loadWorld('/blood3d/street/world.wasm')
   if(world.scene.diagnostics.length) throw Error(JSON.stringify(world.scene.diagnostics))
   const {geometry,draws,ground}=streetGeometry(world.scene)
   world.geometry=geometry
