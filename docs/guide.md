@@ -18,7 +18,9 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Build a product viewer](product.md) with selectable camera parts and swappable finishes.
 - [Animate a pearl](shaders.md) with a custom displacement shader and texture.
 - [Light a copper knot](lighting.md) with a spotlight, a shadow map and fog. [Compare materials](materials.md) on a board of copper, clearcoat and glass samples.
+- [Animate a glTF character](rigs.md) or [render repeated models with adaptive detail](instances.md).
 - [Compose post-processing effects](post.md) and [animate named properties](animation.md) using a sampleable timeline.
+- [Preview and apply a repair](repairs.md) or [connect a local MCP client](mcp.md) to inspect, edit and verify trusted scenes.
 - [Query and compare scenes](queries.md) or [preview edits in a live session](session.md) before committing an override file.
 - [Check visibility, coverage and spatial requirements](assertions.md) across poses, screen sizes and animation times.
 - [Place objects on a shelf](constraints.md) and [measure which objects hide a subject](diagnostics.md) at a chosen time.

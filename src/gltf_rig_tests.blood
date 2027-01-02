@@ -1,0 +1,46 @@
+namespace blood3d
+
+test "rig weight normalization spans all influence sets and rejects invalid joints" {
+    let mesh = Geometry {
+        attributes: [
+            Attribute { name: "position", buffer: 0, size: 3 },
+            Attribute { name: "JOINTS_0", buffer: 1, size: 4 }, Attribute { name: "WEIGHTS_0", buffer: 2, size: 4 },
+            Attribute { name: "JOINTS_1", buffer: 3, size: 4 }, Attribute { name: "WEIGHTS_1", buffer: 4, size: 4 }
+        ]
+        buffers: [
+            VertexBuffer { data: [1.0,0.0,0.0] },
+            VertexBuffer { data: [0.0,0.0,0.0,0.0] }, VertexBuffer { data: [2.0,0.0,0.0,0.0] },
+            VertexBuffer { data: [1.0,0.0,0.0,0.0] }, VertexBuffer { data: [1.0,0.0,0.0,0.0] }
+        ]
+    }
+    let sets = influence_sets(mesh,"hand")?
+    let palette: Vec<math.Mat4> = [math.Mat4.IDENTITY,math.Mat4.from_translation(math.Vec3.new(3.0,0.0,0.0))]
+    assert transform_skin(mesh,sets,palette,0,math.Vec3.X,true,"hand")?.x == 2.0
+    assert transform_skin(mesh,sets,palette,0,math.Vec3.X,false,"hand")?.x == 1.0
+    mesh.buffers[3].data[0] = 2.0
+    assert (try transform_skin(mesh,sets,palette,0,math.Vec3.X,true,"hand")).is_err()
+    mesh.buffers[3].data[0] = 1.0
+    mesh.buffers[2].data[0] = 0.0
+    mesh.buffers[4].data[0] = 0.0
+    assert (try transform_skin(mesh,sets,palette,0,math.Vec3.X,true,"hand")).is_err()
+}
+
+test "glTF cubic derivatives scale with time and sample all morph weights" {
+    let channel = RigChannel { node: 0, offset: 10, width: 2, input: 0, output: 1, cubic: true, step: false }
+    let times: Vec<f64> = [0.0,2.0]
+    let data: Vec<f64> = [0.0,0.0, 0.0,1.0, 1.0,0.0, 0.0,1.0, 1.0,0.0, 0.0,0.0]
+    let mid = rig_sample(channel,times,data,1.0)?
+    assert mid[0] == 0.75 && mid[1] == 0.25
+    assert rig_sample(channel,times,data,3.0)?[0] == 1.0
+    assert rig_sample(channel,times,data,-1.0)?[1] == 1.0
+}
+
+test "a shared skin without inverse bind data defaults to identity" {
+    let bytes = std.bytes.of_str(r#"{
+        "asset":{"version":"2.0"},"nodes":[{"translation":[2,0,0]}],"skins":[{"joints":[0]}]
+    }"#)
+    let rig = bind_rig(import_gltf("rest.gltf",bytes)?)?
+    let pose = rig.sample(RigInstance {},0.0)?
+    assert pose.palettes[0][0][12] == 2.0
+    assert pose.palettes[0][0][15] == 1.0
+}

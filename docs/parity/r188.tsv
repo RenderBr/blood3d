@@ -19,7 +19,7 @@ three#AnimationUtils	three/webgpu#AnimationUtils	#20	missing	missing	-	-
 three#ArcCurve	three/webgpu#ArcCurve	#9	missing	experimental	ellipse_path with equal radii	blood
 three#ArrayCamera	three/webgpu#ArrayCamera	#4	missing	experimental	CameraTile and camera_at (view selection only)	math
 three#ArrowHelper	three/webgpu#ArrowHelper	#31	missing	missing	-	-
-three#AttachedBindMode	three/webgpu#AttachedBindMode	#21	missing	missing	-	-
+three#AttachedBindMode	three/webgpu#AttachedBindMode	#21	missing	experimental	Skin in scene space with current joint transforms and inverse bind matrices	rigs
 three#Audio	three/webgpu#Audio	#26	missing	missing	-	-
 three#AudioAnalyser	three/webgpu#AudioAnalyser	#26	missing	missing	-	-
 three#AudioContext	three/webgpu#AudioContext	#26	missing	missing	-	-
@@ -29,9 +29,9 @@ three#AxesHelper	three/webgpu#AxesHelper	#31	missing	missing	-	-
 three#BackSide	three/webgpu#BackSide	#14	missing	experimental	DrawState.cull front	passes
 three#BasicDepthPacking	three/webgpu#BasicDepthPacking	#14	missing	missing	-	-
 three#BasicShadowMap	three/webgpu#BasicShadowMap	#15	missing	experimental	ShadowMap hard comparison	lighting
-three#BatchedMesh	three/webgpu#BatchedMesh	#22	missing	missing	-	-
+three#BatchedMesh	three/webgpu#BatchedMesh	#22	missing	partial	Compatible geometry prototypes batched per part, separate submissions for unrelated geometry	instances
 three#BezierInterpolant	three/webgpu#BezierInterpolant	#20	missing	missing	-	-
-three#Bone	three/webgpu#Bone	#21	missing	missing	-	-
+three#Bone	three/webgpu#Bone	#21	missing	experimental	Sample joint node transforms from glTF animation channels	rigs
 three#BooleanKeyframeTrack	three/webgpu#BooleanKeyframeTrack	#20	missing	missing	-	-
 three#Box2	three/webgpu#Box2	#4	missing	missing	-	-
 three#Box3	three/webgpu#Box3	#4	partial	partial	Resolved world AABB	scene
@@ -150,7 +150,7 @@ three#IncrementWrapStencilOp	three/webgpu#IncrementWrapStencilOp	#14	missing	mis
 three#InstancedBufferAttribute	three/webgpu#InstancedBufferAttribute	#8	missing	experimental	Attribute.divisor	geometry
 three#InstancedBufferGeometry	three/webgpu#InstancedBufferGeometry	#8	missing	experimental	Geometry.instances	geometry
 three#InstancedInterleavedBuffer	three/webgpu#InstancedInterleavedBuffer	#8	missing	experimental	Interleaved attributes with a shared divisor	geometry
-three#InstancedMesh	three/webgpu#InstancedMesh	#22	missing	partial	Automatic batching of compatible primitives only	render
+three#InstancedMesh	three/webgpu#InstancedMesh	#22	missing	experimental	MeshInstance transforms, tints, picking, visibility and partial updates	instances
 three#Int16BufferAttribute	three/webgpu#Int16BufferAttribute	#8	missing	experimental	VertexBuffer i16	geometry
 three#Int32BufferAttribute	three/webgpu#Int32BufferAttribute	#8	missing	experimental	VertexBuffer i32	geometry
 three#Int8BufferAttribute	three/webgpu#Int8BufferAttribute	#8	missing	experimental	VertexBuffer i8	geometry
@@ -167,7 +167,7 @@ three#InterpolationSamplingType	three/webgpu#InterpolationSamplingType	#20	missi
 three#InvertStencilOp	three/webgpu#InvertStencilOp	#14	missing	missing	-	-
 three#KeepStencilOp	three/webgpu#KeepStencilOp	#14	missing	experimental	StencilState.pass_op keep	passes
 three#KeyframeTrack	three/webgpu#KeyframeTrack	#20	missing	experimental	AnimationTrack	animation
-three#LOD	three/webgpu#LOD	#22	missing	missing	-	-
+three#LOD	three/webgpu#LOD	#22	missing	experimental	InstanceFamily distance levels with hysteresis and an explicit full-detail mode	instances
 three#LatheGeometry	three/webgpu#LatheGeometry	#9	missing	experimental	lathe_geometry	blood
 three#Layers	three/webgpu#Layers	#4	missing	experimental	CameraView.includes_layers (mask test only)	math
 three#LessCompare	three/webgpu#LessCompare	#14	missing	missing	-	-
@@ -354,9 +354,9 @@ three#ShapeGeometry	three/webgpu#ShapeGeometry	#9	missing	experimental	shape_geo
 three#ShapePath	three/webgpu#ShapePath	#9	missing	missing	-	-
 three#ShapeUtils	three/webgpu#ShapeUtils	#9	missing	missing	-	-
 three#ShortType	three/webgpu#ShortType	#11	missing	missing	-	-
-three#Skeleton	three/webgpu#Skeleton	#21	missing	missing	-	-
+three#Skeleton	three/webgpu#Skeleton	#21	missing	experimental	Share skeleton data across meshes and sample joint palettes	rigs
 three#SkeletonHelper	three/webgpu#SkeletonHelper	#31	missing	missing	-	-
-three#SkinnedMesh	three/webgpu#SkinnedMesh	#21	missing	missing	-	-
+three#SkinnedMesh	three/webgpu#SkinnedMesh	#21	missing	experimental	CPU skinning with morph targets and playback of sampled poses	rigs
 three#Source	three/webgpu#Source	#11	missing	missing	-	-
 three#Sphere	three/webgpu#Sphere	#4	missing	missing	-	-
 three#SphereGeometry	three/webgpu#SphereGeometry	#9	partial	experimental	sphere_geometry (full sphere)	procedural
@@ -2151,7 +2151,7 @@ three/addons/utils/SceneUtils.js#traverseVisibleGenerator	three/addons#SceneUtil
 three/addons/utils/SeamStitchGenerator.js#SeamStitchGenerator		#32	missing	missing	-	-
 three/addons/utils/ShadowMapViewer.js#ShadowMapViewer	three/addons#ShadowMapViewer	#32	missing	missing	-	-
 three/addons/utils/ShadowMapViewerGPU.js#ShadowMapViewer		#32	missing	missing	-	-
-three/addons/utils/SkeletonUtils.js#clone	three/addons#SkeletonUtils.clone	#21	missing	missing	-	-
+three/addons/utils/SkeletonUtils.js#clone	three/addons#SkeletonUtils.clone	#21	missing	experimental	Independent RigInstance clocks and weights over shared GltfRig data	rigs
 three/addons/utils/SkeletonUtils.js#retarget	three/addons#SkeletonUtils.retarget	#21	missing	missing	-	-
 three/addons/utils/SkeletonUtils.js#retargetClip	three/addons#SkeletonUtils.retargetClip	#21	missing	missing	-	-
 three/addons/utils/SortUtils.js#radixSort	three/addons#SortUtils.radixSort	#32	missing	missing	-	-

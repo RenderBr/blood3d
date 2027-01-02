@@ -32,7 +32,7 @@ priv fn ray_invalid() -> Diagnostic {
     issue("ray.invalid", "ray", "Use a finite origin, a nonzero direction, 0 <= near <= far and finite nonnegative thresholds.")
 }
 
-priv fn Raycaster.unit_ray(r: Raycaster) -> Raycaster fails { Diagnostic } {
+priv fn unit_ray(r: Raycaster) -> Raycaster fails { Diagnostic } {
     if !r.origin.is_finite() || !r.direction.is_finite() || !std.f32.is_finite(r.near) || !std.f32.is_finite(r.far) ||
        r.near < 0.0 || r.far < r.near ||
        !std.f32.is_finite(r.point_threshold) || r.point_threshold < 0.0 ||
@@ -69,7 +69,7 @@ pub fn screen_ray(view: CameraView, rect: Viewport, x: f32, y: f32) -> Raycaster
               else if p.z_axis.z == -1.0 { 3.4028234e38 }
               else { p.w_axis.z/(p.z_axis.z+1.0)/c }
     let ray = Raycaster { origin, direction, near: std.num.max(near/c,0.0), far, layers: view.layers }
-    ray.unit_ray()?
+    unit_ray(ray)?
 }
 
 priv fn sort_hits(mut hits: Vec<RayHit>) {
@@ -190,7 +190,7 @@ priv fn builtin_hits(ray: Raycaster, node: Node, world: math.Mat4, mesh: Mesh, m
 }
 
 pub fn Raycaster.graph(ray: Raycaster, graph: SceneGraph) -> Vec<RayHit> fails { Diagnostic } {
-    let r = ray.unit_ray()?
+    let r = unit_ray(ray)?
     let hits: Vec<RayHit> = []
     let stack: Vec<u64> = []
     for i in 0..graph.slots.len() {
@@ -237,7 +237,7 @@ priv fn visible_face(g: Geometry, first: u64) -> bool {
 
 pub fn Raycaster.geometry(ray: Raycaster, id: str, mesh: Geometry, world: math.Mat4 = math.Mat4.IDENTITY,
                           layers: u32 = 1) -> Vec<RayHit> fails { Diagnostic } {
-    let r = ray.unit_ray()?
+    let r = unit_ray(ray)?
     if (layers & r.layers) == 0 { return [] }
     mesh.validate()?
     let (base,normal_matrix) = object_ray(r,world,id)?
@@ -326,7 +326,7 @@ priv fn mark_point(m: Mark, i: u64) -> math.Vec3 {
 }
 
 pub fn Raycaster.drawing(ray: Raycaster, id: str, drawing: Drawing, layers: u32 = 1) -> Vec<RayHit> fails { Diagnostic } {
-    let r = ray.unit_ray()?
+    let r = unit_ray(ray)?
     if (layers & r.layers) == 0 { return [] }
     drawing.validate()?
     let hits: Vec<RayHit> = []

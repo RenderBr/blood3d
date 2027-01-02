@@ -1,0 +1,201 @@
+namespace blood3d
+
+// Immutable imported data is shared. Cloning an instance copies only its
+// clocks and blend parameters. Each sample owns its output geometry.
+pub struct RigInstance {
+    pub actions: Vec<AnimationAction> = []
+}
+
+pub struct RigPose {
+    pub nodes: Vec<GltfNode>
+    pub palettes: Vec<Vec<Vec<f32>>>
+    pub surfaces: Vec<RigSurface> = []
+}
+
+pub struct RigSurface {
+    pub node: u64
+    pub primitive: u64
+    pub geometry: Geometry
+    pub model: math.Mat4
+    pub bounds: math.Aabb
+}
+
+priv struct Skin {
+    joints: Vec<u64>
+    inverse: Vec<Vec<f32>>
+}
+
+@derive(Copy)
+priv struct RigChannel {
+    node: u64
+    offset: u64
+    width: u64
+    input: u64
+    output: u64
+    cubic: bool
+    step: bool
+}
+
+priv struct RigClip {
+    channels: Vec<RigChannel>
+    duration: f64
+}
+
+priv struct Delta {
+    name: str
+    accessor: u64
+}
+
+priv struct RigMesh {
+    targets: Vec<Vec<Vec<Delta>>> = []
+}
+
+pub struct GltfRig {
+    source: GltfModel
+    skins: Vec<Skin> = []
+    clips: Vec<RigClip> = []
+    meshes: Vec<RigMesh> = []
+    roots: Vec<u64> = []
+}
+
+priv fn rig_record(json: str, at: str) -> std.json.Value fails { Diagnostic } {
+    let parsed = try std.json.Value.parse(json)
+    let .Ok(v) = parsed else { fail gltf_error(at,"Expected a valid imported record.") }
+    move v
+}
+
+priv fn rig_identity() -> Vec<f32> {
+    [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0]
+}
+
+priv fn bind_skin(m: GltfModel, i: u64) -> Skin fails { Diagnostic } {
+    let at = "${m.path}#/skins/$i"
+    let v = rig_record(m.skins[i].json,at)?
+    gltf_skin(v,at,m.nodes.len(),m.accessors)?
+    let joints = gltf_indices(v,"joints",at,m.nodes.len())?
+    let source = opt_index(v,"inverseBindMatrices",at,m.accessors.len())?
+    let inverse: Vec<Vec<f32>> = []
+    for j in 0..joints.len() {
+        let a = rig_identity()
+        if source is .Some(k) {
+            if m.accessors[k].size != 16 { fail gltf_error(at,"Expected a complete MAT4 per joint.") }
+            for c in 0..16 { a[c] = m.accessors[k].data[j*16+c].to_f32() }
+            if a[3] != 0.0 || a[7] != 0.0 || a[11] != 0.0 || a[15] != 1.0 {
+                fail gltf_error(at,"Use affine inverse bind matrices.")
+            }
+        }
+        inverse.push(move a)
+    }
+    Skin { joints: move joints, inverse: move inverse }
+}
+
+priv fn bind_mesh(m: GltfModel, i: u64) -> RigMesh fails { Diagnostic } {
+    let result = RigMesh {}
+    let mesh = m.meshes[i]
+    for j in 0..mesh.primitives.len() {
+        let at = "${m.path}#/meshes/$i/primitives/$j"
+        let p = mesh.primitives[j]
+        p.geometry.validate()?
+        let count = attribute_rows(p.geometry,require_reader(p.geometry,"position")?)
+        let v = rig_record(p.targets,at)?
+        if j > 0 && v.len() != result.targets[0].len() {
+            fail gltf_error(at,"Use the same number of morph targets on each primitive.")
+        }
+        let targets: Vec<Vec<Delta>> = []
+        for k in 0..v.len() {
+            let loc = "$at/targets/$k"
+            let attrs = gltf_attributes(gltf_item(v,k,loc)?,loc)?
+            let target: Vec<Delta> = []
+            for (key,a) in attrs.entries() {
+                let name = match key {
+                    "POSITION" => "position"
+                    "NORMAL" => "normal"
+                    "TANGENT" => "tangent"
+                    _ => fail gltf_error(loc,"Use POSITION, NORMAL or TANGENT deltas.")
+                }
+                if a >= m.accessors.len() || m.accessors[a].shape != "VEC3" || m.accessors[a].size != 3 ||
+                   m.accessors[a].component_type != 5126 || m.accessors[a].count != count ||
+                   attribute_reader(p.geometry,name)?.is_none() {
+                    fail gltf_error(loc,"Supply one float VEC3 delta per vertex for an existing attribute.")
+                }
+                target.push(Delta { name: move name, accessor: a })
+            }
+            targets.push(move target)
+        }
+        result.targets.push(move targets)
+    }
+    if result.targets.is_empty() { fail gltf_error(mesh.id,"Missing primitive.") }
+    move result
+}
+
+// Offsets follow rest_trs, with variable-width morph weights starting at 10.
+priv fn bind_clip(m: GltfModel, i: u64) -> RigClip fails { Diagnostic } {
+    let at = "${m.path}#/animations/$i"
+    let v = rig_record(m.animations[i].json,at)?
+    gltf_animation(v,at,m.nodes.len(),m.accessors)?
+    let channels = child(v,"channels")
+    let samplers = child(v,"samplers")
+    let seen: Set<str> = Set.new()
+    let clip = RigClip { channels: [], duration: 0.0 }
+    for j in 0..channels.len() {
+        let loc = "$at/channels/$j"
+        let c = gltf_item(channels,j,loc)?
+        let target = child(c,"target")
+        let node = gltf_index(target,"node",loc,m.nodes.len())?
+        let path = gltf_text(target,"path",loc)?
+        let offset: u64 = match path {
+            "translation" => 0
+            "rotation" => 3
+            "scale" => 7
+            "weights" => 10
+            _ => fail gltf_error(loc,"Use TRS or morph weight channels.")
+        }
+        if !seen.insert("$node/$path") { fail gltf_error(loc,"Duplicate animation target.") }
+        if offset != 10 && m.nodes[node].rest_trs.len() != 10 {
+            fail gltf_error(loc,"A TRS channel needs a node authored without a matrix.")
+        }
+        let width: u64 = if offset == 10 { m.nodes[node].weights.len() } else if offset == 3 { 4 } else { 3 }
+        let s = gltf_item(samplers,uint(c,"sampler",loc)?,loc)?
+        let input = uint(s,"input",loc)?
+        let output = uint(s,"output",loc)?
+        let mode = gltf_text(s,"interpolation",loc,"LINEAR")?
+        let cubic = mode == "CUBICSPLINE"
+        let times = m.accessors[input].data
+        let n = times.len()
+        if width == 0 || n == 0 || width > 16777216 || m.accessors[output].data.len() != n*width*(if cubic { 3 } else { 1 }) {
+            fail gltf_error(loc,"Check keyframe counts, target widths and cubic tangent triples.")
+        }
+        clip.duration = std.f64.max(clip.duration,times[n-1])
+        clip.channels.push(RigChannel { node, offset, width, input, output, cubic, step: mode == "STEP" })
+    }
+    move clip
+}
+
+pub fn bind_rig(move model: GltfModel) -> GltfRig fails { Diagnostic } {
+    model.refresh()?
+    for a in model.accessors {
+        if a.size == 0 || a.size > 16 || a.count == 0 || a.count > 16777216 || a.size*a.count != a.data.len() {
+            fail gltf_error(model.path,"Use complete imported accessor streams.")
+        }
+    }
+    let rig = GltfRig { source: move model }
+    for i in 0..rig.source.skins.len() { rig.skins.push(bind_skin(rig.source,i)?) }
+    for i in 0..rig.source.meshes.len() { rig.meshes.push(bind_mesh(rig.source,i)?) }
+    let parents = Vec.filled(rig.source.nodes.len(),false)
+    for i in 0..rig.source.nodes.len() {
+        let n = rig.source.nodes[i]
+        for j in n.children { parents[j] = true }
+        if n.skin is .Some(k) && (k >= rig.skins.len() || n.mesh.is_none()) {
+            fail gltf_error(n.id,"Reference a valid skin and mesh.")
+        }
+        let .Some(m) = n.mesh else { continue }
+        let count = rig.meshes[m].targets[0].len()
+        let weights = if n.weights.is_empty() { rig.source.meshes[m].weights.clone() } else { n.weights.clone() }
+        if weights.is_empty() { weights = Vec.filled(count,0.0f32) }
+        if weights.len() != count { fail gltf_error(n.id,"Supply one weight per morph target.") }
+        rig.source.nodes[i].weights = move weights
+    }
+    for i in 0..parents.len() { if !parents[i] { rig.roots.push(i) } }
+    for i in 0..rig.source.animations.len() { rig.clips.push(bind_clip(rig.source,i)?) }
+    move rig
+}

@@ -1,0 +1,124 @@
+namespace blood3d
+
+// An instance ID belongs to the entire asset, including all its draw parts
+// and detail levels. Switching levels never changes the picking code.
+@derive(std.Json)
+pub struct MeshInstance {
+    pub code: u32
+    pub family: u64 = 0
+    pub model: Vec<f32> = [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0]
+    pub color: Vec<f32> = [1.0,1.0,1.0]
+    pub visible: bool = true
+}
+
+@derive(std.Json)
+pub struct InstanceLevel {
+    pub distance: f32 = 0.0
+    pub draws: Vec<PassDraw>
+}
+
+@derive(std.Json)
+pub struct InstanceFamily {
+    pub levels: Vec<InstanceLevel>
+}
+
+@derive(std.Json)
+pub struct InstancePlan {
+    pub geometry: Vec<Geometry>
+    pub families: Vec<InstanceFamily>
+    pub instances: Vec<MeshInstance>
+    pub adaptive: bool = false
+    pub cull: bool = true
+    pub hysteresis: f32 = 0.1
+    pub orbit_speed: f32 = 0.0
+}
+
+pub fn gltf_instances(move model: GltfModel, move instances: Vec<MeshInstance>) -> (InstancePlan,Vec<Asset>) fails { Diagnostic } {
+    let (geometry,draws,assets,_) = gltf_draws(move model,false)?
+    let family = InstanceFamily { levels: [InstanceLevel { draws: move draws }] }
+    (InstancePlan { geometry: move geometry, families: [move family], instances: move instances },move assets)
+}
+
+pub fn InstancePlan.validate(plan: InstancePlan) fails { Diagnostic } {
+    if !std.f32.is_finite(plan.hysteresis) || plan.hysteresis < 0.0 || plan.hysteresis >= 1.0 ||
+       !std.f32.is_finite(plan.orbit_speed) || plan.instances.is_empty() {
+        fail issue("instance.options","instances","Supply instances, finite orbit speed and hysteresis in [0,1).")
+    }
+    let codes: Set<u32> = Set.new()
+    for i in 0..plan.instances.len() {
+        let item = plan.instances[i]
+        if item.code == 0 || item.code > 0xffffff || !codes.insert(item.code) || item.family >= plan.families.len() {
+            fail issue("instance.id","instances/$i","Use a unique nonzero RGB24 code and an existing family.")
+        }
+        if !pass_vector(item.color,3) || item.color[0] < 0.0 || item.color[1] < 0.0 || item.color[2] < 0.0 {
+            fail issue("instance.color","instances/$i","Provide three nonnegative linear color components.")
+        }
+        let m = item.model
+        if !pass_vector(m,16) || m[3] != 0.0 || m[7] != 0.0 || m[11] != 0.0 || m[15] != 1.0 {
+            fail issue("instance.model","instances/$i","Provide an affine model matrix in column order.")
+        }
+        let det = m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5])
+        if det == 0.0 || !std.f32.is_finite(det) { fail issue("instance.model","instances/$i","Provide an invertible model matrix.") }
+    }
+    for mesh in plan.geometry {
+        if mesh.instances != 1 { fail issue("instance.mesh","geometry","Provide geometry without nested instancing.") }
+        for a in mesh.attributes {
+            if a.divisor != 0 || a.name.starts_with("copy") {
+                fail issue("instance.mesh",a.name,"Use vertex attributes only. The copy prefix is reserved.")
+            }
+        }
+    }
+    let parts: Vec<PassDraw> = []
+    for i in 0..plan.families.len() {
+        let levels = plan.families[i].levels
+        if levels.is_empty() { fail issue("instance.level","families/$i","Provide at least one level.") }
+        for j in 0..levels.len() {
+            let level = levels[j]
+            if level.draws.is_empty() || !std.f32.is_finite(level.distance) ||
+               (j == 0 && level.distance != 0.0) || (j > 0 && level.distance <= levels[j-1].distance) {
+                fail issue("instance.level","families/$i/$j","Provide draws and increasing distances starting at zero.")
+            }
+            for part in level.draws {
+                if part.shader.is_some() || part.material.is_some() || part.cast_shadow || part.receive_shadow ||
+                   part.source.is_some() || part.transmission_source.is_some() || part.state.stencil.is_some() {
+                    fail issue("instance.state","families/$i/$j","Use base color, light, maps and draw state without stencil, shadows or pass inputs.")
+                }
+                parts.push(part.clone())
+            }
+        }
+    }
+    let passes = PassPlan { geometry: plan.geometry.clone(), passes: [RenderPass { draws: move parts }] }
+    passes.validate()?
+}
+
+pub fn instance_package(plan: InstancePlan, camera: Camera, lighting: Lighting, move assets: Vec<Asset>) -> AssetPackage fails { Diagnostic } {
+    plan.validate()?
+    let files = plan_assets(move assets)?
+    for family in plan.families {
+        for level in family.levels {
+            for part in level.draws {
+                if part.maps is .Some(maps) {
+                    if maps.color is .Some(color) { check_map_assets(color,files.entries)? }
+                    if maps.normal is .Some(normal) { check_map_assets(normal,files.entries)? }
+                }
+            }
+        }
+    }
+    let extension = browser_geometry()
+    extension.push("\n")
+    extension.push(browser_passes())
+    extension.push("\n")
+    extension.push(browser_instances())
+    if !files.entries.is_empty() {
+        extension.push("\n")
+        extension.push(browser_loader())
+    }
+    let payload = "{\"instance_plan\":"
+    payload.push(std.json.encode(plan))
+    payload.push(",\"entries\":")
+    payload.push(std.json.encode(files.entries))
+    payload.push("}")
+    let report = resolve(Scene { nodes: [], camera, lighting })
+    let html = export_page(report,extension,payload)
+    AssetPackage { html: move html, files: move files.files }
+}

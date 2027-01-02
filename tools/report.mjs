@@ -20,7 +20,8 @@ export function renderReport(hosted = true) {
     if(result) reports.push({...result, workload:key,label:'Saved · '+label})
   }
   const extra=JSON.stringify({math:sample('benchmark.json','math'),
-    graph:sample('conformance/timing.json','graph'),agents:recorded.agents}).replaceAll('<','\\u003c')
+    graph:sample('conformance/timing.json','graph'),agents:recorded.agents,
+    instances:JSON.parse(web('instances-recorded.json'))}).replaceAll('<','\\u003c')
   const html = web('report.html').toString()
   const data = JSON.stringify(reports).replaceAll('<', '\\u003c')
   return html.replace('__REPORT_DATA__', () => data)

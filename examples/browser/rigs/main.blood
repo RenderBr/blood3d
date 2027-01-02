@@ -1,0 +1,25 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let model = blood3d.import_gltf("puppet.gltf",std.sys.Fs.read("puppet.gltf")?)?
+    let rig = blood3d.bind_rig(move model)?
+    let puppet = blood3d.RigInstance { actions: [
+        blood3d.AnimationAction { clip: "Dance", weight: 0.65 },
+        blood3d.AnimationAction { clip: "Wave", weight: 0.35 },
+        blood3d.AnimationAction { clip: "Blink" }
+    ] }
+    let lights = blood3d.LightRig { lights: [
+        blood3d.Light { type: "hemisphere", color: [0.65,0.8,1.0], ground: [0.5,0.25,0.34], intensity: 1.15 },
+        blood3d.Light { position: [-2.1,4.2,2.5], target: [0.0,1.0,0.0], color: [1.0,0.88,0.75], intensity: 3.2,
+            shadow: .Some(blood3d.ShadowMap { size: 1024, span: 6.0, near: 0.4, far: 12.0, normal_bias: 0.005 }) },
+        blood3d.Light { position: [3.0,2.0,-1.0], color: [0.2,0.63,1.0], intensity: 3.5 }
+    ] }
+    let camera = blood3d.Camera { fov_y: 0.72 }
+    camera.eye.x = 1.8
+    camera.eye.y = 2.6
+    camera.eye.z = 4.9
+    camera.target.y = 1.32
+    camera.target.x = 0.25
+    let html = blood3d.rig_html(move rig,puppet,camera,move lights,48,24)?
+    std.sys.write_text("scene.html",html)?
+}

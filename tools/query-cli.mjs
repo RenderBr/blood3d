@@ -82,7 +82,7 @@ async function observe(folder,report,opts,time) {
   return snapshot(report,{time,view:{pose,...viewport,camera},pixels:map})
 }
 
-export async function sceneCommand(command,folder,args) {
+export async function sceneCommand(command,folder,args,{snapshotPath}={}) {
   if (command==='diff') {
     if (!args[0] || args[0].startsWith('--')) invalid('Provide before and after snapshot paths.')
     return difference(folder,args[0],parse(command,args.slice(1)))
@@ -104,8 +104,14 @@ export async function sceneCommand(command,folder,args) {
     return {objects,camera:report.camera,lighting:report.lighting,diagnostics:[]}
   }
   const data = await observe(folder,report,opts,time)
-  if (command==='query') return {query:query(data,opts),diagnostics:[]}
+  // A caller saving a query gets the exact snapshot used for its page. Only
+  // allocate the destination after successful sampling and filter validation.
+  const page=command==='query' ? {query:query(data,opts)} : {}
+  if (command==='query') {
+    if(!snapshotPath) return {...page,diagnostics:[]}
+    opts.out=snapshotPath()
+  }
   mkdirSync(dirname(opts.out),{recursive:true})
   writeFileSync(opts.out,JSON.stringify(data)+'\n',{flag:'wx'})
-  return {snapshot:{path:opts.out,count:data.objects.length,time,view:data.view},diagnostics:[]}
+  return {...page,snapshot:{path:opts.out,count:data.objects.length,time,view:data.view},diagnostics:[]}
 }

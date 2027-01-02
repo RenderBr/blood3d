@@ -220,7 +220,7 @@ priv struct Cursor {
 
 // Divide once in f64. The half-open repeat interval maps a forward boundary
 // to zero, while a held final endpoint remains on its last traversal.
-priv fn Playback.cursor(p: Playback, at: f64, duration: f64) -> Cursor fails { Diagnostic } {
+priv fn playback_cursor(p: Playback, at: f64, duration: f64) -> Cursor fails { Diagnostic } {
     let a = p.action
     if !p.active || at < a.start { return Cursor {} }
     let traversals = if a.looping == .Once { 1u64 } else { a.cycles.to_u64() }
@@ -312,7 +312,7 @@ pub fn AnimationMixer.seek(mut m: AnimationMixer, mut scene: Scene, at: f64) fai
     for i in 0..m.channels.len() { m.channels[i].mix = Accumulator {} }
     for p in m.actions {
         let clip = m.clips[p.clip]
-        let c = p.cursor(at,clip.duration.to_f64())?
+        let c = playback_cursor(p,at,clip.duration.to_f64())?
         if c.weight == 0.0 { continue }
         for r in m.routes[p.clip] {
             let v = sample_bound_track(clip.tracks[r.track],c.local)
@@ -332,8 +332,8 @@ pub fn AnimationMixer.advance(mut m: AnimationMixer, mut scene: Scene, seconds: 
     for i in 0..m.actions.len() {
         let p = m.actions[i]
         let duration = m.clips[p.clip].duration.to_f64()
-        let a = p.cursor(before,duration)?
-        let b = p.cursor(after,duration)?
+        let a = playback_cursor(p,before,duration)?
+        let b = playback_cursor(p,after,duration)?
         let reverse = (seconds < 0.0) != (p.action.speed < 0.0)
         if a.loops != b.loops {
             let count = if a.loops > b.loops { a.loops-b.loops } else { b.loops-a.loops }

@@ -78,7 +78,8 @@ async function start() {
   const world = worldFromInstance(instance,scene)
   const interactive = !!extension.createPlayer
   const controlled = !!extension.createControls
-  const customRenderer = extension.makePassRenderer ?? extension.makeDrawingRenderer ?? extension.makeGeometryRenderer
+  const customRenderer = extension.makeInstanceRenderer ?? extension.makePassRenderer ?? extension.makeDrawingRenderer ?? extension.makeGeometryRenderer
+  if (extension.makeInstanceRenderer) content = payload.instance_plan
   function builtins() {
     const draws = drawsFor(scene)
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
@@ -143,7 +144,7 @@ async function start() {
     pending = 0
     try {
       if (spinning) {
-        if (last) pose[0] += Math.min(100,now-last)*.00045
+        if (last) pose[0] += Math.min(100,now-last)*(payload?.instance_plan?.orbit_speed || .45)/1000
         last = now
       }
       if (playing) {
@@ -208,6 +209,7 @@ async function start() {
     canvas.setPointerCapture(event.pointerId)
     x = event.clientX
     y = event.clientY
+    pointerStart = [x,y]
   }
   canvas.onpointermove = event => {
     if (!event.isPrimary || !canvas.hasPointerCapture(event.pointerId)) return
@@ -223,6 +225,33 @@ async function start() {
     else if (event.key === 'ArrowDown') move(0,-.1)
     else return
     event.preventDefault()
+  }
+  let pointerStart
+  if (extension.makeInstanceRenderer) {
+    if (content.orbit_speed) spin(true)
+    const lod = document.createElement('button')
+    lod.id = 'adaptive'
+    lod.textContent = 'Adaptive LOD'
+    lod.setAttribute('aria-pressed',String(renderer.adaptive))
+    lod.onclick = () => {
+      renderer.adaptive = !renderer.adaptive
+      pressed('adaptive',renderer.adaptive)
+      redraw()
+    }
+    if (content.families.some(f=>f.levels.length>1)) document.querySelector('nav').prepend(lod)
+    window.blood3dInstances = {
+      get:code=>renderer.get(code),
+      update(code,patch) { renderer.update(code,patch); redraw() },
+      stats:()=>({...renderer.stats})
+    }
+    canvas.onclick = event => {
+      if (!pointerStart || Math.hypot(event.clientX-pointerStart[0],event.clientY-pointerStart[1])>4) return
+      const hit = renderer.pick(cameraFrame(),Math.floor(event.offsetX*canvas.width/canvas.clientWidth),
+        Math.floor(event.offsetY*canvas.height/canvas.clientHeight))
+      message.hidden = !hit
+      if (hit) message.textContent = 'Instance '+hit.code+' · Level '+hit.level
+      redraw()
+    }
   }
   const pickables = extension.makeProductViewer ? payload.product.parts : interactive || controlled ? renderer.draws : []
   const picks = new Map(pickables.map((d,i) => [d.code,i]))

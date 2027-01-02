@@ -1,0 +1,67 @@
+namespace blood3d
+
+@derive(std.Json)
+priv struct PoseStream {
+    slot: u64
+    data: Vec<f64>
+}
+
+@derive(std.Json)
+priv struct PoseDraw {
+    model: Vec<f32>
+    center: Vec<f32>
+    streams: Vec<PoseStream> = []
+}
+
+@derive(std.Json)
+priv struct PoseSequence {
+    fps: u32
+    frames: Vec<Vec<PoseDraw>> = []
+}
+
+// Bake short loops with the native sampler. The player streams just the
+// affected vertex buffers before rendering, including on an ID-only frame.
+pub fn rig_html(move rig: GltfRig, instance: RigInstance, camera: Camera, move lights: LightRig,
+                frames: u32, fps: u32, background: u32 = 0x141a30) -> str fails { Diagnostic } {
+    if frames == 0 || fps == 0 || frames > 3600 || fps > 240 {
+        fail gltf_error(rig.source.path,"Use 1 to 3600 samples at 1 to 240 fps.")
+    }
+    let poses = PoseSequence { fps }
+    let budget: u64 = 16777216
+    for f in 0..frames.to_u64() {
+        let pose = rig.sample(instance,f.to_f64()/fps.to_f64())?
+        let frame: Vec<PoseDraw> = []
+        for s in pose.surfaces {
+            let n = pose.nodes[s.node]
+            let .Some(mesh) = n.mesh else { fail gltf_error(n.id,"Missing mesh.") }
+            let p = rig.source.meshes[mesh].primitives[s.primitive]
+            if p.material is .Some(k) {
+                if k >= rig.source.materials.len() { fail gltf_error(n.id,"Unknown material.") }
+                let mat = rig.source.materials[k]
+                if mat.alpha_mode == "MASK" && mat.alpha_cutoff > 1.0 { continue }
+            }
+            let center = s.geometry.bounds()?.center()
+            let sample = PoseDraw { center: [center.x,center.y,center.z],
+                model: if n.skin.is_some() { rig_identity() } else { n.world.clone() } }
+            if budget < 19 { fail gltf_error(n.id,"Shorten the baked animation.") }
+            budget -= 19
+            if n.skin.is_some() || !n.weights.is_empty() {
+                for a in s.geometry.attributes {
+                    if a.name != "position" && a.name != "normal" && a.name != "tangent" { continue }
+                    let data = s.geometry.buffers[a.buffer].data
+                    if data.len() > budget { fail gltf_error(n.id,"Shorten the baked animation.") }
+                    budget -= data.len()
+                    sample.streams.push(PoseStream { slot: a.buffer, data: data.clone() })
+                }
+            }
+            frame.push(move sample)
+        }
+        poses.frames.push(move frame)
+    }
+    let (geometry,draws,assets,_) = gltf_draws(move rig.source,true)?
+    let plan = PassPlan { geometry: move geometry, passes: [RenderPass {
+        draws: move draws, rig: .Some(move lights), background: .Some(background)
+    }] }
+    let page = pass_page(plan,camera,Lighting {},move assets,"",std.json.encode(poses))?
+    move page.html
+}

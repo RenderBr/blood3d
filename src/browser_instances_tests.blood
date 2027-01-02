@@ -1,0 +1,23 @@
+namespace blood3d
+
+test "instance levels and RGB24 identifiers validate before export" {
+    let mesh = plane_geometry(1.0,1.0,1,1)?
+    let level = InstanceLevel { draws: [PassDraw { geometry: 0, code: 1 }] }
+    let plan = InstancePlan {
+        geometry: [move mesh]
+        families: [InstanceFamily { levels: [move level] }]
+        instances: [MeshInstance { code: 15 },MeshInstance { code: 16 }]
+    }
+    plan.validate()?
+    plan.instances[1].code = 15
+    assert (try plan.validate()).err() is .Some(e) && e.code == "instance.id"
+    plan.instances[1].code = 16
+    plan.instances[1].model[5] = 0.0
+    assert (try plan.validate()).err() is .Some(e) && e.code == "instance.model"
+    plan.instances[1].model[5] = 1.0
+    plan.families[0].levels[0].distance = 1.0
+    assert (try plan.validate()).err() is .Some(e) && e.code == "instance.level"
+    plan.families[0].levels[0].distance = 0.0
+    plan.families[0].levels[0].draws[0].receive_shadow = true
+    assert (try plan.validate()).err() is .Some(e) && e.code == "instance.state"
+}

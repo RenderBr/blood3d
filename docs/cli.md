@@ -66,6 +66,8 @@ Use [compact queries and revision diffs](queries.md) for large scenes. Save two 
 | `query examples/shelf --parent books --fields id,color,position --limit 2 --json` | Page through selected fields, filters and hierarchy summaries. |
 | `snapshot examples/shelf --out out/before.json --json` | Write a versioned snapshot. Add `--pixels` for a fixed view. |
 | `diff out/before.json out/after.json --protect shelf --json` | Compare two snapshots and flag changed protected IDs. |
+| `repair out/practice --protect pedestal --require-visible ball --json` | [Preview a reversible repair](repairs.md). Applying it requires the source revision and reviewed proposal. |
+| `mcp --workspace out/practice --trust` | [Serve tools over stdio](mcp.md) for a reviewed scene. Saving requires a separate `--write` flag. |
 | `session examples/shelf` | Start a local editor with revision checks, undo and rollback. |
 | `validate examples/framed --json` | Run support and framing assertions for the authored scene. |
 | `render examples/framed --size 480x960 --pose quarter --passes color,id --require-visible orb --out out/portrait --json` | Capture a portrait view and require visible pixels. |

@@ -1,5 +1,7 @@
 # blood-web3d and Three.js
 
+See [instanced rendering](instances.md#verification-and-measurements) for Three.js r188 comparisons using imported models, repeated boxes and moving traffic. The [recorded samples](../web/instances-recorded.json) include timings, buffer sizes and image checks.
+
 ## Trade Winds beach
 
 Open **Trade Winds** from the gallery or the benchmark suite and choose **Run benchmark**. From a checkout, run `npm run benchmark:beach` with Chrome installed. The CLI saves color captures and raw measurements under `out/beach/`. Use `node bench/benchmark-beach.mjs --quick` for an eight-frame smoke test.

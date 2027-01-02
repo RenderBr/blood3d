@@ -48,7 +48,7 @@ The [GltfModel records](../src/gltf.blood) preserve the original zero-based inde
 
 ## Preview and playback boundaries
 
-`gltf_html` renders active primitives with base color factors and textures, sampler settings, double-sided state, alpha modes and unlit materials. It uses the camera and lighting passed to the exporter. Full metallic-roughness shading, normal and occlusion mapping on this preview, imported light and camera activation, skeletal animation, morph playback and animation mixing remain separate work.
+`gltf_html` renders a static preview of active primitives with base color factors and textures, sampler settings, double-sided state, alpha modes and unlit materials. It uses the camera and lighting passed to the exporter. For skinned meshes, morph targets and mixed animation playback, [bind a rig and sample a pose](rigs.md). The animated exporter uses the product material path, a supplied camera and a light rig.
 
 ## Extension checklist
 

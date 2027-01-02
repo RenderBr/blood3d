@@ -34,12 +34,12 @@ try {
   page.setDefaultTimeout(30000)
   await page.goto(root)
   const cards=await page.locator('.card').evaluateAll(as=>as.map(a=>a.href))
-  assert.equal(cards.length,21)
+  assert.equal(cards.length,23)
   assert(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth)))
   await page.click('button[aria-label="Next feature"]')
   assert.equal(await page.innerText('h1'),'Sunset portal')
   await page.getByRole('button',{name:'Assets'}).click()
-  assert.equal(await page.locator('.card').count(),3)
+  assert.equal(await page.locator('.card').count(),4)
   const demo=async href=>{
     await page.goto(href)
     await page.frameLocator('iframe').locator('body[data-frame=ready]').waitFor()
@@ -49,7 +49,14 @@ try {
     if(href.includes('?demo=')) {
       await demo(href)
       const key=new URL(href).searchParams.get('demo')
-      if(key==='post'||key==='animation') {
+      if(key==='instances') {
+        const frame=page.frameLocator('iframe')
+        await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
+        await frame.locator('#adaptive').click()
+        await frame.locator('canvas').evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+        assert(await frame.locator('canvas').evaluate(()=>window.blood3dInstances.stats().reduced>0))
+      }
+      if(['post','animation','rigs'].includes(key)) {
         const frame=page.frameLocator('iframe')
         await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
         await frame.locator('#pause').click()
@@ -104,13 +111,21 @@ try {
     assert(await frame.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth)))
   }
   await page.setViewportSize({width:390,height:844})
-  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
+  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=rigs', '?demo=instances', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','instances','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
     await page.goto(root+route)
     if(route.startsWith('benchmarks')) await page.locator('.bar:visible').first().waitFor()
     if(route.startsWith('benchmarks')) {
       const [file]=await Promise.all([page.waitForEvent('download'),page.click('#export')])
       assert.equal(file.suggestedFilename(),'blood3d-'+route.split('#')[1]+'.json')
       assert(JSON.parse(readFileSync(await file.path(),'utf8')))
+    }
+    if(route==='benchmarks/#instances') {
+      const charts=page.locator('#charts')
+      const initial=await charts.innerText()
+      assert(initial.includes('Triangles'))
+      await page.locator('#instance-scene').selectOption('street')
+      await page.getByLabel('Statistic',{exact:true}).selectOption('p95')
+      assert.notEqual(await charts.innerText(),initial)
     }
     if(route==='benchmarks/#graph') {
       await page.locator('#fixtures select').first().selectOption('occluded')

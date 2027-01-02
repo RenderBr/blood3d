@@ -13,7 +13,7 @@ function passCheck(condition,message) {
   if (!condition) throw Error('Render pass: '+message)
 }
 
-function passState(options={}) {
+export function passState(options={}) {
   const s = {depth_test:true,depth_write:true,depth_func:'lequal',cull:'none',blend:'none',
     color_mask:[true,true,true,true],base_color:[1,1,1],opacity:1,alpha_test:0,ignore_alpha:false,
     polygon_offset:[0,0],planes:[],order:0,center:[0,0,0],...options}
@@ -40,7 +40,7 @@ function passState(options={}) {
   return s
 }
 
-function applyDrawState(gl,ids) {
+export function applyDrawState(gl,ids) {
   const {state:s,model:m} = this
   const set = (key,on)=>on ? gl.enable(key) : gl.disable(key)
   const code = key=>gl[key.toUpperCase()]
@@ -205,7 +205,27 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
 // may be sampled by later passes. Only the final pass emits selection IDs.
 export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
   const gl=context(canvas), passes=[]
-  let disposed=false,post,right
+  let disposed=false,post,right,lastPose
+  // Blood bakes the same deformed streams used by native queries. Update
+  // once per sampled pose before *any* shadow, color, depth or ID draw.
+  function applyPose(time) {
+    const {fps,frames}=plan.poses
+    const index=Math.floor(time*fps)
+    const pose=frames[((index%frames.length)+frames.length)%frames.length]
+    if (pose===lastPose) return
+    const list=passes[0].list
+    const previous=gl.getParameter(gl.ARRAY_BUFFER_BINDING)
+    try {
+      for (const [i,sample] of pose.entries()) {
+        const draw=list.draws[i]
+        draw.model.set(sample.model)
+        draw.state.center=sample.center
+        for (const {slot,data} of sample.streams) draw.renderer.updateBuffer(slot,0,data)
+      }
+      list.updateShadows()
+      lastPose=pose
+    } finally { gl.bindBuffer(gl.ARRAY_BUFFER,previous) }
+  }
   function dispose() {
     if (disposed) return
     disposed=true
@@ -257,11 +277,12 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
   } catch (error) { dispose(); throw error }
   return {
     gl,passes,post,dispose,time:0,
-    get animated() { return post?.animated || passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
+    get animated() { return plan.poses?.frames.length>1 || post?.animated || passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
     get error() { return post?.error ?? right?.error ?? passes.find(e=>e.target.error)?.target.error },
     draw(camera,ids=false) {
       passCheck(!disposed,'disposed renderer')
       if (gl.isContextLost()) return false
+      if (plan.poses) applyPose(this.time)
       let output
       for (const entry of passes) {
         const {p,list}=entry

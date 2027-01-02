@@ -35,6 +35,7 @@ const files = new Map([
   ['/targets.js', ['targets.js', 'text/javascript']],
   ['/passes.js', ['passes.js', 'text/javascript']],
   ['/geometry.js', ['geometry.js', 'text/javascript']],
+  ['/instances.js', ['instances.js', 'text/javascript']],
   ['/interaction.js', ['interaction.js', 'text/javascript']],
   ['/world.js', ['world.js', 'text/javascript']],
   ['/stage.js', ['stage.js', 'text/javascript']],

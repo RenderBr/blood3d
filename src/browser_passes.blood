@@ -183,7 +183,7 @@ pub fn pass_package(plan: PassPlan, camera: Camera, lighting: Lighting, move ass
     pass_page(plan,camera,lighting,move assets,"")?
 }
 
-priv fn pass_page(plan: PassPlan, camera: Camera, lighting: Lighting, move assets: Vec<Asset>, product: str) -> AssetPackage fails { Diagnostic } {
+priv fn pass_page(plan: PassPlan, camera: Camera, lighting: Lighting, move assets: Vec<Asset>, product: str, poses: str = "") -> AssetPackage fails { Diagnostic } {
     plan.validate()?
     let files = plan_assets(move assets)?
     for p in plan.passes {
@@ -216,6 +216,10 @@ priv fn pass_page(plan: PassPlan, camera: Camera, lighting: Lighting, move asset
     payload.push(std.json.encode(plan.geometry))
     payload.push(",\"passes\":")
     payload.push(std.json.encode(plan.passes))
+    if !poses.is_empty() {
+        payload.push(",\"poses\":")
+        payload.push(poses)
+    }
     if plan.post is .Some(chain) {
         payload.push(",\"post\":")
         payload.push(std.json.encode(chain))

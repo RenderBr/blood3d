@@ -148,6 +148,38 @@ async function start() {
   })
   if (headless) {
     window.captureFrame = capture
+    // The profiler times the same exact color path as capture, excluding PNG
+    // encoding and page transport. A single pixel forces completion each frame.
+    window.profileFrame = ({width,height,pose,time,samples}) => {
+      resize(width,height)
+      const active = world.sample?.(time) ?? world
+      let current
+      try {
+        const list = active === world ? draws : drawsFor(active.scene)
+        current = active === world ? renderer : makeRenderer(canvas,compileDraws(active,list),list)
+        const frame = active.camera(width / height,poses[pose])
+        const pixel = new Uint8Array(4), submit = [], sync = []
+        for (let i=-3;i<samples;i++) {
+          const start = performance.now()
+          current.draw(frame,false,true)
+          const drawn = performance.now()
+          gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+          const end = performance.now()
+          if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Profile failed')
+          if (i>=0) { submit.push(drawn-start); sync.push(end-start) }
+        }
+        function summary(values) {
+          values.sort((a,b)=>a-b)
+          return {median:values[Math.ceil(samples*.5)-1],p95:values[Math.ceil(samples*.95)-1]}
+        }
+        return {samples,warmup:3,viewport:{width,height},pose,time,objects:list.length,
+          meshes:current.meshCount,renderer:backend(gl),cpu_submit_ms:summary(submit),
+          synchronized_ms:summary(sync),gpu_ms:null}
+      } finally {
+        if (current && current !== renderer) current.dispose()
+        if (active !== world) active.dispose()
+      }
+    }
     if (query.has('defer')) {
       document.body.dataset.frame = 'ready'
       return

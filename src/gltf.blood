@@ -39,6 +39,8 @@ pub struct GltfNode {
     pub camera: Option<u64>
     pub skin: Option<u64>
     pub weights: Vec<f32> = []
+    // Keep authored TRS for unanimated channels. A matrix node has no TRS.
+    pub rest_trs: Vec<f32> = []
     pub local: Vec<f32>
     pub world: Vec<f32> = []
     pub active: bool = false

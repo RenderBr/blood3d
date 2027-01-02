@@ -381,3 +381,12 @@ priv fn read_xy(g: Geometry, source: Reader, row: u64) -> math.Vec2 {
 priv fn mesh_corners(g: Geometry, source: Reader) -> u64 { g.triangles(source) * 3 }
 
 priv fn mesh_corner(g: Geometry, corner: u64) -> u64 { g.corner_index(corner) }
+
+priv fn require_reader(g: Geometry, name: str) -> Reader fails { Diagnostic } { g.reader(name)? }
+priv fn attribute_rows(g: Geometry, source: Reader) -> u64 { source.count(g) }
+priv fn read_component(g: Geometry, source: Reader, row: u64, component: u64) -> f64 {
+    source.scalar(g,row,component)
+}
+priv fn store_stream(mut g: Geometry, name: str, size: u64, move data: Vec<f64>) fails { Diagnostic } {
+    g.store_generated(name,size,move data)?
+}

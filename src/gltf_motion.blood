@@ -1,0 +1,132 @@
+namespace blood3d
+
+priv fn rig_quat(v: Vec<f32>, start: u64) -> math.Quat fails { Diagnostic } {
+    let q = math.Quat.from_xyzw(v[start],v[start+1],v[start+2],v[start+3])
+    let .Some(unit) = q.try_normalize() else { fail gltf_error("rotation","Use nonzero quaternion keys.") }
+    unit
+}
+
+priv fn rig_lerp(mut v: Vec<f32>, b: Vec<f32>, weight: f32, rotation: bool) fails { Diagnostic } {
+    if rotation {
+        let q = rig_quat(v,0)?.slerp(rig_quat(b,0)?,weight)
+        v = [q.x,q.y,q.z,q.w]
+    } else if weight == 1.0 {
+        v = b.clone()
+    } else {
+        for i in 0..v.len() { v[i] += (b[i]-v[i])*weight }
+    }
+}
+
+// glTF cubic keys store [incoming tangent, value, outgoing tangent]. Tangents
+// are derivatives per second, including the components of quaternion keys.
+priv fn rig_sample(c: RigChannel, times: Vec<f64>, data: Vec<f64>, at: f64) -> Vec<f32> fails { Diagnostic } {
+    let lo: u64 = 0
+    let hi = times.len()-1
+    if at <= times[lo] { hi = lo }
+    if at >= times[hi] { lo = hi }
+    while lo+1 < hi {
+        let mid = lo+(hi-lo)/2
+        if times[mid] <= at { lo = mid } else { hi = mid }
+    }
+    let width = c.width
+    let a = if c.cubic { (lo*3+1)*width } else { lo*width }
+    let value: Vec<f32> = []
+    for i in 0..width { value.push(data[a+i].to_f32()) }
+    if lo != hi && !c.step && at > times[lo] {
+        let dt = times[hi]-times[lo]
+        let u = (at-times[lo])/dt
+        if c.cubic {
+            let v = 1.0-u
+            for i in 0..width {
+                let k = a+i
+                value[i] = ((1.0+2.0*u)*v*v*data[k] + u*v*v*dt*data[k+width]
+                    - u*u*v*dt*data[k+2*width] + u*u*(3.0-2.0*u)*data[k+3*width]).to_f32()
+            }
+        } else {
+            let next: Vec<f32> = []
+            for i in 0..width { next.push(data[a+width+i].to_f32()) }
+            rig_lerp(mut value,next,u.to_f32(),c.offset == 3)?
+        }
+    }
+    if c.offset == 3 {
+        let q = rig_quat(value,0)?
+        value = [q.x,q.y,q.z,q.w]
+    }
+    move value
+}
+
+priv struct RigBlend {
+    channel: RigChannel
+    value: Vec<f32>
+    weight: f32
+}
+
+priv fn blend_rig(rig: GltfRig, instance: RigInstance, time: f64) -> Vec<GltfNode> fails { Diagnostic } {
+    let m = rig.source
+    let slots: Map<u64,u64> = Map.new()
+    let blends: Vec<RigBlend> = []
+    if !std.f64.is_finite(time) { fail gltf_error(m.path,"Use a finite time.") }
+    for action in instance.actions {
+        if action.blend != .Normal || !std.f32.is_finite(action.weight) || action.weight < 0.0 ||
+           !std.f64.is_finite(action.speed) || !std.f64.is_finite(action.start) {
+            fail gltf_error(action.clip,"Use normal blending, nonnegative weights and finite action settings.")
+        }
+        let index = rig.clips.len()
+        let duplicate = false
+        for i in 0..m.animations.len() {
+            if action.clip == m.animations[i].id {
+                index = i
+                duplicate = false
+                break
+            }
+            if action.clip == m.animations[i].name && !action.clip.is_empty() {
+                duplicate = index != rig.clips.len()
+                index = i
+            }
+        }
+        if duplicate { fail gltf_error(action.clip,"Use the animation ID for duplicate names.") }
+        if index == rig.clips.len() { fail gltf_error(action.clip,"Choose an imported animation name or ID.") }
+        let clip = rig.clips[index]
+        let playback = Playback { action: action.clone(), clip: index }
+        let cursor = playback_cursor(playback,time,if clip.duration == 0.0 { 1.0 } else { clip.duration })?
+        if cursor.weight == 0.0 { continue }
+        for c in clip.channels {
+            let value = rig_sample(c,m.accessors[c.input].data,m.accessors[c.output].data,cursor.local.to_f64())?
+            let key = c.node*16+c.offset
+            if slots.lookup(key) is .Some(k) {
+                let total = blends[k].weight+cursor.weight
+                if !std.f32.is_finite(total) { fail gltf_error(action.clip,"Reduce extreme action weights.") }
+                rig_lerp(mut blends[k].value,value,cursor.weight/total,c.offset == 3)?
+                blends[k].weight = total
+            } else {
+                slots.insert(key,blends.len())
+                blends.push(RigBlend { channel: c, value: move value, weight: cursor.weight })
+            }
+        }
+    }
+    let nodes = m.nodes.clone()
+    for b in blends {
+        let c = b.channel
+        let i = c.node
+        let v = if c.offset == 10 { nodes[i].weights.clone() } else { nodes[i].rest_trs.slice(c.offset,c.offset+c.width) }
+        rig_lerp(mut v,b.value,std.f32.min(1.0,b.weight),c.offset == 3)?
+        for x in v { if !std.f32.is_finite(x) { fail gltf_error(nodes[i].id,"Reduce extreme sample values.") } }
+        if c.offset == 10 { nodes[i].weights = move v }
+        else {
+            for j in 0..c.width { nodes[i].rest_trs[c.offset+j] = v[j] }
+            nodes[i].local = gltf_compose(nodes[i].rest_trs)
+        }
+    }
+    let stack = rig.roots.clone()
+    for i in rig.roots { nodes[i].world = nodes[i].local.clone() }
+    while !stack.is_empty() {
+        let i = stack.pop() ?? break
+        for v in nodes[i].world { if !std.f32.is_finite(v) { fail gltf_error(nodes[i].id,"Nonfinite world matrix.") } }
+        let children = nodes[i].children.clone()
+        for j in children {
+            nodes[j].world = gltf_product(nodes[i].world,nodes[j].local)
+            stack.push(j)
+        }
+    }
+    move nodes
+}

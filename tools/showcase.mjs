@@ -39,6 +39,12 @@ export function showcaseFiles() {
   const animation = 'animation-test/gallery/scene.html'
   generate('test-animation',[animation],Math.max(library,newest('examples/browser/animation'),newest('examples/browser/interactive')))
   add('animation.html','out/'+animation)
+  for (const [name,dir] of [['rigs','rigs-test'],['instances','instance-tests']]) {
+    const file=dir+'/gallery/scene.html'
+    generate('test-'+name,[file],Math.max(library,newest('examples/browser/'+name),
+      name==='instances'?Math.max(modified('tests/instance-example.mjs'),modified('examples/browser/gltf/assets/camera.glb')):0))
+    add(name+'.html','out/'+file)
+  }
   const starter = 'browser-test/gallery/scene.html'
   generate('test-browser', [starter], Math.max(library, modified('examples/browser/main.blood')))
   add('starter.html','out/'+starter)

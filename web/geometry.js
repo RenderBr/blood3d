@@ -98,7 +98,7 @@ function geometryPlan({buffers, attributes, indices=[], groups=[], materials=[0x
   return {streams,layout,vertices,elements,indexType,instances,batches,range,length}
 }
 
-function geometryShaders(layout,mapping,pass) {
+function geometryShaders(layout,mapping,pass,copies) {
   // Declare only known semantics. Arbitrary application names are never
   // interpolated into the built-in shader text.
   const declarations = []
@@ -117,8 +117,12 @@ ${declarations.join('\n')}
 ${mapping?.vertex??''}
 uniform mat4 viewMatrix, projectionMatrix;
 out vec3 worldNormal, paint;
-${pass?'uniform mat4 modelMatrix; out vec3 worldPoint; out float vertexAlpha;':''}
+${pass?'out vec3 worldPoint; out float vertexAlpha;':''}
+${copies?`in vec4 copyX, copyY, copyZ, copyOrigin;
+in vec3 copyColor, copyID;
+flat out vec3 objectID;`:pass?'uniform mat4 modelMatrix;':''}
 void main() {
+  ${copies?'mat4 modelMatrix=mat4(copyX,copyY,copyZ,copyOrigin); objectID=copyID;':''}
   vec3 point = vec3(position);
   ${layout.has('offset') ? 'point += vec3(offset);' : ''}
   worldNormal = ${layout.has('normal') ? 'vec3(normal)' : 'vec3(0.)'};
@@ -128,6 +132,7 @@ void main() {
   worldNormal = transpose(inverse(mat3(modelMatrix))) * worldNormal;
   vertexAlpha = ${layout.get('color')?.size===4?'float(color.a)':'1.'};` : ''}
   paint = ${layout.has('color') ? 'vec3(color.rgb)' : 'vec3(1.)'};
+  ${copies?'paint *= copyColor;':''}
   ${mapping?.assign??''}
   gl_Position = projectionMatrix * viewMatrix * vec4(point,1.);
 }`,
@@ -137,6 +142,7 @@ uniform vec3 tint, towardLight;
 uniform vec2 intensity;
 uniform bool ids;
 in vec3 worldNormal, paint;
+${copies?'flat in vec3 objectID;':''}
 out vec4 pixel;
 ${pass ? `
 uniform vec4 planes[6];
@@ -180,14 +186,14 @@ function geometryBindings(gl, program, layout) {
   return bindings
 }
 
-export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code}={}) {
+export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code,copies=false}={}) {
   const plan = geometryPlan(mesh)
   const {streams,layout,elements,indexType,vertices,instances,batches,length} = plan
   const gl = context(canvas)
   if (maps && shaders) throw Error('Choose built-in texture maps or a custom shader')
   geometryCheck(!shader || (pass && !maps && !shaders && !shading),'shader requires a dedicated pass draw')
-  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
-  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
+  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading,copies) : null
+  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass,copies)
   const background = rgb(lighting?.background ?? 0x151728)
   const clear = maps?.output==='linear'
     ? background.map(c=>c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
@@ -255,6 +261,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       gl.uniform3fv(direction,lighting?.toward_light ?? [0,0,1])
       gl.uniform2f(intensity,lighting?.ambient ?? 1,lighting?.directional ?? 0)
     }
+    let base=0
     function render(camera,ids,draw) {
       mapped?.bind(camera,draw,ids)
       bindings?.bind(draw.time,ids,draw.identifier)
@@ -276,6 +283,16 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       gl.uniformMatrix4fv(projection,false,camera.projection)
       gl.uniform1i(idsPass,ids)
       gl.bindVertexArray(vao)
+      // WebGL2 has no baseInstance argument. Only rebase at a state break
+      // (for example, an intervening transparent draw from another mesh).
+      const n=copies?draw.count:instances
+      if (copies && draw.first!==base) {
+        base=draw.first
+        for (const a of attributes) if (a.divisor) {
+          gl.bindBuffer(gl.ARRAY_BUFFER,buffers[a.buffer])
+          gl.vertexAttribPointer(a.location,a.size,gl.FLOAT,false,a.step*4,(base*a.step+a.offset)*4)
+        }
+      }
       const range = plan.range
       for (const batch of batches) {
         const start = Math.max(batch.start,range.start)
@@ -284,9 +301,9 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
         gl.uniform3fv(tint,ids && !bindings ? (draw?.identifier??identifier) : batch.tint)
         if (elements) {
           const offset = start*elements.BYTES_PER_ELEMENT
-          if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,instances)
+          if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,n)
           else gl.drawElements(gl.TRIANGLES,count,indexGL,offset)
-        } else if (instanced) gl.drawArraysInstanced(gl.TRIANGLES,start,count,instances)
+        } else if (instanced) gl.drawArraysInstanced(gl.TRIANGLES,start,count,n)
         else gl.drawArrays(gl.TRIANGLES,start,count)
       }
     }
@@ -324,6 +341,25 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
   }
   const renderer = {
     gl,
+    // Decode the same values fetched by vertexAttribPointer, including
+    // normalized integer positions and interleaved geometry.
+    positionBounds() {
+      const a=layout.get('position'), data=streams[a.buffer].data
+      const bits=data.BYTES_PER_ELEMENT*8
+      const scale=a.normalized ? 2**(bits-(a.type[0]==='i'?1:0))-1 : 1
+      const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity]
+      for (let i=a.offset;i<data.length;i+=a.step) for (let k=0;k<3;k++) {
+        const v=Math.fround(a.normalized ? Math.max(-1,data[i+k]/scale) : data[i+k])
+        lo[k]=Math.min(lo[k],v)
+        hi[k]=Math.max(hi[k],v)
+      }
+      return {lo,hi}
+    },
+    get bufferBytes() { return streams.reduce((n,s)=>n+s.data.byteLength,elements?.byteLength??0) },
+    get spans() {
+      const {start,count}=plan.range
+      return batches.map(b=>Math.min(b.start+b.count,start+count)-Math.max(b.start,start)).filter(n=>n>0)
+    },
     get state() { return resources.state },
     get error() { return resources.error },
     get resources() { return resourceCounts(gl) },
@@ -365,6 +401,17 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       update({data:elements,type:indexType},start,values,true)
     },
     dispose() { lastCamera = null; resources.dispose() }
+  }
+  if (copies) {
+    // A dedicated, validated InstancePlan owns this stream. Write compacted
+    // records straight into its restoration copy, bypassing scalar conversion.
+    const slot=layout.get('copyX').buffer
+    const data=streams[slot].data
+    renderer.copyStream={data,upload(start,count) {
+      const owner=resources.current
+      gl.bindBuffer(gl.ARRAY_BUFFER,owner.buffers[slot])
+      gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start,count)
+    }}
   }
   return renderer
 }

@@ -9,6 +9,8 @@ const icons = {
 }
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="${name==='play'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const demos = [
+  ['rigs','Pocket puppet','Interaction','Watch two animation clips blend as a glTF puppet moves and changes expression.'],
+  ['instances','Camera carousel','Assets','Pick a camera and switch detail levels across a collection of instanced glTF models.'],
   ['post','Neon garden','Rendering','Explore a sequence of screen-space effects applied to a luminous garden.'],
   ['animation','Kinetic study','Interaction','Follow the camera and moving objects through a sequence of blended animation clips.'],
   ['product','Camera studio','Assets','Turn the camera, pick a part and try different finishes under studio lighting.'],
@@ -124,6 +126,7 @@ function detail(item) {
     <a href="${adjacent(1).href}">Next demo ${icon('next')}</a></div>
     <h2>${title}</h2><p>${tip}</p>`
   let tools=''
+  if(key==='instances') tools=`<a href="${path('benchmarks')}#instances">View instance benchmarks</a>`
   if(key==='assets') tools=`<a href="?demo=assets${hosted?'':'&hosted'}">Use ${hosted?'embedded':'hosted'} mesh</a>`
   if(comparisons.some(([name])=>name===comparison)) tools+=`<a href="?compare=${comparison}">Compare with Three.js</a>`
   showFrame(title,hosted?'hosted.html':key+'.html',tools+`<a download href="showcase/${key}.html">${icon('download')} Save standalone HTML</a>`)

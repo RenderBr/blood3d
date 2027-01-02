@@ -61,7 +61,7 @@ export async function openScene(browser, folder, interactive = false, defer = fa
   }
 }
 
-export async function capture(session, options) {
+export async function capture(session, options, includeImages=false) {
   const { out, ...frame } = options
   const { images, map, metadata } = await session.page.evaluate(opts => window.captureFrame(opts), frame)
   const manifest = {
@@ -69,7 +69,7 @@ export async function capture(session, options) {
     wasmSHA256: createHash('sha256').update(await readFile(session.path)).digest('hex'),
     ...metadata, id_map: 'ids.json', images: {}
   }
-  if (out == null) return { manifest, map }
+  if (out == null) return includeImages ? { manifest, map, images } : { manifest, map }
   await mkdir(out, { recursive: true })
   for (const [name, url] of Object.entries(images)) {
     const data = Buffer.from(url.split(',')[1], 'base64')
@@ -82,11 +82,22 @@ export async function capture(session, options) {
   return { manifest, map }
 }
 
-export async function render(folder, options) {
+export async function render(folder, options, includeImages=false) {
   const browser = await chromium.launch()
   try {
     const session = await openScene(browser, folder)
-    try { return await capture(session, options) }
+    try { return await capture(session, options, includeImages) }
     finally { await session.close() }
   } finally { await browser.close() }
+}
+
+export function captureDiagnostics(map,manifest,required) {
+  const diagnostics=[...(manifest.capture_errors??[])]
+  for (const id of required) {
+    const row=map.find(o=>o.id===id)
+    if (!row) {
+      if (!diagnostics.some(d=>d.object===id)) diagnostics.push({code:'node.not_found',object:id,hint:'Choose an existing mesh ID.'})
+    } else if (!row.pixels) diagnostics.push({code:'visibility.hidden',object:id,hint:'Check camera framing and occlusion in the ID pass.'})
+  }
+  return diagnostics
 }

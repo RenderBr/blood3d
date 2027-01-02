@@ -58,7 +58,7 @@ vec3 toSrgb(vec3 c) {
 
 // A single specialized shader covers a mesh's color, normal and material
 // maps. Only validated attribute names and fixed GLSL fragments enter source.
-export function prepareMapping(layout,maps,pass=false,shading) {
+export function prepareMapping(layout,maps,pass=false,shading,copies=false) {
   const {color,normal,output='srgb',exposure=1} = maps
   if (maps.transmission && !shading) throw Error('Transmission requires a surface material')
   if (!pass && !color && !normal) throw Error('Supply a color or normal map')
@@ -161,7 +161,7 @@ export function prepareMapping(layout,maps,pass=false,shading) {
   fragment += 'uniform float exposure; uniform vec3 clearRGB;\n'
   shade += `
     ${pass ? 'float alpha = ignoreAlpha ? 1. : opacity * texel.a * vertexAlpha; if (alpha<=0. || alpha<alphaTest) discard;' : 'if (texel.a<=0.) discard;'}
-    if (ids) { pixel = vec4(tint,1.); return; }
+    if (ids) { pixel = vec4(${copies?'objectID':'tint'},1.); return; }
     ${shading ? shading.shade+'\nlinear = toneMaterial(linear);' : `
     float light = dot(N,N)>0. ? intensity.x + intensity.y * max(0.,dot(N,towardLight)) : 1.;
     vec3 linear = texel.rgb * toLinear(tint) * paint * light * exposure;

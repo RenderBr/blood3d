@@ -50,7 +50,7 @@ Pass a list such as `[blood3d.AnimationGroup { name: "pair", members: ["left","r
 
 - `.Discrete` holds the previous value until the next exact key.
 - `.Linear` is the default. Quaternions use shortest-path spherical interpolation.
-- `.Cubic` uses nonuniform Hermite interpolation with averaged adjacent slopes and one-sided end slopes. It applies to scalar and vector tracks. It does not consume glTF tangent triples. Imported clips still need an explicit conversion to Blood tracks.
+- `.Cubic` uses nonuniform Hermite interpolation with averaged adjacent slopes and one-sided end slopes. It applies to scalar and vector tracks. For imported glTF tangent triples, use the [rig sampler](rigs.md), which reads the original tangents directly.
 
 ## Playback and mixing
 

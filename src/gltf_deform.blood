@@ -1,0 +1,148 @@
+namespace blood3d
+
+priv fn rig_column(a: Vec<f32>, i: u64) -> math.Vec4 {
+    math.Vec4.new(a[i],a[i+1],a[i+2],a[i+3])
+}
+
+priv fn rig_matrix(a: Vec<f32>) -> math.Mat4 {
+    math.Mat4.from_cols(rig_column(a,0),rig_column(a,4),rig_column(a,8),rig_column(a,12))
+}
+
+@derive(Copy)
+priv struct InfluenceSet {
+    joints: Reader
+    weights: Reader
+}
+
+priv fn influence_sets(g: Geometry, id: str) -> Vec<InfluenceSet> fails { Diagnostic } {
+    let count: u64 = 0
+    for a in g.attributes {
+        if a.name.starts_with("JOINTS_") || a.name.starts_with("WEIGHTS_") {
+            if a.size != 4 || a.divisor != 0 { fail gltf_error(id,"Use per-vertex VEC4 skin streams.") }
+            count += 1
+        }
+    }
+    if count == 0 || count%2 != 0 { fail gltf_error(id,"Provide JOINTS_0 and WEIGHTS_0 as paired streams.") }
+    let pairs: Vec<InfluenceSet> = []
+    for j in 0..(count/2) {
+        pairs.push(InfluenceSet { joints: require_reader(g,"JOINTS_$j")?, weights: require_reader(g,"WEIGHTS_$j")? })
+    }
+    move pairs
+}
+
+priv fn transform_skin(g: Geometry, sets: Vec<InfluenceSet>, palette: Vec<math.Mat4>, row: u64,
+                       v: math.Vec3, point: bool, id: str) -> math.Vec3 fails { Diagnostic } {
+    let result = math.Vec3.ZERO
+    let sum: f32 = 0.0
+    for pair in sets {
+        for k in 0..4 {
+            let j = read_component(g,pair.joints,row,k)
+            let w = read_component(g,pair.weights,row,k).to_f32()
+            if j < 0.0 || j >= palette.len().to_f64() || j != std.f64.floor(j) || w < 0.0 {
+                fail gltf_error(id,"Use nonnegative weights and valid indices in the skin's joint list.")
+            }
+            if w == 0.0 { continue }
+            let m = palette[j.to_u64()]
+            let value = if point { m.transform_point3(v) } else { m.transform_vector3(v) }
+            result = result.add(value.scale(w))
+            sum += w
+        }
+    }
+    if !positive(sum) { fail gltf_error(id,"Each vertex needs a finite nonzero weight sum.") }
+    result.scale(1.0/sum)
+}
+
+// Deltas are relative to bind geometry. Apply them before linear blend
+// skinning. Tangents retain the handedness stored in their fourth component.
+priv fn deform_mesh(m: GltfModel, geometry: Geometry, targets: Vec<Vec<Delta>>, node: GltfNode,
+                    palette: Vec<math.Mat4>) -> Geometry fails { Diagnostic } {
+    let g = geometry.clone()
+    let sets = if node.skin.is_some() { influence_sets(g,node.id)? } else { [] }
+    for name in ["position","normal","tangent"] {
+        let .Some(r) = attribute_reader(geometry,name)? else { continue }
+        let output: Vec<f64> = []
+        let point = name == "position"
+        for i in 0..attribute_rows(geometry,r) {
+            let v = read_xyz(geometry,r,i).to_f32()
+            for t in 0..targets.len() {
+                if node.weights[t] == 0.0 { continue }
+                for d in targets[t] {
+                    if d.name != name { continue }
+                    let a = m.accessors[d.accessor].data
+                    let delta = math.Vec3.new(a[3*i].to_f32(),a[3*i+1].to_f32(),a[3*i+2].to_f32())
+                    v = v.add(delta.scale(node.weights[t]))
+                }
+            }
+            if !sets.is_empty() { v = transform_skin(geometry,sets,palette,i,v,point,node.id)? }
+            if !v.is_finite() { fail gltf_error(node.id,"Nonfinite deformed vertex.") }
+            if !point { v = v.normalize_or_zero() }
+            output.push(v.x.to_f64())
+            output.push(v.y.to_f64())
+            output.push(v.z.to_f64())
+            if name == "tangent" { output.push(read_component(geometry,r,i,3)) }
+        }
+        store_stream(mut g,name,if name == "tangent" { 4 } else { 3 },move output)?
+    }
+    move g
+}
+
+pub fn GltfRig.sample(rig: GltfRig, instance: RigInstance, time: f64) -> RigPose fails { Diagnostic } {
+    let nodes = blend_rig(rig,instance,time)?
+    let palettes: Vec<Vec<Vec<f32>>> = []
+    let tables: Vec<Vec<math.Mat4>> = []
+    for skin in rig.skins {
+        let palette: Vec<Vec<f32>> = []
+        let matrices: Vec<math.Mat4> = []
+        for j in 0..skin.joints.len() {
+            let a = gltf_product(nodes[skin.joints[j]].world,skin.inverse[j])
+            let matrix = rig_matrix(a)
+            if !matrix.is_finite() { fail gltf_error(rig.source.path,"Nonfinite joint matrix.") }
+            matrices.push(matrix)
+            palette.push(move a)
+        }
+        tables.push(move matrices)
+        palettes.push(move palette)
+    }
+    let surfaces: Vec<RigSurface> = []
+    let empty: Vec<math.Mat4> = []
+    let m = rig.source
+    for i in 0..nodes.len() {
+        let n = nodes[i]
+        if !n.active { continue }
+        let .Some(k) = n.mesh else { continue }
+        let mesh = m.meshes[k]
+        for p in 0..mesh.primitives.len() {
+            let base = mesh.primitives[p].geometry
+            let targets = rig.meshes[k].targets[p]
+            // Joint world * inverse bind already yields scene coordinates.
+            // Applying a skinned mesh node's world transform again is wrong.
+            let transform = if n.skin.is_some() { math.Mat4.IDENTITY } else { rig_matrix(n.world) }
+            let g = if n.skin is .Some(s) { deform_mesh(m,base,targets,n,tables[s])? }
+                else if targets.is_empty() { base.clone() } else { deform_mesh(m,base,targets,n,empty)? }
+            let r = require_reader(g,"position")?
+            let bounds = math.Aabb.EMPTY
+            for j in 0..attribute_rows(g,r) {
+                let v = transform.transform_point3(read_xyz(g,r,j).to_f32())
+                if !v.is_finite() { fail gltf_error(n.id,"Nonfinite world position.") }
+                bounds = bounds.expand(v)
+            }
+            surfaces.push(RigSurface { node: i, primitive: p, geometry: move g, model: transform, bounds })
+        }
+    }
+    RigPose { nodes: move nodes, palettes: move palettes, surfaces: move surfaces }
+}
+
+pub fn RigPose.pick(pose: RigPose, ray: Raycaster) -> Option<RayHit> fails { Diagnostic } {
+    let unit = unit_ray(ray)?
+    let result: Option<RayHit> = .None
+    let best = unit.far
+    for s in pose.surfaces {
+        if !ray_overlaps(unit,s.bounds) { continue }
+        let hits = unit.geometry(pose.nodes[s.node].id,s.geometry,s.model)?
+        if !hits.is_empty() && hits[0].distance <= best {
+            best = hits[0].distance
+            result = .Some(hits[0].clone())
+        }
+    }
+    move result
+}

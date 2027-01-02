@@ -11,6 +11,8 @@ blood-web3d query <folder|snapshot.json> [--id ID] [--prefix TEXT] [--category N
 blood-web3d snapshot <folder> --out snapshot.json [--time 0] [--pixels [--pose home] [--size 640x480]] [--json]
 blood-web3d diff <before.json> <after.json> [--protect ID]... [--offset 0] [--limit 50] [--json]
 blood-web3d session <folder> [--headless] [--file path]
+blood-web3d repair <folder> [--require-visible ID]... [--pose front|quarter|home|side]... [--size 640x480] [--protect ID]... [--assert checks.json] [--apply --revision SHA256 --proposal SHA256] [--json]
+blood-web3d mcp --workspace <folder> [--trust] [--write]
 blood-web3d validate <folder> [--assert checks.json] [--json]
 blood-web3d render <folder> [--size 640x480] [--pose home|front|quarter|side] [--id <mesh>] [--time 0] [--passes color,id,depth,normal,material,shadow,motion] [--previous-time seconds] [--previous-pose home] [--out out/frame] [--require-visible <id>]... [--json]
 blood-web3d preview <folder>
@@ -37,6 +39,8 @@ async function run() {
   }
   if (args.length === 1 && args[0] === '--help') return console.log(usage)
   const [command, folder, ...options] = args
+  if (command==='mcp') return (await import('./mcp.mjs')).serveMcp(args.slice(1))
+  if (command==='repair') return (await import('./repairs.mjs')).runRepair(args.slice(1))
   if (command==='session') return (await import('./session.mjs')).runSession(args.slice(1))
   if (['query','snapshot','diff'].includes(command) ||
       (command==='inspect' && options.includes('--time') && !options.includes('--visibility'))) {
@@ -65,7 +69,7 @@ async function run() {
   }
   const inspectPixels = command === 'inspect' && options.includes('--visibility')
   if (folder && !folder.startsWith('-') && (command === 'render' || inspectPixels)) {
-    const { renderOptions, render } = await import('./render.mjs')
+    const { renderOptions, render, captureDiagnostics } = await import('./render.mjs')
     const flags = options.filter(arg => arg !== '--json' && (!inspectPixels || arg !== '--visibility'))
     const opts = renderOptions(flags)
     if (!opts || (inspectPixels && (!opts.id || flags.some((f,i)=>i%2===0 &&
@@ -78,16 +82,10 @@ async function run() {
     if (!scene.camera) return emit({ diagnostics: scene.diagnostics }, 1)
     const { map, manifest } = await render(folder, opts)
     const { visibility, inspected } = manifest
-    const diagnostics = manifest.capture_errors ?? []
+    const diagnostics = captureDiagnostics(map,manifest,opts.required)
     if (inspectPixels) {
       if (!visibility) return emit({ diagnostics }, 1)
       return emit({ visibility, objects: [inspected], camera: manifest.camera, lighting: manifest.lighting, diagnostics }, 0)
-    }
-    for (const id of opts.required) {
-      const row = map.find(o => o.id === id)
-      if (!row) {
-        if (!diagnostics.some(d=>d.object===id)) diagnostics.push({ code: 'node.not_found', object: id, hint: 'Choose an existing mesh ID.' })
-      } else if (!row.pixels) diagnostics.push({ code: 'visibility.hidden', object: id, hint: 'Check camera framing and occlusion in the ID pass.' })
     }
     if (json || diagnostics.length || visibility) emit({ output: opts.out, pixels: map, visibility, diagnostics }, diagnostics.length ? 1 : 0)
     else console.log('Rendered ' + opts.passes.join(', ') + ' to ' + opts.out)
