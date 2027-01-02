@@ -82,4 +82,4 @@ The initializer runs once per newly allocated handle. Rebind as needed before dr
 
 ## Verification
 
-Run `node tools/test-resources.mjs` to exercise sharing, failed compilation, replacement, disposal and recovery with real WebGL2 contexts. Add `--street` for the larger [Golden Hour](../web/street/main.js) cases, which compare restored pixels on adaptive, full-detail and unbatched paths including the film and shadow textures.
+Run `node tests/test-resources.mjs` to exercise sharing, failed compilation, replacement, disposal and recovery with real WebGL2 contexts. Add `--street` for the larger [Golden Hour](../web/street/main.js) cases, which compare restored pixels on adaptive, full-detail and unbatched paths including the film and shadow textures.

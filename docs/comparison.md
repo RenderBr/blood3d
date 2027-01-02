@@ -1,8 +1,8 @@
 # Procedural geometry against Three.js r188
 
-Run `npm run test:procedural` after [developer setup](../README.md#develop-the-package). Open `out/procedural-comparison/index.html` for the paired renders and amplified RGB error maps. The same directory contains `results.json` and the PNGs. Use `node tools/test-procedural.mjs --chrome` to repeat the comparison in installed Chrome.
+Run `npm run test:procedural` after [developer setup](guide.md#setup). Open `out/procedural-comparison/index.html` for the paired renders and amplified RGB error maps. The same directory contains `results.json` and the PNGs. Use `node tests/test-procedural.mjs --chrome` to repeat the comparison in installed Chrome.
 
-The [Blood probe](../tools/procedural_probe.blood) builds public meshes in WebAssembly. [The browser test](../tools/test-procedural.mjs) independently constructs the corresponding Three.js geometries. They share a 240 × 240 viewport, perspective camera, directional lighting equation and black background. The meshes have separate attribute and index buffers.
+The [Blood probe](../tools/procedural_probe.blood) builds public meshes in WebAssembly. [The browser test](../tests/test-procedural.mjs) independently constructs the corresponding Three.js geometries. They share a 240 × 240 viewport, perspective camera, directional lighting equation and black background. The meshes have separate attribute and index buffers.
 
 ## Test fixtures
 

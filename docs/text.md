@@ -1,14 +1,14 @@
 # Text from polygon outlines
 
-The [lettering example](../browser/text/main.blood) defines four original glyphs and uses them to draw BLOOD. The two O characters share the same outline. The B has two holes. Two cubic Bézier segments form the rounded side of the D. A vertex attribute adds color across the whole word.
+The [lettering example](../examples/browser/text/main.blood) defines four original glyphs and uses them to draw BLOOD. The two O characters share the same outline. The B has two holes. Two cubic Bézier segments form the rounded side of the D. A vertex attribute adds color across the whole word.
 
 With Blood 0.0.30 and the pinned math dependency installed, run this command from the checkout in PowerShell.
 
 ```powershell
-./browser/build-example.ps1 text
+./examples/browser/build-example.ps1 text
 ```
 
-Open `out/text/gallery/scene.html` in a WebGL2 browser. The [example builder](../browser/build-example.ps1) uses the local sources.
+Open `out/text/gallery/scene.html` in a WebGL2 browser. The [example builder](../examples/browser/build-example.ps1) uses the local sources.
 
 ## Authoring a font
 

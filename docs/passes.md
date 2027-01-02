@@ -1,6 +1,6 @@
 # Multipass drawing in Blood
 
-Build the [sunset portal](../browser/passes/main.blood) with `./browser/build-example.ps1 passes` in a development checkout. Open `out/passes/gallery/scene.html` offline and try **Orbit** and **IDs**. The example renders a landscape into a 768 × 768 color texture and uses a circular stencil to reveal it inside the frame. Each color pass uses four samples per pixel.
+Build the [sunset portal](../examples/browser/passes/main.blood) with `./examples/browser/build-example.ps1 passes` in a development checkout. Open `out/passes/gallery/scene.html` offline and try **Orbit** and **IDs**. The example renders a landscape into a 768 × 768 color texture and uses a circular stencil to reveal it inside the frame. Each color pass uses four samples per pixel.
 
 ## Draw one pass into the next
 

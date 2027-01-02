@@ -13,16 +13,16 @@ After the first install, use `blood run --offline --frozen` to rebuild without a
 The development checkout includes additional offline exporters. These APIs are newer than the v0.1.3 release.
 
 - [Run Blood in the browser](interactive.md) with `interactive_html`. Click the moving box to reverse it. Your Blood code receives time, resize, keyboard, pointer and touch events.
-- [Build a custom mesh](mesh.md) with `Geometry` and `geometry_html`. The [two-material example](../browser/custom-geometry/main.blood) generates normals and tangents from indexed vertices and UVs. The [WebGL2 API](geometry.md) supports partial vertex and index updates.
-- [Import glTF and GLB](gltf.md) with `import_gltf`. Edit the hierarchy in Blood and export a static, textured preview with `gltf_html`. See the [retro camera](../browser/gltf/main.blood).
+- [Build a custom mesh](mesh.md) with `Geometry` and `geometry_html`. The [two-material example](../examples/browser/custom-geometry/main.blood) generates normals and tangents from indexed vertices and UVs. The [WebGL2 API](geometry.md) supports partial vertex and index updates.
+- [Import glTF and GLB](gltf.md) with `import_gltf`. Edit the hierarchy in Blood and export a static, textured preview with `gltf_html`. See the [retro camera](../examples/browser/gltf/main.blood).
 - [Build a stencil portal](passes.md) with multiple render passes. The [WebGL2 target API](targets.md) also supports depth textures, multiple attachments, cube faces and readback.
-- [Add color and normal maps](mapping.md) to geometry, as in the [glazed vase](../browser/textures/main.blood). The [WebGL2 texture API](textures.md) also accepts live canvas and video frames.
-- [Pick objects with rays](raycast.md) or [enable camera and object controls](controls.md) with `controls_html`. Try dragging the coral sphere in the [controls example](../browser/controls/main.blood).
-- [Generate surfaces and sweep profiles](procedural.md), including a [hollow trefoil](../browser/procedural/main.blood). Compare counts, bounds and images with [Three.js r188](comparison.md).
+- [Add color and normal maps](mapping.md) to geometry, as in the [glazed vase](../examples/browser/textures/main.blood). The [WebGL2 texture API](textures.md) also accepts live canvas and video frames.
+- [Pick objects with rays](raycast.md) or [enable camera and object controls](controls.md) with `controls_html`. Try dragging the coral sphere in the [controls example](../examples/browser/controls/main.blood).
+- [Generate surfaces and sweep profiles](procedural.md), including a [hollow trefoil](../examples/browser/procedural/main.blood). Compare counts, bounds and images with [Three.js r188](comparison.md).
 - [Draw a star chart](drawing.md) with points, billboards and pixel-sized lines, or [build text from outlines](text.md).
-- [Package assets](assets.md) as embedded bytes, separate files or hosted references. The [ring example](../browser/assets/main.blood) writes both embedded and hosted pages.
+- [Package assets](assets.md) as embedded bytes, separate files or hosted references. The [ring example](../examples/browser/assets/main.blood) writes both embedded and hosted pages.
 
-From the checkout, run `./browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
+From the checkout, run `./examples/browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
 
 ## Test a scene in Blood
 
@@ -167,17 +167,33 @@ npx blood-web3d describe place_on
 npx blood-web3d examples
 ```
 
-For automated tests, `validate` exits with code 1 when a scene assertion fails. A mesh can be inside the camera frustum and still be hidden. The [capture guide](../GUIDE.md) explains how to test visibility with `render --require-visible`, export PNGs and read the object-ID map. For headless capture, install `playwright@1.66.1` as a development dependency and run `npx playwright install chromium --only-shell`. Only compile trusted scene files.
+For automated tests, `validate` exits with code 1 when a scene assertion fails. A mesh can be inside the camera frustum and still be hidden. The [capture guide](cli.md) explains how to test visibility with `render --require-visible`, export PNGs and read the object-ID map. For headless capture, install `playwright@1.66.1` as a development dependency and run `npx playwright install chromium --only-shell`. Only compile trusted scene files.
 
 ## Examples and resources
 
 - [Still life](../examples/still-life/scene.blood) combines primitives, materials and lighting.
 - [Nested transforms](../examples/nested/scene.blood) shows how groups affect child meshes.
 - [Camera framing](../examples/framed/scene.blood) fits a group with a fixed margin.
-- [Agent skill](../skills/blood-web3d/SKILL.md) and [JSON schema](../schemas/report-v1.json) support automated scene editing.
-- [Performance measurements](../BENCHMARK.md) compare the renderer with Three.js across scene sizes and include a tuned Three.js baseline.
+- [Agent skill](../skills/blood-web3d/SKILL.md) and [JSON schema](schemas/report-v1.json) support automated scene editing.
+- [Performance measurements](benchmarks.md) compare the renderer with Three.js across scene sizes and include a tuned Three.js baseline.
 
 ## Develop the package
+
+### Repository layout
+
+| Directory | What lives here |
+| --- | --- |
+| [src](../src) | Blood package, native tests and bundled browser runtime |
+| [web](../web) | WebGL2 renderer, viewer, gallery and interactive scenes |
+| [examples](../examples) | CLI scenes, [browser exports](../examples/browser) and the [depth demo](../examples/depth) |
+| [tests](../tests) | Integration tests, browser checks and [visibility fixtures](../tests/fixtures) |
+| [bench](../bench) | Performance benchmarks, scene definitions and [AI agent trials](../bench/agents) |
+| [tools](../tools) | CLI, build scripts, preview server and release checks |
+| [docs](.) | API guides, [CLI schema](schemas/report-v1.json), benchmark reports and release notes |
+| [skills](../skills) | Instructions for agents editing scenes |
+| `out/` | Generated files and local measurements, ignored by Git |
+
+### Setup
 
 The [Three.js coverage matrix](parity/README.md) maps the r188 exports to Blood APIs, tests and open issues. Run `npm run test:parity` after installing the development dependencies to generate a searchable offline report in `out/parity.html`.
 
@@ -199,7 +215,7 @@ npm run preview
 
 Open the URL printed by `npm run preview`. Search the 15 interactive demos, filter them by category or download a standalone scene. The scene viewer includes the still life, nested objects, automatic framing and both pedestal examples. The viewer, Trade Winds, Golden Hour and the depth test support live switching between blood3d and Three.js.
 
-Run `npm run benchmark:live` with Chrome installed to compare moving geometry against Three.js instancing. See [benchmark results](../BENCHMARK.md) for the scenes, timing method and limitations.
+Run `npm run benchmark:live` with Chrome installed to compare moving geometry against Three.js instancing. See [benchmark results](benchmarks.md) for the scenes, timing method and limitations.
 
 Run `npm run benchmark:beach` or open **Trade Winds** in the gallery. Switch engines, pause the waves or scrub a 90-second simulated tide. **Run benchmark** compares both renderers at 1280 × 720 and offers a JSON download.
 
@@ -209,7 +225,7 @@ After the tests above, build and check the static GitHub Pages tree in a new fol
 
 ```sh
 node tools/build-pages.mjs out/site "<BloodRoot>"
-node tools/test-pages.mjs out/site --quick
+node tests/test-pages.mjs out/site --quick
 ```
 
-See the [development plan](../PLAN.md), [release guide](../RELEASE.md) and [changelog](../CHANGELOG.md).
+See the [development plan](plan.md), [release guide](release.md) and [changelog](changelog.md).

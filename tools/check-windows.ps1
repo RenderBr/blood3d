@@ -68,7 +68,7 @@ try {
         $demoZip = Join-Path $artifacts "$name-demo.zip"
         [IO.Compression.ZipFile]::CreateFromDirectory($demo, $demoZip, [IO.Compression.CompressionLevel]::Optimal, $true)
         [IO.Compression.ZipFile]::ExtractToDirectory($demoZip, $unpacked)
-        Invoke-CheckedProgram node tools/test-demo.mjs (Join-Path $unpacked "$name-demo")
+        Invoke-CheckedProgram node tests/test-demo.mjs (Join-Path $unpacked "$name-demo")
         Assert-CleanTree
         $agentResults = Get-Content out/replay/summary.json -Raw | ConvertFrom-Json
         $manifest = [ordered]@{

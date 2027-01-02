@@ -62,7 +62,7 @@ Newly exported interactive and controls HTML uses tracked dynamic mode automatic
 
 ## Reproduce the Three.js comparison
 
-After [developer setup](../README.md#develop-the-package), run `npm run test:conformance`. The [Blood probe](../tools/graph_probe.blood) produces a retained report and a full resolve before and after moving a nonuniformly scaled rig and reparenting the occluder. The [reference](../tools/test-conformance.mjs) independently builds the r188 hierarchy, bounds, camera, colors and shaders. Both use the package's indexed unit box, the same 240 × 320 portrait viewport, 60° vertical field of view, fixed scene time zero and seed 188. No animation or random inputs enter the frames.
+After [developer setup](guide.md#setup), run `npm run test:conformance`. The [Blood probe](../tools/graph_probe.blood) produces a retained report and a full resolve before and after moving a nonuniformly scaled rig and reparenting the occluder. The [reference](../tests/test-conformance.mjs) independently builds the r188 hierarchy, bounds, camera, colors and shaders. Both use the package's indexed unit box, the same 240 × 320 portrait viewport, 60° vertical field of view, fixed scene time zero and seed 188. No animation or random inputs enter the frames.
 
 | Check | Required result |
 | --- | --- |
@@ -77,6 +77,6 @@ The fixed camera faces −Z, so the reference view-space normals and world-space
 
 Inspect `out/conformance/results.json`, `frames.json` and the paired PNGs. Red error maps show maximum absolute channel difference multiplied by 16 and clamped to 255. The `broken-*` maps intentionally show differences.
 
-Run `npm run benchmark:conformance` to repeat the checks and then time the revealed frame separately in `out/conformance/timing.json`. This small fixture measures render submission, synchronized readback and available GPU queries. It excludes construction and graph edits. Check the recorded backend before interpreting timing, especially with software rendering. See [renderer benchmarks](../BENCHMARK.md) for larger workloads.
+Run `npm run benchmark:conformance` to repeat the checks and then time the revealed frame separately in `out/conformance/timing.json`. This small fixture measures render submission, synchronized readback and available GPU queries. It excludes construction and graph edits. Check the recorded backend before interpreting timing, especially with software rendering. See [renderer benchmarks](benchmarks.md) for larger workloads.
 
-For installed Chrome, use `node tools/test-conformance.mjs --timing --chrome`. Its captures and timings go to `out/conformance-chrome/` so you can compare backends without overwriting the default run. A missing or disjoint GPU timer yields `null`.
+For installed Chrome, use `node tests/test-conformance.mjs --timing --chrome`. Its captures and timings go to `out/conformance-chrome/` so you can compare backends without overwriting the default run. A missing or disjoint GPU timer yields `null`.

@@ -1,12 +1,12 @@
 # Package scene assets
 
-The [Blood example](../browser/assets/main.blood) exports the same torus in two ways. One HTML file carries all its own bytes. The other reads the mesh from a separate file so that a site can share it between pages.
+The [Blood example](../examples/browser/assets/main.blood) exports the same torus in two ways. One HTML file carries all its own bytes. The other reads the mesh from a separate file so that a site can share it between pages.
 
-From a development checkout with Blood 0.0.30, run the [example builder](../browser/build-example.ps1) in PowerShell. Fetch the pinned math dependency first if it is missing from your local cache.
+From a development checkout with Blood 0.0.30, run the [example builder](../examples/browser/build-example.ps1) in PowerShell. Fetch the pinned math dependency first if it is missing from your local cache.
 
 ```powershell
 blood pkg fetch --frozen
-./browser/build-example.ps1 assets
+./examples/browser/build-example.ps1 assets
 ```
 
 Open `out/assets/gallery/scene.html` directly to use the offline copy. To try the hosted copy, serve `out/assets/gallery/` over HTTP(S) and visit `hosted.html`. Keep `assets/ring.json` at the same relative path. Opening the hosted page via `file://` produces an error explaining how to serve the separate resource.
@@ -81,4 +81,4 @@ try {
 | `asset.http`, `asset.network`, `asset.decode` | HTTP status, connectivity, CORS and encoded contents |
 | `asset.cancelled`, `asset.disposed` | Signal and manager lifetime |
 
-Run `node tools/test-assets.mjs` after [developer setup](../README.md#develop-the-package). The [browser tests](../tools/test-assets.mjs) use a network-disabled page and a loopback server. They cover shared model dependencies, image lifetimes, missing files, interrupted connections, retries and disposal.
+Run `node tests/test-assets.mjs` after [developer setup](guide.md#setup). The [browser tests](../tests/test-assets.mjs) use a network-disabled page and a loopback server. They cover shared model dependencies, image lifetimes, missing files, interrupted connections, retries and disposal.

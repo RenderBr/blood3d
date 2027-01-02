@@ -1,6 +1,6 @@
 # Texture maps in Blood
 
-Run `./browser/build-example.ps1 textures` from a development checkout with Blood 0.0.30 and the locked dependency cached. Open `out/textures/gallery/scene.html` offline. The [vase example](../browser/textures/main.blood) revolves a profile, generates tangents and tiles two maps around the surface.
+Run `./examples/browser/build-example.ps1 textures` from a development checkout with Blood 0.0.30 and the locked dependency cached. Open `out/textures/gallery/scene.html` offline. The [vase example](../examples/browser/textures/main.blood) revolves a profile, generates tangents and tiles two maps around the surface.
 
 ## Export a mapped mesh
 

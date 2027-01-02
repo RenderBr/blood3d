@@ -2,7 +2,7 @@
 
 All constructors return a [Geometry](mesh.md) and can fail with a `Diagnostic`. Use `?` inside a function declaring `fails { blood3d.Diagnostic }` or handle the diagnostic with `catch`. Lengths are in meters. Angles are in radians. Segment counts are `u32`. Public `Point2` and `Point3` use `f32` coordinates.
 
-The [hollow trefoil](../browser/procedural/main.blood) sweeps an elliptical profile with a hole along an open spatial curve. It assigns gold and turquoise strips to the outer wall and a darker color to the bore. Copy the example into a `gallery` application using this checkout and run `blood run --offline --frozen` to produce `scene.html`.
+The [hollow trefoil](../examples/browser/procedural/main.blood) sweeps an elliptical profile with a hole along an open spatial curve. It assigns gold and turquoise strips to the outer wall and a darker color to the bore. Copy the example into a `gallery` application using this checkout and run `blood run --offline --frozen` to produce `scene.html`.
 
 ## Choose a constructor
 
@@ -49,7 +49,7 @@ The first profile frame faces the initial path tangent. Its X axis starts from t
 
 Use `Path2.new(start)?` with a `Point2`. Append a straight edge with `line_to(end)?`, a Bézier segment with `quadratic_to(control,end,segments)?` or `cubic_to(first,second,end,segments)?`, or a uniform spline with `spline_to(points,segments)?`. Segments on a spline count subdivisions per interval. The default tension is 0.5. Adjacent commands share their common endpoint. Invalid samples fail before the path changes.
 
-Call `path.points()` to consume the path and obtain a contour for a shape, hole, extrusion or [glyph](text.md). The polygon builder connects the last point to the first. The [lettering example](../browser/text/main.blood) uses this API to draw curved inner and outer contours.
+Call `path.points()` to consume the path and obtain a contour for a shape, hole, extrusion or [glyph](text.md). The polygon builder connects the last point to the first. The [lettering example](../examples/browser/text/main.blood) uses this API to draw curved inner and outer contours.
 
 ## Output layout
 

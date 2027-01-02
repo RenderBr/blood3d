@@ -1,6 +1,6 @@
 # blood3d
 
-**blood3d is a Three.js alternative written in [Blood](https://github.com/anomalyco/blood).** Build a 3D scene and export it as **one interactive HTML file** with `blood run`. Open it offline, share it, or host it on a static site. You don’t need Node.js, npm, or any JavaScript of your own.
+**blood3d is a high-performance, AI-native alternative to Three.js written in [Blood](https://github.com/anomalyco/blood).** Build a 3D scene and export it as **one interactive HTML file** with `blood run`. Open it offline, share it, or host it on a static site. You don’t need Node.js, npm, or any JavaScript of your own.
 
 [Explore 15 demos](https://renderbr.github.io/blood3d/) · [Compare with Three.js](https://renderbr.github.io/blood3d/benchmarks/) · [Read the guides](docs/guide.md)
 
@@ -10,9 +10,9 @@
 
 ## Why blood3d?
 
-- **Describe how objects fit together.** Place a ball on a box and frame them as a group. Resize the box and the ball stays on top.
-- **Test your scene.** Check placement, camera framing, and [which objects are visible](GUIDE.md). Named objects and JSON diagnostics make these checks useful for AI agents, too.
-- **Keep large scenes responsive.** The renderer batches compatible objects. In a [benchmark with 4,096 moving boxes](BENCHMARK.md#dense-transform-updates) on a Radeon 780M, median CPU submission took 0.120 ms for blood3d on `main` and 0.135 ms for Three.js.
+- **Give AI agents a way to check their work.** In the [pedestal example](examples/pedestal/scene.blood), the [CLI](docs/cli.md) reports a 10 cm overlap in JSON. An agent can [fix it with `place_on`](examples/pedestal-fixed/scene.blood), verify the gap is zero, and count visible pixels to confirm the ball is in view.
+- **Make scene edits predictable.** Named objects, placement rules, and camera helpers let agents change one part of a scene while preserving the rest. In [30 one-shot trials](docs/agent-benchmark.md), agents passed **15/15** with structured feedback and helper references, versus **13/15** with source and previews alone. [Get the agent skill](skills/blood-web3d/SKILL.md).
+- **Update thousands of objects efficiently.** The renderer batches compatible meshes and uploads changed transforms together. With [4,096 moving boxes](docs/benchmarks.md#dense-transform-updates) on a Radeon 780M, median CPU submission took **0.120 ms** for blood3d on `main` and 0.135 ms for Three.js.
 
 ## Build your first browser scene
 
@@ -24,7 +24,7 @@ cd gallery
 blood pkg add github:RenderBr/blood3d@v0.1.3
 ```
 
-Replace `main.blood` with this [example](browser/main.blood).
+Replace `main.blood` with this [example](examples/browser/main.blood).
 
 ```blood
 namespace gallery
@@ -54,4 +54,4 @@ Use `blood run` to create **scene.html**, then open it in a WebGL2 browser. Drag
 
 The gallery runs on `main`. [Animation and input](docs/interactive.md), [glTF imports](docs/gltf.md), [textures](docs/mapping.md), and [object controls](docs/controls.md) are newer than v0.1.3.
 
-[Contributor setup](docs/guide.md#develop-the-package) · [JavaScript integration](docs/guide.md#optional-javascript-integration) · [Three.js coverage](docs/parity/README.md) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)
+[Contributor setup](docs/guide.md#develop-the-package) · [JavaScript integration](docs/guide.md#optional-javascript-integration) · [Three.js coverage](docs/parity/README.md) · [Release notes](docs/changelog.md) · [MIT license](LICENSE)

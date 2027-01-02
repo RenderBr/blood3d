@@ -1,9 +1,9 @@
 # Drawing points, lines and sprites
 
-The [star chart](../browser/drawing/main.blood) combines 450 background stars, a dashed orbit, solid paths, independent segments and rotating camera-facing markers. From the root of this development checkout, use PowerShell to build an offline HTML page with Blood 0.0.30. Run `blood pkg fetch --frozen` first if the math dependency is missing from the local cache.
+The [star chart](../examples/browser/drawing/main.blood) combines 450 background stars, a dashed orbit, solid paths, independent segments and rotating camera-facing markers. From the root of this development checkout, use PowerShell to build an offline HTML page with Blood 0.0.30. Run `blood pkg fetch --frozen` first if the math dependency is missing from the local cache.
 
 ```powershell
-./browser/build-example.ps1 drawing
+./examples/browser/build-example.ps1 drawing
 ```
 
 Open `out/drawing/gallery/scene.html` and use **Orbit** to see how the paths move behind the markers. **IDs** displays the picking pass. Screen-space widths stay constant during zoom.
@@ -57,4 +57,4 @@ renderer.draw(camera)
 
 Supply a JSON drawing and a camera with column-major `view` and `projection` matrices. Read the ID pass before the browser presents the frame. Here `x` and `y` are drawing-buffer coordinates measured from the lower left. A hit returns `{mark, index}`, both zero-based, or `null` for background. The same fragment coverage and depth comparison apply to both passes. Nearer marks win and later marks win exact depth ties. Call `renderer.dispose()` when the canvas owner is finished.
 
-The [WebGL2 tests](../tools/test-drawing.mjs) check picking against every shaded pixel at 1× and 2× drawing-buffer scales. They also check near-plane clipping, perspective size, dashed corners after resize, joins, depth and recovery after context loss. Run `node tools/test-drawing.mjs` after [developer setup](../README.md#develop-the-package). Append `--chrome` to use installed Chrome.
+The [WebGL2 tests](../tests/test-drawing.mjs) check picking against every shaded pixel at 1× and 2× drawing-buffer scales. They also check near-plane clipping, perspective size, dashed corners after resize, joins, depth and recovery after context loss. Run `node tests/test-drawing.mjs` after [developer setup](guide.md#setup). Append `--chrome` to use installed Chrome.

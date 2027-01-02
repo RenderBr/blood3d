@@ -227,7 +227,7 @@ const doc={
   cameras:[{name:'Preview',type:'perspective',perspective:{yfov:.68,znear:.1,zfar:100}}],
   animations:[{name:'Press',channels:[{sampler:0,target:{node:7,path:'translation'}}],samplers:[{input:times,output:keys,interpolation:'LINEAR'}]}]
 }
-const save=(name,data)=>writeFileSync('browser/gltf/assets/'+name,data)
+const save=(name,data)=>writeFileSync('examples/browser/gltf/assets/'+name,data)
 save('atlas.png',atlas)
 save('camera.bin',Buffer.concat(parts))
 save('camera.gltf',JSON.stringify({...doc,buffers:[{uri:'camera.bin',byteLength:length}],images:[{uri:'atlas.png'}]},null,2)+'\n')

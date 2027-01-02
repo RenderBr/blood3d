@@ -48,4 +48,4 @@ Set `Node.rotation_order` to `.Xyz`, `.Xzy`, `.Yxz`, `.Yzx`, `.Zxy` or `.Zyx`. T
 
 ## Verification
 
-Run `blood test --frozen` for native edge cases and `node tools/test-math.mjs` for a Wasm comparison against the pinned Three.js reference. The comparison uses a tolerance of 0.001 pixel for screen positions, 0.0001 meter for unprojected positions and 0.00001 for other components. It covers all six Euler orders, reflected transforms, interpolation, nested bounds, clipping, asymmetric crops, array viewports, stereo eyes and every WebGL cube face.
+Run `blood test --frozen` for native edge cases and `node tests/test-math.mjs` for a Wasm comparison against the pinned Three.js reference. The comparison uses a tolerance of 0.001 pixel for screen positions, 0.0001 meter for unprojected positions and 0.00001 for other components. It covers all six Euler orders, reflected transforms, interpolation, nested bounds, clipping, asymmetric crops, array viewports, stereo eyes and every WebGL cube face.

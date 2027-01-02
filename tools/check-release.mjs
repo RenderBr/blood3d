@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 const read = file => readFileSync(file, 'utf8')
@@ -19,11 +19,12 @@ for (const key of ['name', 'version', 'license', 'engines', 'devDependencies']) 
 }
 assert.equal(pkg.license, 'MIT')
 assert.match(read('LICENSE'), /^MIT License\s+Copyright \(c\) \d{4} blood-web3d contributors/)
-assert(read('CHANGELOG.md').includes('## ' + pkg.version + ' '), 'Missing release notes')
+assert(read('docs/changelog.md').includes('## ' + pkg.version + ' '), 'Missing release notes')
 const cli = execFileSync(process.execPath, [pkg.bin[pkg.name], '--version'], { encoding: 'utf8' })
 assert.equal(cli.trim(), pkg.name + ' ' + pkg.version)
-for (const file of ['README.md','GUIDE.md','PLAN.md','BENCHMARK.md','AGENT-BENCHMARK.md',
-  'AGENTS.md','RELEASE.md','CHANGELOG.md','skills/blood-web3d/SKILL.md']) {
+const guides = readdirSync('docs', { recursive:true })
+  .filter(file => file.endsWith('.md')).map(file => 'docs/'+file)
+for (const file of ['README.md','AGENTS.md','skills/blood-web3d/SKILL.md',...guides]) {
   for (const [, link] of read(file).matchAll(/\]\(([^)#\s]+)/g)) {
     if (!/^https?:/.test(link)) assert(existsSync(resolve(dirname(file), link)), file + ' missing ' + link)
   }

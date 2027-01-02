@@ -1,11 +1,11 @@
 # Navigate and edit objects
 
-The [controls example](../browser/controls/main.blood) starts in drag mode. Pull the coral sphere away from the turquoise box, then switch to **Orbit** and drag to inspect the result. **Reset** restores the camera and clears the selection. Reload the page to restore the original model matrices.
+The [controls example](../examples/browser/controls/main.blood) starts in drag mode. Pull the coral sphere away from the turquoise box, then switch to **Orbit** and drag to inspect the result. **Reset** restores the camera and clears the selection. Reload the page to restore the original model matrices.
 
 With Blood 0.0.30 and the locked dependency in the compiler cache, run this from the repository root in PowerShell.
 
 ```powershell
-./browser/build-example.ps1 controls
+./examples/browser/build-example.ps1 controls
 ```
 
 Open `out/controls/gallery/scene.html` in a WebGL2 browser. The page includes the runtime and works offline. You can add the same controls to a Blood scene with this export.
@@ -65,4 +65,4 @@ The standalone page exposes `window.blood3dControls`. An existing browser host c
 
 Use `setMode(name)`, `setTransform(name)`, `dolly(factor)` and `reset()` to control a session. Call `dispose()` before removing the canvas or freeing the Wasm instance. It removes listeners, stops scheduled motion, releases capture and pointer lock, restores touch and focus attributes and frees the controller allocation.
 
-[Browser tests](../tools/test-controls.mjs) replay a pinch and a mouse pick in both projections, compare WebGL IDs with Three.js ray hits and test edits and teardown. A trusted click requests pointer lock in Chromium before checking relative motion and disposal. [Blood tests](../src/controls_tests.blood) exercise the same gesture with scene graph ray hits.
+[Browser tests](../tests/test-controls.mjs) replay a pinch and a mouse pick in both projections, compare WebGL IDs with Three.js ray hits and test edits and teardown. A trusted click requests pointer lock in Chromium before checking relative motion and disposal. [Blood tests](../src/controls_tests.blood) exercise the same gesture with scene graph ray hits.

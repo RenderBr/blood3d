@@ -111,4 +111,4 @@ function replace(next) {
 owner.dispose()
 ```
 
-Read `owner.current` again after recovery. The handle also exposes `update(patch)`, `refresh()`, `target` and `descriptor`. The last release deletes the GPU texture. Run `node tools/test-textures.mjs` for WebGL2 sampling, updates, source sharing and recovery checks.
+Read `owner.current` again after recovery. The handle also exposes `update(patch)`, `refresh()`, `target` and `descriptor`. The last release deletes the GPU texture. Run `node tests/test-textures.mjs` for WebGL2 sampling, updates, source sharing and recovery checks.

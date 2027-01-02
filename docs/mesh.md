@@ -1,13 +1,13 @@
 # Custom meshes in Blood
 
-The [two-material panel](../browser/custom-geometry/main.blood) builds a square from four vertices and six indices. It shares positions and UVs in one buffer, generates normals and tangents, and exports a self-contained HTML file. The upper-left triangle is blue and the lower-right triangle is amber.
+The [two-material panel](../examples/browser/custom-geometry/main.blood) builds a square from four vertices and six indices. It shares positions and UVs in one buffer, generates normals and tangents, and exports a self-contained HTML file. The upper-left triangle is blue and the lower-right triangle is amber.
 
 ## Build the example
 
-Use Blood 0.0.30 with this checkout. The published v0.1.3 package predates `Geometry`. Once the locked dependency is cached with `blood pkg fetch --frozen`, run the [example builder](../browser/build-example.ps1) from the repository root in PowerShell.
+Use Blood 0.0.30 with this checkout. The published v0.1.3 package predates `Geometry`. Once the locked dependency is cached with `blood pkg fetch --frozen`, run the [example builder](../examples/browser/build-example.ps1) from the repository root in PowerShell.
 
 ```powershell
-./browser/build-example.ps1 custom-geometry
+./examples/browser/build-example.ps1 custom-geometry
 ```
 
 Open `out/custom-geometry/gallery/scene.html` in a WebGL2 browser. If you use an existing Blood application linked to this checkout, copy the example's `main.blood` into the application, match its namespace and run `blood run --offline --frozen`.

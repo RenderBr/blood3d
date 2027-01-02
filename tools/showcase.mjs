@@ -14,7 +14,7 @@ const newest = dir => Math.max(...readdirSync(local(dir), {recursive:true})
   .filter(f => /\.(blood|glb)$/.test(f)).map(f => modified(dir+'/'+f)))
 
 function generate(script, outputs, source) {
-  const file = 'tools/'+script+'.mjs'
+  const file = (script.startsWith('test-') ? 'tests/' : 'tools/')+script+'.mjs'
   const since = Math.max(modified(file), source)
   if (outputs.every(output => modified('out/'+output) >= since)) return
   execFileSync(process.execPath, [file], {cwd:root, stdio:['ignore',2,2], windowsHide:true})
@@ -32,15 +32,15 @@ export function showcaseFiles() {
   const exported = examples.map(name => 'example-tests/'+name+'.html')
   const hosted = ['hosted.html','assets/ring.json']
   generate('test-examples', [...exported,...hosted.map(f=>'example-tests/gallery/'+f)],
-    Math.max(library,...examples.map(name => newest('browser/'+name))))
+    Math.max(library,...examples.map(name => newest('examples/browser/'+name))))
   examples.forEach((name,i) => add(name+'.html','out/'+exported[i]))
   for (const file of hosted) add(file,'out/example-tests/gallery/'+file)
 
   const starter = 'browser-test/gallery/scene.html'
-  generate('test-browser', [starter], Math.max(library, modified('browser/main.blood')))
+  generate('test-browser', [starter], Math.max(library, modified('examples/browser/main.blood')))
   add('starter.html','out/'+starter)
   generate('test-interactive', ['interactive-test/motion.html','interactive-test/geometry.html'],
-    Math.max(library, newest('browser/interactive'), newest('browser/custom-geometry')))
+    Math.max(library, newest('examples/browser/interactive'), newest('examples/browser/custom-geometry')))
   add('interactive.html','out/interactive-test/motion.html')
   add('custom-geometry.html','out/interactive-test/geometry.html')
   for (const name of ['nested','framed','pedestal','pedestal-fixed']) {

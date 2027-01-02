@@ -52,4 +52,4 @@ Review the installed version, both manifests and the reference constant together
 | examples | `npm run test:examples` | Public Blood demos and hosted versus embedded output |
 | resources | `npm run test:resources` | Resource sharing, release, context loss and recovery |
 
-The inventory check verifies the proof registration and test files. Run `npm test` with the [development prerequisites](../../README.md#develop-the-package) to execute the proofs. The CI inventory job alone does not certify browser behavior.
+The inventory check verifies the proof registration and test files. Run `npm test` with the [development prerequisites](../guide.md#setup) to execute the proofs. The CI inventory job alone does not certify browser behavior.

@@ -1,12 +1,12 @@
 # Import glTF 2.0 and GLB models
 
-Use `blood3d.import_gltf` in a Blood project built from this checkout. The caller supplies bytes. The package uses no filesystem, network or host callbacks. Try the [camera example](../browser/gltf/main.blood) in PowerShell with Blood 0.0.30 and the locked dependency cached.
+Use `blood3d.import_gltf` in a Blood project built from this checkout. The caller supplies bytes. The package uses no filesystem, network or host callbacks. Try the [camera example](../examples/browser/gltf/main.blood) in PowerShell with Blood 0.0.30 and the locked dependency cached.
 
 ```powershell
-./browser/build-example.ps1 gltf
+./examples/browser/build-example.ps1 gltf
 ```
 
-Open `out/gltf/gallery/scene.html` offline. The [original MIT fixture](../browser/gltf/assets/README.md) includes the same camera as a binary GLB and a separate JSON document, buffer and PNG.
+Open `out/gltf/gallery/scene.html` offline. The [original MIT fixture](../examples/browser/gltf/assets/README.md) includes the same camera as a binary GLB and a separate JSON document, buffer and PNG.
 
 ## Read, edit and preview a model
 
@@ -85,4 +85,4 @@ The two supported rows can appear in `extensionsRequired`. For every other requi
 
 ## Verify an import
 
-Run `blood test --frozen` for native validation cases and `npm run test:gltf` for the [GLTFLoader comparison](../tools/test-gltf.mjs). The reference suite checks binary, multi-file and inline models against Three.js r188, including hierarchy, world transforms, geometry, UVs, bounds, texture and material bindings. A two-joint rig exercises normalized weights and inverse bind matrices. Five negative cases check malformed files, missing resources and required extensions. Open `out/gltf-comparison/index.html` for paired previews and maximum differences, or `out/gltf-comparison/results.json` for per-file measurements. This comparison evaluates model data independently of shader output and playback.
+Run `blood test --frozen` for native validation cases and `npm run test:gltf` for the [GLTFLoader comparison](../tests/test-gltf.mjs). The reference suite checks binary, multi-file and inline models against Three.js r188, including hierarchy, world transforms, geometry, UVs, bounds, texture and material bindings. A two-joint rig exercises normalized weights and inverse bind matrices. Five negative cases check malformed files, missing resources and required extensions. Open `out/gltf-comparison/index.html` for paired previews and maximum differences, or `out/gltf-comparison/results.json` for per-file measurements. This comparison evaluates model data independently of shader output and playback.

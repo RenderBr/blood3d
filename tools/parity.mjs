@@ -12,7 +12,7 @@ for (const key of ['scene','render','browser','math','resources','conformance','
   const command = 'npm run test:'+key
   const steps = scripts['test:'+key]?.split(' && ') ?? []
   if (scripts.test.split(' && ').includes(command) &&
-      steps.includes('node tools/test-'+key+'.mjs') &&
+      steps.includes('node tests/test-'+key+'.mjs') &&
       steps.every(step=>step.startsWith('node ') && existsSync(step.slice(5)))) proofs.set(key,command)
 }
 const entries = await inventory()

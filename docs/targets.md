@@ -68,4 +68,4 @@ Each pass restores framebuffer bindings, viewport, scissor, the active texture u
 - `target.resize(width,height)` allocates a replacement before releasing existing storage. If allocation fails, the previous target remains usable. A successful size change discards the old contents. Redraw after resize or context restoration.
 - Inspect `target.state` and `target.error` for context loss and restoration failures. Call `target.dispose()` when finished. Repeated disposal is safe.
 
-Run `node tools/test-targets.mjs` with Playwright Chromium or add `--chrome` for the installed Chrome browser. The [test](../tools/test-targets.mjs) checks actual framebuffer pixels, attachment sampling, state restoration on exceptions, failed resize rollback, context loss and WebGL object deletion.
+Run `node tests/test-targets.mjs` with Playwright Chromium or add `--chrome` for the installed Chrome browser. The [test](../tests/test-targets.mjs) checks actual framebuffer pixels, attachment sampling, state restoration on exceptions, failed resize rollback, context loss and WebGL object deletion.

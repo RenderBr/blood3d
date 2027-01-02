@@ -48,4 +48,4 @@ The ray query includes occluded surfaces. It does not evaluate fragment discard,
 
 ## Verify the comparison
 
-Run `blood test --frozen` and `node tools/test-raycast.mjs` from this checkout. The [Wasm probe](../tools/raycast_probe.blood) samples overlapping boxes, instanced panels and misses with both camera types. The [browser test](../tools/test-raycast.mjs) compares ordered hits with Three.js r188, including face and instance indices, distance, world positions, normals and UVs. It checks the nearest opaque box against the WebGL ID buffer at the same pixel.
+Run `blood test --frozen` and `node tests/test-raycast.mjs` from this checkout. The [Wasm probe](../tools/raycast_probe.blood) samples overlapping boxes, instanced panels and misses with both camera types. The [browser test](../tests/test-raycast.mjs) compares ordered hits with Three.js r188, including face and instance indices, distance, world positions, normals and UVs. It checks the nearest opaque box against the WebGL ID buffer at the same pixel.
