@@ -55,6 +55,9 @@ Review the installed version, both manifests and the reference constant together
 | rigs | `npm run test:rigs` | glTF skeletons, blended animation and morph targets |
 | instances | `npm run test:instances` | Instanced geometry, culling, picking and level transitions |
 | backends | `npm run test:backends` | Renderer selection, readback, shared scene fixtures and recovery. Hardware requires `-- --chrome --require-hardware`. |
+| xr | `npm run test:xr` | Session and stereo replay, input and optional AR capability gates. Physical headset and phone qualification remains open. |
+| audio | `npm run test:audio` | Source controls, spatial transforms, synthetic signals and browser cleanup |
+| codecs | `npm run test:codecs` | Opt-in geometry and texture decoding, offline fixtures and bounded failures |
 | nodes | `npm run test:nodes` | Typed shader programs, material and filter references, compute dispatch on supported devices |
 | shaders | `npm run test:shaders` | GLSL inputs, shader variants, cache invalidation and disposal |
 | materials | `npm run test:materials` | Shading, texture channels, optical effects and paired r188 sphere renders |

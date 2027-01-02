@@ -1,0 +1,117 @@
+namespace blood3d
+
+// A URL can address a media stream or a clip to decode into a buffer. Use
+// audio_clip(bytes) for a network-free buffer. Tone steps are half seconds.
+@derive(std.Json)
+pub struct AudioSource {
+    pub id: str
+    pub node: str = ""
+    pub url: str = ""
+    pub stream: bool = false
+    pub encoded: str = ""
+    pub tone_hz: f32 = 0.0
+    pub steps: Vec<u32> = [0,4,8,12]
+    pub looping: bool = false
+    pub offset: f32 = 0.0
+    pub pulse_m: f32 = 0.0
+    pub rate: f32 = 1.0
+    pub gain: f32 = 1.0
+    pub filter: str = "allpass"
+    pub frequency: f32 = 1000.0
+    pub panning: str = "equalpower"
+    pub distance_model: str = "inverse"
+    pub reference_m: f32 = 1.0
+    pub max_m: f32 = 10000.0
+    pub rolloff: f32 = 1.0
+    pub cone_inner: f32 = 360.0
+    pub cone_outer: f32 = 360.0
+    pub outer_gain: f32 = 0.0
+}
+
+@derive(std.Json)
+pub struct AudioPlan {
+    pub sources: Vec<AudioSource>
+    // Leave empty to follow the current renderer camera.
+    pub listener: str = ""
+    pub gain: f32 = 0.5
+    pub fft_size: u32 = 1024
+    pub orbit_speed: f32 = 0.0
+}
+
+pub fn audio_clip(bytes: [u8]) -> str fails { Diagnostic } {
+    if bytes.is_empty() || bytes.len() > 16777216 {
+        fail issue("audio.bytes","","Embed a nonempty clip up to 16 MiB or set a stream URL.")
+    }
+    std.enc.base64_str(bytes,.Standard)
+}
+
+priv fn audio_range(v: f32, low: f32, high: f32) -> bool {
+    std.f32.is_finite(v) && v >= low && v <= high
+}
+
+pub fn AudioPlan.validate(plan: AudioPlan, report: Report) fails { Diagnostic } {
+    if !report.diagnostics.is_empty() { fail report.diagnostics[0].clone() }
+    let known: Set<str> = Set.new()
+    for o in report.objects { let _ = known.insert(o.id.clone()) }
+    if !plan.listener.is_empty() && !known.contains(plan.listener) {
+        fail issue("audio.node",plan.listener,"Choose a resolved listener ID or leave it empty for the camera.")
+    }
+    let fft = plan.fft_size
+    if plan.sources.is_empty() || plan.sources.len()>32 || !audio_range(plan.gain,0.0,1.0)
+        || !audio_range(plan.orbit_speed,-5.0,5.0) || fft<32 || fft>32768 || (fft & (fft-1))!=0 {
+        fail issue("audio.plan","","Use 1 to 32 sources, gain 0 to 1, orbit speed -5 to 5 and a power-of-two FFT size from 32 to 32768.")
+    }
+    let ids: Set<str> = Set.new()
+    for s in plan.sources {
+        if s.id.is_empty() || !ids.insert(s.id.clone()) {
+            fail issue("audio.id",s.id,"Give every source a unique nonempty ID.")
+        }
+        if !s.node.is_empty() && !known.contains(s.node) {
+            fail issue("audio.node",s.node,"Choose a resolved source node ID or leave it empty for global audio.")
+        }
+        if !audio_range(s.pulse_m,0.0,10.0) || (s.pulse_m>0.0 && s.node.is_empty()) {
+            fail issue("audio.pulse",s.id,"Use 0 to 10 metres of motion on an attached source.")
+        }
+        let embedded = !s.encoded.is_empty()
+        let remote = !s.url.is_empty()
+        let tone = s.tone_hz!=0.0
+        if (s.stream && !remote) || (remote && embedded) || tone==(remote || embedded) ||
+            (tone && (!audio_range(s.tone_hz,30.0,2000.0) || s.steps.is_empty() || s.steps.len()>16)) ||
+            s.encoded.len()>22369624 {
+            fail issue("audio.clip",s.id,"Choose one URL, embedded clip up to 16 MiB or 30 to 2000 Hz chime. Streams require a URL.")
+        }
+        if tone {
+            let previous: Option<u32> = .None
+            for step in s.steps {
+                if step>15 || (previous is .Some(p) && step<=p) {
+                    fail issue("audio.steps",s.id,"Choose increasing chime steps from 0 to 15.")
+                }
+                previous = .Some(step)
+            }
+        }
+        if !audio_range(s.rate,0.25,4.0) || !audio_range(s.gain,0.0,1.0) ||
+            !audio_range(s.offset,0.0,86400.0) || !audio_range(s.frequency,10.0,20000.0) ||
+            (s.filter!="allpass" && s.filter!="lowpass" && s.filter!="highpass" && s.filter!="bandpass") {
+            fail issue("audio.playback",s.id,"Use gain 0 to 1, rate 0.25 to 4, offset 0 to 86400 seconds and a supported filter between 10 and 20000 Hz.")
+        }
+        if (s.panning!="equalpower" && s.panning!="HRTF") ||
+            (s.distance_model!="linear" && s.distance_model!="inverse" && s.distance_model!="exponential") ||
+            !audio_range(s.reference_m,0.001,1000000.0) || !audio_range(s.max_m,s.reference_m,1000000.0) ||
+            s.max_m==s.reference_m || !audio_range(s.rolloff,0.0,10.0) ||
+            (s.distance_model=="linear" && s.rolloff>1.0) ||
+            !audio_range(s.cone_inner,0.0,360.0) || !audio_range(s.cone_outer,s.cone_inner,360.0) ||
+            !audio_range(s.outer_gain,0.0,1.0) {
+            fail issue("audio.spatial",s.id,"Check panning, reference and maximum distances, rolloff and cone angles in degrees.")
+        }
+    }
+}
+
+// JavaScript hosts may also consume the serialized plan and graph directly.
+pub fn audio_module() -> str { browser_audio() }
+
+pub fn audio_html(move scene: Scene, plan: AudioPlan) -> str fails { Diagnostic } {
+    let report = resolve(move scene)
+    plan.validate(report)?
+    let data = "[${std.json.encode(report)},${std.json.encode(plan)}]".replace("<",r"\u003c")
+    browser_audio_page().replace("__AUDIO_MODULE__",browser_audio()).replace("__AUDIO_DATA__",data)
+}

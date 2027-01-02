@@ -8,6 +8,10 @@
     "schema_version": { "const": 1 },
     "kind": { "const":"blood3d.optimization" },
     "plan_file": { "type":"string" },
+    "reconstruction": {
+      "type":"object", "required":["image","camera","assumptions","objects","parallax","output"],
+      "properties":{"objects":{"type":"array","minItems":1},"assumptions":{"type":"array"},"parallax":{"type":"object"}}
+    },
     "optimization": {
       "type":"object", "required":["views","budget","before","after","candidates","choice","plan","total_ms"],
       "properties":{

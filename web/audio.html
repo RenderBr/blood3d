@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>blood3d · Spatial audio</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#170f22;color:#fff6e3;font:14px system-ui,sans-serif}
+canvas {display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+canvas:active {cursor:grabbing}
+button,input {font:inherit;cursor:pointer;accent-color:#ffce82}
+button {color:inherit;background:transparent;border:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:18px;padding:0 9px}
+button:disabled,input:disabled {opacity:.5;cursor:default}
+button:hover {background:#fffae522}
+:focus-visible {outline:2px solid #f9cc89;outline-offset:2px}
+#play {background:#ffcf84;color:#2c1921;font-weight:650;min-width:90px}
+#play:hover {background:#ffe2ab}
+svg {width:18px;height:18px;fill:currentColor;flex:none}
+#play .pause,#play[aria-pressed=true] .go {display:none}
+#play[aria-pressed=true] .pause {display:block}
+nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#211824ec;border:1px solid #ffd69a42;box-shadow:0 5px 20px #09071546}
+nav {bottom:max(12px,env(safe-area-inset-bottom));width:min(96vw,530px);display:flex;align-items:center;gap:6px;padding:8px;border-radius:28px}
+output {top:12px;padding:9px 16px;border-radius:16px;font-size:13px;text-align:center;width:max-content;max-width:94vw;pointer-events:none}
+#seek {min-width:30px;width:100%;margin:0}
+#volume {min-width:46px;width:74px}
+#time {font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#meter {display:flex;align-items:center;gap:2px;height:20px}
+#meter i {display:block;height:2px;width:3px;border-radius:2px;background:#8ff3d9}
+@media(max-width:450px) {nav {gap:3px;padding:5px} #meter {display:none} #volume {width:16vw} #play {min-width:75px} #time {font-size:12px}}
+@media(max-width:325px) {#time, #speaker {display:none}}
+</style>
+<canvas tabindex="0" aria-label="Drag to move the camera around the audio scene."></canvas>
+<output>Preparing scene…</output>
+<nav aria-label="Audio controls">
+  <button id="play" aria-pressed="false" disabled>
+    <svg viewBox="0 0 18 18" aria-hidden="true"><path class="go" d="M4 2L16 9 4 16Z"/><path class="pause" d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg><span>Play</span>
+  </button>
+  <button id="reset" aria-label="Reset playback and camera" title="Reset">
+    <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 3v5h5M3 8a6.5 6.5 0 1 1 .9 5" stroke="currentColor" stroke-width="1.7" fill="none"/></svg>
+  </button>
+  <input type="range" id="seek" min="0" max="1" step=".01" value="0" disabled aria-label="Seek in seconds">
+  <span id="time">0:00</span>
+  <span id="meter" aria-hidden="true"></span>
+  <svg id="speaker" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h4l5-4v14l-5-4H2z"/><path d="M13 7q3 3 0 6M16 4q5 6 0 12" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>
+  <input type="range" id="volume" min="0" max="1" step=".01" aria-label="Volume">
+</nav>
+<script type="application/json" id="data">__AUDIO_DATA__</script>
+<script type="module">
+__ENGINE__
+__AUDIO_MODULE__
+async function mountAudio() {
+  const el=id=>document.getElementById(id)
+  const [scene,plan]=JSON.parse(el('data').textContent)
+  const instance=await WebAssembly.instantiate(Uint8Array.from(atob('__WASM__'),c=>c.charCodeAt(0)))
+  const world=worldFromInstance(instance.instance,scene)
+  const canvas=document.querySelector('canvas'),status=document.querySelector('output')
+  context(canvas,true)
+  // Move an emitter and its descendants as one rigid assembly. Keep world
+  // coordinates authoritative for both Web Audio and the dynamic renderer.
+  const objects=new Map(scene.objects.map(o=>[o.id,o]))
+  const pulses=plan.sources.filter(s=>s.pulse_m>0).map(s=>{
+    const members=scene.objects.filter(o=>{
+      for(let parent=o;parent;parent=objects.get(parent.parent))if(parent.id===s.node)return true
+      return false
+    }).map(o=>({world:o.world,rest:o.world[13]}))
+    return {members,s,bins:new Uint8Array(plan.fft_size/2)}
+  })
+  const renderer=makeRenderer(canvas,pulses.length?{...world,dynamic:true,trackedTransforms:true}:compileDraws(world,drawsFor(scene)))
+  const volume=el('volume'),seek=el('seek'),play=el('play'),time=el('time')
+  const bars=Array.from({length:12},()=>el('meter').appendChild(document.createElement('i')))
+  const bins=new Uint8Array(plan.fft_size/2)
+  const pose=[0,0,1]
+  let mouse,previous,request,player,running=false,closed=false,starting=false
+  const show=text=>{status.hidden=!text;status.textContent=text}
+  function camera() {return world.camera(canvas.width/canvas.height,pose)}
+  function label(value) {
+    running=value
+    play.setAttribute('aria-pressed',String(value))
+    play.querySelector('span').textContent=value?'Pause':'Play'
+  }
+  function draw() {
+    const frame=camera()
+    if(pulses.length) {
+      for(const {members} of pulses)for(const {world,rest} of members)world[13]=rest
+      if(running)for(const {members,s,bins} of pulses) {
+        player.analyse(s.id,false,bins)
+        const lift=s.pulse_m*(bins.reduce((high,n)=>Math.max(high,n),0)/255)**2
+        for(const {world} of members)world[13]+=lift
+      }
+      renderer.updateTransforms(scene)
+    }
+    player?.update(scene,frame)
+    renderer.draw(frame,false,true)
+  }
+  function meter() {
+    const rows=player.inspect().sources
+    const first=rows[0],t=first.offset
+    seek.disabled=!first.duration
+    seek.max=first.duration??1
+    seek.value=t
+    time.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+    if(running && rows.every(s=>s.status==='ended'||s.status==='error')){label(false);previous=undefined}
+    if(running)player.analyse(undefined,false,bins)
+    bars.forEach((bar,i)=>{
+      const first=Math.floor(i*bins.length/96),last=Math.max(first+1,Math.floor((i+1)*bins.length/96))
+      let peak=0
+      for(let n=first;n<last;n++)peak=Math.max(peak,bins[n])
+      bar.style.height=(running?2+peak/14:2)+'px'
+    })
+  }
+  function tick(now) {
+    if(previous!==undefined&&!mouse)pose[0]+=plan.orbit_speed*Math.min(.075,(now-previous)/1000)
+    previous=now
+    meter()
+    draw()
+    if(running)request=requestAnimationFrame(tick)
+  }
+  function pause() {
+    cancelAnimationFrame(request)
+    previous=undefined
+    label(false)
+    if(player) {player.pause();meter();draw()}
+  }
+  play.onclick=async()=>{
+    if(running){pause();return}
+    if(starting)return
+    play.disabled=starting=true
+    try {
+      show('Loading audio…')
+      player??=createAudioScene(plan,{onEvent:event=>{if(event.type==='error')show(event.detail)}})
+      player.gain(+volume.value)
+      player.update(scene,camera())
+      await player.activate()
+      await player.load()
+      if(closed)return
+      await player.play()
+      if(closed)return
+      show('')
+      label(true)
+      request=requestAnimationFrame(tick)
+    } catch(error) {
+      if(!closed) {
+        show(error.message)
+        await player?.dispose()
+        player=null
+        seek.disabled=true
+      }
+    } finally {play.disabled=starting=false}
+  }
+  el('reset').onclick=()=>{
+    if(starting)return
+    pause()
+    player?.seek(0)
+    if(player)meter()
+    pose[0]=pose[1]=0
+    draw()
+  }
+  volume.value=plan.gain
+  volume.oninput=()=>player?.gain(+volume.value)
+  seek.oninput=()=>{player.seek(+seek.value);meter()}
+  canvas.onpointerdown=e=>{mouse=e;canvas.setPointerCapture(e.pointerId)}
+  canvas.onlostpointercapture=()=>{mouse=null}
+  canvas.onpointermove=e=>{
+    if(mouse?.pointerId!==e.pointerId)return
+    pose[0]-=(e.clientX-mouse.clientX)*.009
+    pose[1]=Math.max(-.85,Math.min(.85,pose[1]+(e.clientY-mouse.clientY)*.006))
+    mouse=e
+    draw()
+  }
+  function resize() {
+    const scale=Math.min(devicePixelRatio,1.6,4096/Math.max(innerWidth,innerHeight,1))
+    canvas.width=Math.max(1,Math.round(innerWidth*scale))
+    canvas.height=Math.max(1,Math.round(innerHeight*scale))
+    pose[2]=Math.max(1,.86*canvas.height/canvas.width)
+    draw()
+  }
+  function dispose() {
+    if(closed)return
+    closed=true
+    cancelAnimationFrame(request)
+    removeEventListener('resize',resize)
+    renderer.dispose()
+    world.dispose()
+    return player?.dispose()
+  }
+  window.blood3dAudio={get player(){return player},dispose}
+  addEventListener('pagehide',e=>e.persisted?pause():dispose())
+  addEventListener('resize',resize)
+  resize()
+  play.disabled=false
+  show(plan.sources.some(s=>s.node)?'Use headphones and drag to orbit':'Drag to orbit')
+  document.body.dataset.frame='ready'
+}
+mountAudio().catch(error=>{
+  document.querySelector('output').textContent=error.message
+  document.body.dataset.frame='error'
+})
+</script>

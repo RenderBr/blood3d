@@ -1,0 +1,24 @@
+namespace blood3d
+
+test "XR export rejects unknown features, spaces and unsafe scales" {
+    let f = try xr_html(Scene { nodes: [] },XROptions { ar_features: ["camera"] })
+    assert f.err() is .Some(e) && e.code == "xr.feature"
+    let s = try xr_html(Scene { nodes: [] },XROptions { space: "floor" })
+    assert s.err() is .Some(e) && e.code == "xr.space"
+    let a = try xr_html(Scene { nodes: [] },XROptions { ar_scale: -1.0 })
+    assert a.err() is .Some(e) && e.code == "xr.scale"
+    let l = try xr_html(Scene { nodes: [] },XROptions { layer_scale: 2.2 })
+    assert l.err() is .Some(e) && e.code == "xr.scale"
+}
+
+test "XR export keeps scene text inert and carries its runtime offline" {
+    let scene = Scene { nodes: [Node { id: "</script>__XR__", shape: .Box }] }
+    let .Ok(page) = try xr_html(move scene) else {
+        assert false
+        return
+    }
+    assert page.contains(r"\u003c/script>__XR__")
+    assert page.contains("function createXR")
+    assert !page.contains("__SCENE__")
+    assert !page.contains("__WASM__")
+}

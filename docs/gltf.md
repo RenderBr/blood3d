@@ -52,10 +52,11 @@ The [GltfModel records](../src/gltf.blood) preserve the original zero-based inde
 
 ## Extension checklist
 
-The two supported rows can appear in `extensionsRequired`. For every other required extension, including unknown names, import stops. Optional extensions rely on usable core fallback data. “JSON” below means the containing record preserves the extension as JSON for later processing. It does not enable rendering or playback of the feature.
+The direct Blood importer accepts `KHR_texture_transform` and `KHR_materials_unlit` in `extensionsRequired`. Use the [optional offline preparation tool](codecs.md) before import for required Draco, Meshopt and Basis Universal data. Other required extensions, including unknown names, stop import. Optional extensions rely on usable core fallback data. “JSON” below means the containing record preserves the extension as JSON for later processing. It does not enable rendering or playback of the feature.
 
 | Extension | Import behavior |
 | --- | --- |
+| KHR_binary_glTF | The loader uses this legacy key for the GLB container. Blood reads GLB 2.0 JSON and BIN chunks directly. |
 | KHR_texture_transform | Supported. Offset, scale, rotation and UV set override on each binding. The color map uses the glTF transform order. |
 | KHR_materials_unlit | Supported. Typed material flag and unlit preview. |
 | KHR_materials_clearcoat | Material JSON |
@@ -75,13 +76,13 @@ The two supported rows can appear in `extensionsRequired`. For every other requi
 | KHR_lights_punctual | Root and node JSON |
 | KHR_animation_pointer | Animation JSON |
 | EXT_mesh_gpu_instancing | Node JSON |
-| KHR_texture_basisu | Texture JSON. Requires a core source image. |
+| KHR_texture_basisu | Prepare with `--basis` to embed a PNG. Direct import needs a core source image. |
 | EXT_texture_webp | Texture JSON. Requires a core source image. |
 | EXT_texture_avif | Texture JSON. Requires a core source image. |
 | KHR_mesh_quantization | Only core attribute formats accepted |
-| KHR_draco_mesh_compression | No decoder. Supply uncompressed geometry. |
-| KHR_meshopt_compression | No decoder. Supply uncompressed buffers. |
-| EXT_meshopt_compression | No decoder. Supply uncompressed buffers. |
+| KHR_draco_mesh_compression | Prepare triangle geometry with `--draco`. Direct import needs ordinary attribute and index streams. |
+| KHR_meshopt_compression | Prepare with `--meshopt`. Direct import needs uncompressed buffers. |
+| EXT_meshopt_compression | Prepare with `--meshopt`. Direct import needs uncompressed buffers. |
 
 ## Verify an import
 

@@ -1,0 +1,126 @@
+namespace gallery
+
+priv fn block(id: str, radius: f32, angle: f32, y: f32, w: f32, h: f32, depth: f32, color: u32) -> blood3d.Node {
+    let n = blood3d.Node { id:id.clone(), shape:.Box, color }
+    let (s,c) = std.f32.sin_cos(angle)
+    n.position.x=s*radius
+    n.position.z=c*radius
+    n.position.y=y
+    n.size.x=w
+    n.size.y=h
+    n.size.z=depth
+    n.rotation.y=angle
+    move n
+}
+
+priv fn bead(id: str, radius: f32, angle: f32, y: f32, size: f32, color: u32) -> blood3d.Node {
+    let n = blood3d.Node { id:id.clone(), shape:.Sphere, radius:size, color }
+    let (s,c) = std.f32.sin_cos(angle)
+    n.position.x=s*radius
+    n.position.z=c*radius
+    n.position.y=y
+    move n
+}
+
+priv fn hoop(mut nodes: Vec<blood3d.Node>, id: str, r: f32, y: f32, h: f32, depth: f32, color: u32) {
+    for i in 0..64 {
+        let a = i.to_f32()*std.f32.PI/32.0
+        nodes.push(block("$id-$i",r,a,y,(r+depth*0.5)*0.099,h,depth,color))
+    }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let nodes: Vec<blood3d.Node> = []
+    let brass: u32 = 0xfab963
+    let gilt: u32 = 0xffe3a7
+    let wood: u32 = 0x9f4852
+    let ink: u32 = 0x34254e
+    let mint: u32 = 0x6df3d9
+    let coral: u32 = 0xff6156
+    // Stepped circular soundboard with brass trim and a dial of inlaid dots.
+    hoop(mut nodes,"foot",2.26,-1.66,0.11,0.42,brass)
+    hoop(mut nodes,"rim",2.35,-1.48,0.26,0.46,wood)
+    hoop(mut nodes,"edge",2.61,-1.32,0.065,0.10,gilt)
+    hoop(mut nodes,"enamel",1.34,-1.31,0.12,2.55,ink)
+    hoop(mut nodes,"inlay",2.16,-1.249,0.01,0.022,brass)
+    hoop(mut nodes,"core",0.51,-1.21,0.18,0.91,wood)
+    hoop(mut nodes,"drum",0.69,-1.08,0.14,0.25,brass)
+    for i in 0..64 {
+        let a=i.to_f32()*std.f32.PI/32.0
+        let long=i%4==0
+        nodes.push(block("tick-$i",2.39,a,-1.24,0.036,0.015,if long { 0.27 } else { 0.105 },if long { gilt } else { brass }))
+    }
+    // Every second bell carries an emitter. Moving the group moves its
+    // brass cap, suspended bar, enamel bead and sound together.
+    let frequencies: Vec<f32>=[261.63,329.63,392.0,440.0,523.25,659.26,783.99,880.0]
+    let colors: Vec<u32>=[mint,0x289da2,0x7078cc,0xbc8ad2,coral,0xff985f,gilt,0x72cbfa]
+    let sources: Vec<blood3d.AudioSource>=[]
+    for i in 0..16 {
+        let a=(i.to_f32()+0.5)*std.f32.PI/8.0
+        let (s,c)=std.f32.sin_cos(a)
+        let h=1.95-0.88*c+0.29*std.f32.sin(3.0*a)
+        let color=colors[i%8]
+        let group=blood3d.Node { id:"bell-$i" }
+        group.position.x=1.82*s
+        group.position.z=1.82*c
+        group.position.y=h-1.0
+        group.rotation.y=a
+        nodes.push(move group)
+        let stem=block("bar-$i",0.0,0.0,-h/2.0,0.28,h,0.17,color)
+        stem.parent="bell-$i"
+        nodes.push(move stem)
+        for k in 0..2 {
+            let y=if k==0 { -h+0.036 } else { -0.036 }
+            let collar=block("cap-$i-$k",0.0,0.0,y,0.325,0.09,0.2,gilt)
+            collar.parent="bell-$i"
+            nodes.push(move collar)
+        }
+        let pearl=bead("pearl-$i",0.0,0.0,0.14,0.106,color)
+        pearl.parent="bell-$i"
+        nodes.push(move pearl)
+        let stud=bead("stud-$i",0.09,0.0,-0.24,0.047,brass)
+        stud.parent="bell-$i"
+        nodes.push(move stud)
+        nodes.push(block("peg-$i",1.82,a,-1.11,0.10,0.26,0.10,brass))
+        if i%2==0 {
+            let key=i/2
+            let start=((key*5+1)%8).to_u32()
+            let steps: Vec<u32>=[start,start+8]
+            sources.push(blood3d.AudioSource {
+                id:"note-$i", node:"pearl-$i", pulse_m:0.57, tone_hz:frequencies[key],
+                steps:move steps, looping:true, gain:0.65, reference_m:5.0
+            })
+        }
+    }
+    let jewel=bead("sun",0.0,0.0,0.68,0.72,0xffb648)
+    nodes.push(move jewel)
+    nodes.push(block("axle",0.0,0.0,-0.34,0.12,1.78,0.12,brass))
+    for i in 0..3 {
+        let orbit=blood3d.Node { id:"orbit-$i" }
+        orbit.position.y=0.68
+        orbit.rotation.z=0.34+i.to_f32()*0.29
+        orbit.rotation.x=-0.29
+        nodes.push(move orbit)
+        let radius=0.9+0.20*i.to_f32()
+        for j in 0..64 {
+            let a=j.to_f32()*std.f32.PI/32.0
+            let arc=block("arc-$i-$j",radius,a,0.0,radius*0.102,0.022,0.02,gilt)
+            arc.parent="orbit-$i"
+            arc.material=.Unlit
+            nodes.push(move arc)
+            if j==i*19+6 {
+                let planet=bead("moon-$i",radius,a,0.0,0.145,colors[i*2])
+                planet.parent="orbit-$i"
+                nodes.push(move planet)
+            }
+        }
+    }
+    let camera=blood3d.Camera { fov_y:0.96 }
+    camera.eye.y=3.6
+    camera.eye.z=7.35
+    camera.target.y=-0.09
+    let lighting=blood3d.Lighting { background:0x181026,ambient:0.47,directional:0.98 }
+    let scene=blood3d.Scene { camera,lighting,nodes:move nodes }
+    let plan=blood3d.AudioPlan { sources:move sources, orbit_speed:0.42, gain:0.36 }
+    std.sys.write_text("scene.html",blood3d.audio_html(move scene,plan)?)?
+}

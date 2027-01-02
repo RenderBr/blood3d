@@ -1,0 +1,14 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    for file in ["reference.glb", "draco.glb", "meshopt.glb", "fallback.glb"] {
+        let model = blood3d.import_gltf(file,std.sys.Fs.read(file)?)?
+        std.sys.write_text("$file.json",std.json.encode(model))?
+        let camera = blood3d.Camera { fov_y: 0.68 }
+        camera.eye.y = 0.0
+        camera.eye.z = 4.0
+        camera.target.y = 0.0
+        let light = blood3d.Lighting { background: 0x172035 }
+        std.sys.write_text("$file.html",blood3d.gltf_html(move model,camera,light)?)?
+    }
+}

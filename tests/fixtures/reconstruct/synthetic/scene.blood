@@ -1,0 +1,15 @@
+namespace blood3d
+
+pub fn scene() -> Scene {
+    Scene {
+        camera: Camera { eye: math.Vec3.new(0.0, 1.6, 5.2), target: math.Vec3.new(0.0, 0.65, 0.0),
+                         aspect: 1.5, fov_y: 0.84 }
+        lighting: Lighting { background: 0x0b1120 }
+        nodes: [
+            Node { id: "ground", shape: .Plane, size: math.Vec3.new(100.0, 1.0, 100.0), color: 0x18212c, material: .Unlit },
+            Node { id: "ball", shape: .Sphere, radius: 0.62, position: math.Vec3.new(-1.0, 0.62, 0.55), color: 0xfb7234, material: .Unlit },
+            Node { id: "tower", shape: .Box, size: math.Vec3.new(1.0, 1.65, 0.70),
+                   position: math.Vec3.new(1.05, 0.825, -0.5), color: 0x3276fe, material: .Unlit }
+        ]
+    }
+}

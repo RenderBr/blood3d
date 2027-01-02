@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>blood3d · WebXR</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#100d24;color:#f7f8ff;font:14px system-ui,sans-serif}
+canvas {display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+canvas:active {cursor:grabbing}
+nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#15152cf5;
+  border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
+nav {bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:3px;width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
+output {top:12px;width:max-content;max-width:95%;padding:10px 15px;overflow-wrap:anywhere}
+button {font:inherit;background:none;color:inherit;border:0;min-height:38px;border-radius:9px;padding:0 10px;cursor:pointer}
+button:disabled {opacity:.45;cursor:default}
+button:enabled:hover {background:#ffffff20}
+button[aria-pressed=true] {background:#bdf5ff;color:#18182a}
+:focus-visible {outline:2px solid #bcafff;outline-offset:-2px}
+@media(max-width:480px){body{font-size:12px} button{padding:0 6px}}
+</style>
+<canvas tabindex="0" aria-label="3D scene. Drag or use arrow keys to look around."></canvas>
+<output>Checking WebXR…</output>
+<nav>
+  <button id="pause">Pause</button>
+  <button id="stereo" aria-pressed="false">Stereo</button>
+  <button id="reset">Reset</button>
+  <button id="vr" disabled>Enter VR</button>
+  <button id="ar" disabled>Enter AR</button>
+  <button id="exit" hidden>Exit</button>
+</nav>
+<script type="application/json" id="scene">__SCENE__</script>
+<script type="module">
+__ENGINE__
+__XR__
+async function mountXR(){
+  const el=id=>document.getElementById(id),output=document.querySelector('output')
+  const [scene,options]=JSON.parse(el('scene').textContent)
+  const module=await WebAssembly.instantiate(Uint8Array.from(atob('__WASM__'),c=>c.charCodeAt(0)))
+  const world=worldFromInstance(module.instance,scene),canvas=document.querySelector('canvas')
+  // A real-world AR view needs a transparent background. Request alpha
+  // before the renderer or the browser will make the context opaque.
+  canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true})
+  const renderer=makeRenderer(canvas,{...world,dynamic:true,trackedTransforms:true})
+  const rest=renderer.draws.map(d=>d.matrix.slice())
+  const offset=new Float32Array(16)
+  let place=null,angle=0,paused=false,stereo=false,pointer=null,request,last,seconds=0
+  const pose=[0,0,1],available={vr:false,ar:false}
+  function resetModels(){
+    if(place)for(const [i,m] of rest.entries())renderer.setMatrix(i,m)
+    place=null
+    angle=0
+  }
+  function moveModels(matrix,scale){
+    const c=Math.cos(angle)*scale,s=Math.sin(angle)*scale
+    for(const [i,m] of rest.entries()){
+      for(let j=0;j<16;j+=4) {
+        const x=c*m[j]+s*m[j+2], y=scale*m[j+1], z=c*m[j+2]-s*m[j]
+        for(let k=0;k<4;k++)offset[j+k]=matrix[k]*x+matrix[4+k]*y+matrix[8+k]*z+matrix[12+k]*m[j+3]
+      }
+      renderer.setMatrix(i,offset)
+    }
+  }
+  function placeScene(frame){
+    if(frame.mode==='desktop')return
+    const ar=frame.mode==='immersive-ar',scale=ar?options.ar_scale:1
+    function home() {
+      place=world.camera(1).view
+      for(const i of [12,13,14])place[i]*=scale
+      if(options.space.endsWith('floor'))place[13]+=1.55
+      moveModels(place,scale)
+    }
+    if(!place)home()
+    for(const action of frame.actions) {
+      if(action.type==='select'){
+        if(ar && frame.hits.length)place=frame.hits[0]
+        else angle+=Math.PI/4
+        moveModels(place,scale)
+      }
+      if(action.type==='squeeze'){
+        angle=0
+        home()
+      }
+    }
+  }
+  function describe(){
+    const device=available.vr||available.ar?'Select a device to enter':'Immersive device unavailable'
+    output.textContent=(stereo?'Stereo preview':'Desktop preview')+' · '+device
+  }
+  function controls(){
+    const idle=xr.state==='idle'
+    for(const id of ['pause','reset','stereo'])el(id).hidden=!idle
+    for(const id of ['ar','vr']){
+      el(id).disabled=!available[id]
+      el(id).hidden=!idle
+    }
+    el('exit').hidden=idle
+    if(idle)describe()
+  }
+  function failed(e){output.textContent=e.message}
+  const xr=createXR({renderer,onFrame:placeScene,onError:failed,onState:phase=>{
+    controls()
+    cancelAnimationFrame(request)
+    last=null
+    if(phase==='idle'){resetModels();redraw()}
+    else output.textContent=phase==='presenting'?'Select to place or turn · Squeeze to reset':'Requesting session…'
+  }})
+  function resize(){
+    const scale=Math.min(devicePixelRatio,2,4096/Math.max(innerWidth,innerHeight,1))
+    canvas.width=Math.max(2,Math.round(innerWidth*scale))
+    canvas.height=Math.max(1,Math.round(innerHeight*scale))
+  }
+  function preview(now){
+    if(xr.state!=='idle'||renderer.gl.isContextLost())return
+    const dt=last==null?0:Math.min(.1,(now-last)/1000)
+    if(!paused&&!pointer)seconds+=dt
+    last=now
+    const width=canvas.width,height=canvas.height
+    const views=(stereo?['left','right']:['none']).map((eye,i)=>{
+      const x=i*Math.floor(width/2),w=stereo&&!i?Math.floor(width/2):width-x
+      const a=pose[0]+.13*Math.sin(seconds*.36),b=pose[1]+.04*Math.sin(seconds*.51)
+      const zoom=Math.max(1,Math.min(3.5,1.1*height/w))
+      const f=world.camera(w/height,[a,b,pose[2]*zoom])
+      const shift=stereo?(i===0?-.032:.032):0
+      f.view[12]-=shift
+      for(let k=0;k<3;k++)f.eye[k]+=shift*f.view[k*4]
+      return {eye,position:f.eye,projection:f.projection,view:f.view,viewport:{x,y:0,width:w,height}}
+    })
+    xr.replay({time_ms:seconds*1000,mode:'desktop',views,actions:[]})
+    document.body.dataset.frame='ready'
+    if(!paused)request=requestAnimationFrame(preview)
+  }
+  function redraw(){
+    cancelAnimationFrame(request)
+    if(xr.state==='idle')preview(performance.now())
+  }
+  function reset(){seconds=0;pose.splice(0,3,0,0,1);last=null;redraw()}
+  el('pause').onclick=()=>{paused=!paused;last=null;el('pause').textContent=paused?'Resume':'Pause';redraw()}
+  el('stereo').onclick=()=>{
+    stereo=!stereo
+    el('stereo').setAttribute('aria-pressed',String(stereo))
+    describe()
+    redraw()
+  }
+  el('reset').onclick=reset
+  canvas.onpointerdown=e=>{pointer=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)}
+  canvas.onlostpointercapture=()=>pointer=null
+  const rotate=(x,y)=>{pose[0]+=x;pose[1]=Math.min(1.1,Math.max(-.6,pose[1]+y));redraw()}
+  canvas.onpointermove=e=>{
+    if(pointer&&canvas.hasPointerCapture(e.pointerId)) {
+      rotate((pointer[0]-e.clientX)*.008,(e.clientY-pointer[1])*.008)
+      pointer=[e.clientX,e.clientY]
+    }
+  }
+  canvas.onkeydown=e=>{
+    const n=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].indexOf(e.key)
+    if(n<0)return
+    e.preventDefault()
+    rotate(n<2?(n*2-1)*.1:0,n>=2?(n*2-5)*.1:0)
+  }
+  for(const mode of ['ar','vr']){
+    const name='immersive-'+mode
+    el(mode).onclick=()=>{
+      const features=mode==='ar'?options.ar_features:options.vr_features
+      xr.start(name,{space:options.space,features,scale:options.layer_scale,
+        near:scene.camera.near,far:scene.camera.far}).catch(failed)
+    }
+    xr.supported(name).then(value=>{available[mode]=value;controls()}).catch(failed)
+  }
+  el('exit').onclick=()=>xr.end().catch(failed)
+  canvas.addEventListener('webglcontextrestored',redraw)
+  addEventListener('resize',()=>{resize();redraw()})
+  addEventListener('pagehide',async e=>{
+    cancelAnimationFrame(request)
+    if(e.persisted)await xr.end()
+    else{await xr.dispose();renderer.dispose();world.dispose()}
+  })
+  addEventListener('pageshow',e=>{if(e.persisted)redraw()})
+  window.blood3dXR=xr
+  resize()
+  redraw()
+}
+mountXR().catch(error=>{
+  document.body.dataset.frame='error'
+  document.querySelector('output').textContent=error.message
+})
+</script>
+</html>

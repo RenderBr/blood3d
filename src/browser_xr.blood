@@ -1,0 +1,39 @@
+namespace blood3d
+
+@derive(std.Json)
+pub struct XROptions {
+    pub space: str = "local"
+    pub layer_scale: f32 = 1.0
+    pub ar_scale: f32 = 0.12
+    pub vr_features: Vec<str> = ["hand-tracking", "layers"]
+    pub ar_features: Vec<str> = ["hit-test", "hand-tracking"]
+}
+
+priv fn xr_validate_features(features: Vec<str>) fails { Diagnostic } {
+    for feature in features {
+        if feature != "hand-tracking" && feature != "layers" && feature != "hit-test" &&
+            feature != "light-estimation" && feature != "depth-sensing" && feature != "plane-detection" {
+            fail issue("xr.feature",feature,"Choose hand-tracking, layers, hit-test, light-estimation, depth-sensing or plane-detection.")
+        }
+    }
+}
+
+// A separate browser module for applications that own the WebGL2 renderer.
+pub fn xr_module() -> str { browser_xr() }
+
+pub fn xr_html(move scene: Scene, options: XROptions = XROptions {}) -> str fails { Diagnostic } {
+    if options.space != "local" && options.space != "local-floor" && options.space != "bounded-floor" &&
+        options.space != "unbounded" {
+        fail issue("xr.space",options.space,"Choose local, local-floor, bounded-floor or unbounded.")
+    }
+    if !std.f32.is_finite(options.layer_scale) || options.layer_scale < 0.25 || options.layer_scale > 2.0 ||
+        !std.f32.is_finite(options.ar_scale) || options.ar_scale <= 0.0 || options.ar_scale > 10.0 {
+        fail issue("xr.scale","","Use layer_scale in [0.25, 2] and ar_scale in (0, 10].")
+    }
+    xr_validate_features(options.vr_features)?
+    xr_validate_features(options.ar_features)?
+    let report = resolve(move scene)
+    if !report.diagnostics.is_empty() { fail report.diagnostics[0].clone() }
+    let data = "[${std.json.encode(report)},${std.json.encode(options)}]".replace("<",r"\u003c")
+    browser_xr_page().replace("__XR__",browser_xr()).replace("__SCENE__",data)
+}

@@ -23,7 +23,7 @@ const server=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':types[file.split('.').at(-1)]||'application/octet-stream'})
   res.end(readFileSync(file))
 })
-const browser=await chromium.launch(process.argv.includes('--chrome')?{channel:'chrome'}:{})
+const browser=await chromium.launch({args:['--mute-audio'],channel:process.argv.includes('--chrome')?'chrome':undefined})
 try {
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const root='http://127.0.0.1:'+server.address().port+prefix
@@ -34,7 +34,7 @@ try {
   page.setDefaultTimeout(30000)
   await page.goto(root)
   const cards=await page.locator('.card').evaluateAll(as=>as.map(a=>a.href))
-  assert.equal(cards.length,26)
+  assert.equal(cards.length,28)
   assert(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth)))
   await page.click('button[aria-label="Next feature"]')
   assert.equal(await page.innerText('h1'),'Sunset portal')
@@ -49,6 +49,13 @@ try {
     if(href.includes('?demo=')) {
       await demo(href)
       const key=new URL(href).searchParams.get('demo')
+      if(key==='audio') {
+        const frame=page.frameLocator('iframe')
+        await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
+        await frame.locator('#play').click()
+        await frame.locator('#play').filter({hasText:'Pause'}).waitFor()
+        await frame.locator('#reset').click()
+      }
       if(key==='backends') {
         const frame=page.frameLocator('iframe')
         await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
@@ -64,7 +71,7 @@ try {
         await frame.locator('canvas').evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
         assert(await frame.locator('canvas').evaluate(()=>window.blood3dInstances.stats().reduced>0))
       }
-      if(['post','animation','rigs','nodes','island'].includes(key)) {
+      if(['post','animation','rigs','nodes','island','xr'].includes(key)) {
         const frame=page.frameLocator('iframe')
         await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
         await frame.locator('#pause').click()
@@ -119,7 +126,7 @@ try {
     assert(await frame.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth)))
   }
   await page.setViewportSize({width:390,height:844})
-  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=rigs', '?demo=instances', '?demo=backends', '?demo=nodes', '?demo=island', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','instances','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
+  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=rigs', '?demo=instances', '?demo=backends', '?demo=nodes', '?demo=island', '?demo=xr', '?demo=audio', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','instances','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
     await page.goto(root+route)
     if(route.startsWith('benchmarks')) await page.locator('.bar:visible').first().waitFor()
     if(route.startsWith('benchmarks')) {

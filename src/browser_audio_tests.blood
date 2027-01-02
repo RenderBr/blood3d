@@ -1,0 +1,32 @@
+namespace blood3d
+
+test "audio plans check graph IDs and spatial parameters before browser activation" {
+    let scene = resolve(Scene { nodes: [Node { id:"parent" },Node { id:"chime", parent:"parent", shape:.Box }] })
+    let p = AudioPlan { listener:"parent", sources:[AudioSource { id:"ring", node:"chime", tone_hz:440.0 }] }
+    assert (try p.validate(scene)).is_ok()
+    p.sources[0].cone_outer = 20.0
+    assert (try p.validate(scene)).err() is .Some(d) && d.code=="audio.spatial"
+    p.sources[0].cone_outer = 360.0
+    p.sources[0].steps = [2,1]
+    assert (try p.validate(scene)).err() is .Some(d) && d.code=="audio.steps"
+    p.sources[0].tone_hz = 0.0
+    assert (try p.validate(scene)).err() is .Some(d) && d.code=="audio.clip"
+    p.sources[0].url = "song.wav"
+    p.sources[0].stream = true
+    assert (try p.validate(scene)).is_ok()
+    p.sources.push(AudioSource { id:"ring", url:"mix.wav" })
+    assert (try p.validate(scene)).err() is .Some(d) && d.code=="audio.id"
+    p.listener = "absent"
+    assert (try p.validate(scene)).err() is .Some(d) && d.code=="audio.node"
+    assert (try audio_clip([])).err() is .Some(d) && d.code=="audio.bytes"
+}
+
+test "audio export embeds inert plan data and runtime" {
+    let plan = AudioPlan { sources:[AudioSource { id:"</script>", encoded:audio_clip([1,2,3])? }] }
+    let scene = Scene { nodes:[Node { id:"object", shape:.Box }] }
+    let page = audio_html(move scene,plan)?
+    assert page.contains(r"\u003c/script>")
+    assert page.contains("AQID")
+    assert page.contains("function createAudioScene")
+    assert !page.contains("__AUDIO_DATA__")
+}

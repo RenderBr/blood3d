@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Reference fit · blood3d</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px system-ui,sans-serif;color:#f4f3fa;background:#101117;--dim:#b4b6c9;--line:#383945;--accent:#63e4cf}
+body{max-width:1220px;margin:0 auto;padding:clamp(14px,3vw,40px)}
+header,.row,nav,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row,.legend{justify-content:space-between}
+header{font-size:.86rem;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:14px}
+strong{color:var(--accent)}
+a{color:var(--accent)}
+h1{letter-spacing:-.045em;font-size:clamp(1.7rem,4vw,2.2rem);margin:0}
+h2{font-size:1.1rem;margin:25px 0 10px}
+.row{margin:18px 0}
+nav{gap:5px}
+button{border:1px solid var(--line);background:#1c1d26;padding:8px 13px;border-radius:7px;font:inherit;font-size:.93rem;cursor:pointer}
+button[aria-pressed=true]{color:#0b2223;background:var(--accent);border-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid #ffa26c}
+#stage{position:relative;background:#22232e;overflow:hidden;max-height:68vh;margin:auto;border-radius:10px}
+img{width:100%;height:100%;position:absolute;inset:0}
+#divider{position:absolute;top:0;bottom:0;width:2px;background:white;left:50%;box-shadow:0 0 5px #0008}
+#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#stage:focus-within{outline:2px solid var(--accent)}
+.legend{padding:10px 0;font-size:.86rem;color:var(--dim)}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem;white-space:nowrap}
+th,td{padding:12px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--dim)}
+th:first-child,td:first-child{text-align:left}
+td:first-child{font-weight:600}
+p,#tips{font-size:.9rem;line-height:1.6;color:var(--dim);max-width:80ch}
+#missing{color:#ffb177}
+</style>
+</head>
+<body>
+<header><strong>blood3d</strong><span id="info"></span><a href="report.json">View JSON</a></header>
+<div class="row"><h1>Reference fit</h1>
+<nav aria-label="View">
+<button aria-pressed="true">Compare</button><button>Render</button><button>Second view</button><button>Object IDs</button>
+</nav></div>
+<div id="stage">
+<img id="render" src="home/color.png" alt="Rendered Blood scene">
+<img id="original" alt="Local reference">
+<div id="divider"></div>
+<input id="slider" type="range" value="50" aria-label="Percentage of reference visible">
+</div>
+<p id="missing" hidden>The original file must remain at its local path to compare images. The rendered views are still available.</p>
+<div class="legend"><span id="left"></span><span id="right"></span></div>
+<h2>Object measurements</h2>
+<div class="scroll"><table>
+<thead><tr><th>Object</th><th>Outline</th><th>Overlap</th><th>Coverage Δ</th><th>RGB error</th><th>Depth shift</th><th>Second view</th></tr></thead>
+<tbody id="measurements"></tbody></table></div>
+<p>Overlap compares the rendered silhouette with its reference label. Coverage change is in percentage points of the image. RGB error uses only shared pixels, on a scale of 0 to 255.</p>
+<section id="markers" hidden><h2>Landmarks</h2><div class="scroll"><table>
+<thead><tr><th>Point</th><th>Reference</th><th>Projected</th><th>Distance</th></tr></thead>
+<tbody id="points"></tbody></table></div></section>
+<h2>Assumptions</h2><ul id="tips"></ul>
+<script type="application/json" id="result">__FIT_DATA__</script>
+<script>
+const el=id=>document.getElementById(id)
+const {reference,reconstruction:r}=JSON.parse(el('result').textContent)
+const {width,height}=r.image
+el('info').textContent=width+' × '+height+' · '+r.objects.length+' objects · '+r.mode
+el('stage').style.aspectRatio=width+'/'+height
+el('stage').style.width='min(100%, '+(68*width/height)+'vh)'
+function slide(){
+  const edge=el('slider').value+'%'
+  el('divider').style.left=edge
+  el('original').style.clipPath='inset(0 calc(100% - '+edge+') 0 0)'
+}
+el('slider').oninput=slide
+const buttons=[...document.querySelectorAll('button')]
+function select(i){
+  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
+  el('render').src=['home/color.png','home/color.png','quarter/color.png','home/id.png'][i]
+  for(const id of ['divider','slider','original']) el(id).hidden=i!==0
+  el('left').textContent=['Reference','Fitted camera','Quarter view','Picking colors'][i]
+  el('right').textContent=i===0?'Drag to compare with render':r.parallax.verified.length+' objects with verified depth'
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i))
+el('original').onerror=()=>{el('missing').hidden=false;buttons[0].disabled=true;select(1)}
+el('original').src=reference
+slide()
+select(0)
+function row(id,cells){
+  const tr=el(id).insertRow()
+  for(const value of cells) tr.insertCell().textContent=value
+}
+for(const o of r.objects) row('measurements',[o.id,o.reference,(o.silhouette_iou*100).toFixed(1)+'%',
+  (o.coverage_delta*100).toFixed(2)+' pp',o.color_mae?.toFixed(2)??'No overlap',
+  o.depth_shift_px.toFixed(1)+' px',o.quarter_pixels.toLocaleString()+' px'])
+const pair=p=>p.map(x=>x.toFixed(1)).join(', ')
+for(const [i,m] of r.landmarks.entries()){
+  el('markers').hidden=false
+  row('points',[m.object??'World '+(i+1),pair(m.pixel),m.projected?pair(m.projected):'Behind camera',
+    m.error_px===null?'—':m.error_px.toFixed(2)+' px'])
+}
+for(const note of r.assumptions){
+  const li=document.createElement('li')
+  li.textContent=note
+  el('tips').append(li)
+}
+</script>
+</body>
+</html>

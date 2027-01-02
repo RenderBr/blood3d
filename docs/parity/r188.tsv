@@ -20,11 +20,11 @@ three#ArcCurve	three/webgpu#ArcCurve	#9	missing	experimental	ellipse_path with e
 three#ArrayCamera	three/webgpu#ArrayCamera	#4	missing	experimental	CameraTile and camera_at (view selection only)	math
 three#ArrowHelper	three/webgpu#ArrowHelper	#31	missing	missing	-	-
 three#AttachedBindMode	three/webgpu#AttachedBindMode	#21	missing	experimental	Skin in scene space with current joint transforms and inverse bind matrices	rigs
-three#Audio	three/webgpu#Audio	#26	missing	missing	-	-
-three#AudioAnalyser	three/webgpu#AudioAnalyser	#26	missing	missing	-	-
-three#AudioContext	three/webgpu#AudioContext	#26	missing	missing	-	-
-three#AudioListener	three/webgpu#AudioListener	#26	missing	missing	-	-
-three#AudioLoader	three/webgpu#AudioLoader	#26	missing	missing	-	-
+three#Audio	three/webgpu#Audio	#26	missing	experimental	Activated buffer and streaming source controls	audio
+three#AudioAnalyser	three/webgpu#AudioAnalyser	#26	missing	experimental	Time and frequency analysis	audio
+three#AudioContext	three/webgpu#AudioContext	#26	missing	experimental	User-activated lifecycle, suspend, resume and cleanup	audio
+three#AudioListener	three/webgpu#AudioListener	#26	missing	experimental	Listener follows Blood world matrices	audio
+three#AudioLoader	three/webgpu#AudioLoader	#26	missing	experimental	Browser buffer loading with decode failures	audio
 three#AxesHelper	three/webgpu#AxesHelper	#31	missing	missing	-	-
 three#BackSide	three/webgpu#BackSide	#14	missing	experimental	DrawState.cull front	passes
 three#BasicDepthPacking	three/webgpu#BasicDepthPacking	#14	missing	missing	-	-
@@ -274,7 +274,7 @@ three#Points	three/webgpu#Points	#9	missing	experimental	Drawing point clouds	dr
 three#PointsMaterial	three/webgpu#PointsMaterial	#16	missing	missing	-	-
 three#PolarGridHelper	three/webgpu#PolarGridHelper	#31	missing	missing	-	-
 three#PolyhedronGeometry	three/webgpu#PolyhedronGeometry	#9	missing	experimental	polyhedron_geometry	blood
-three#PositionalAudio	three/webgpu#PositionalAudio	#26	missing	missing	-	-
+three#PositionalAudio	three/webgpu#PositionalAudio	#26	missing	experimental	Spatial sources, distance models and direction cones	audio
 three#PropertyBinding	three/webgpu#PropertyBinding	#20	missing	experimental	AnimationMixer.bind	animation
 three#PropertyMixer	three/webgpu#PropertyMixer	#20	missing	experimental	AnimationMixer.seek	animation
 three#QuadraticBezierCurve	three/webgpu#QuadraticBezierCurve	#9	missing	experimental	Path2.quadratic_to	blood
@@ -428,7 +428,7 @@ three#WebGLRenderTarget	three/webgpu#WebGLRenderTarget	#14	missing	experimental	
 three#WebGLRenderer		#7	partial	partial	makeRenderer color and ID passes + recovery	resources
 three#WebGLUtils		#31	missing	missing	-	-
 three#WebGPUCoordinateSystem	three/webgpu#WebGPUCoordinateSystem	#14	missing	missing	-	-
-three#WebXRController	three/webgpu#WebXRController	#25	missing	missing	-	-
+three#WebXRController	three/webgpu#WebXRController	#25	missing	experimental	Controller, grip and hand poses with select and squeeze actions	xr
 three#WireframeGeometry	three/webgpu#WireframeGeometry	#9	missing	experimental	wireframe from triangle indices	drawing
 three#WrapAroundEnding	three/webgpu#WrapAroundEnding	#20	missing	missing	-	-
 three#ZeroCurvatureEnding	three/webgpu#ZeroCurvatureEnding	#20	missing	missing	-	-
@@ -1616,9 +1616,9 @@ three/addons/loaders/AMFLoader.js#AMFLoader	three/addons#AMFLoader	#28	missing	m
 three/addons/loaders/BVHLoader.js#BVHLoader	three/addons#BVHLoader	#28	missing	missing	-	-
 three/addons/loaders/ColladaLoader.js#ColladaLoader	three/addons#ColladaLoader	#28	missing	missing	-	-
 three/addons/loaders/DDSLoader.js#DDSLoader	three/addons#DDSLoader	#27	missing	missing	-	-
-three/addons/loaders/DRACOLoader.js#DRACOLoader	three/addons#DRACOLoader	#27	missing	missing	-	-
+three/addons/loaders/DRACOLoader.js#DRACOLoader	three/addons#DRACOLoader	#27	missing	experimental	Offline Draco mesh preparation for GLB	codecs
 three/addons/loaders/DRACOLoader.js#DRACO_GLTF_CONFIG	three/addons#DRACO_GLTF_CONFIG	#27	missing	missing	-	-
-three/addons/loaders/EXRLoader.js#EXRLoader	three/addons#EXRLoader	#27	missing	missing	-	-
+three/addons/loaders/EXRLoader.js#EXRLoader	three/addons#EXRLoader	#27	missing	experimental	Uncompressed HALF and FLOAT image decoding	codecs
 three/addons/loaders/FBXLoader.js#FBXLoader	three/addons#FBXLoader	#28	missing	missing	-	-
 three/addons/loaders/FontLoader.js#Font	three/addons#Font	#28	missing	experimental	OutlineFont with authored glyph parts	blood
 three/addons/loaders/FontLoader.js#FontLoader	three/addons#FontLoader	#28	missing	missing	-	-
@@ -1627,12 +1627,12 @@ three/addons/loaders/GLTFGaussianSplatLoaderExtension.js#GLTFGaussianSplatLoader
 three/addons/loaders/GLTFLoader.js#GLTFLoader	three/addons#GLTFLoader	#13	missing	experimental	import_gltf and GltfModel.refresh (triangle meshes)	gltf
 three/addons/loaders/GaussianSplatPLYLoader.js#GaussianSplatPLYLoader		#28	missing	missing	-	-
 three/addons/loaders/HDRCubeTextureLoader.js#HDRCubeTextureLoader	three/addons#HDRCubeTextureLoader	#27	missing	missing	-	-
-three/addons/loaders/HDRLoader.js#HDRLoader	three/addons#HDRLoader	#27	missing	missing	-	-
+three/addons/loaders/HDRLoader.js#HDRLoader	three/addons#HDRLoader	#27	missing	experimental	Radiance HDR input	codecs
 three/addons/loaders/IESLoader.js#IESLoader	three/addons#IESLoader	#28	missing	missing	-	-
 three/addons/loaders/JXLLoader.js#JXLLoader	three/addons#JXLLoader	#28	missing	missing	-	-
 three/addons/loaders/KMZLoader.js#KMZLoader	three/addons#KMZLoader	#28	missing	missing	-	-
 three/addons/loaders/KSPLATLoader.js#KSPLATLoader	three/addons#KSPLATLoader	#28	missing	missing	-	-
-three/addons/loaders/KTX2Loader.js#KTX2Loader	three/addons#KTX2Loader	#27	missing	missing	-	-
+three/addons/loaders/KTX2Loader.js#KTX2Loader	three/addons#KTX2Loader	#27	missing	experimental	Basis KTX2 transcoding and mip upload	codecs
 three/addons/loaders/KTXLoader.js#KTXLoader	three/addons#KTXLoader	#27	missing	missing	-	-
 three/addons/loaders/LDrawLoader.js#LDrawLoader	three/addons#LDrawLoader	#28	missing	missing	-	-
 three/addons/loaders/LUT3dlLoader.js#LUT3dlLoader	three/addons#LUT3dlLoader	#28	missing	missing	-	-
@@ -1649,7 +1649,7 @@ three/addons/loaders/PCDLoader.js#PCDLoader	three/addons#PCDLoader	#28	missing	m
 three/addons/loaders/PDBLoader.js#PDBLoader	three/addons#PDBLoader	#28	missing	missing	-	-
 three/addons/loaders/PLYLoader.js#PLYLoader	three/addons#PLYLoader	#28	missing	missing	-	-
 three/addons/loaders/PVRLoader.js#PVRLoader	three/addons#PVRLoader	#27	missing	missing	-	-
-three/addons/loaders/RGBELoader.js#RGBELoader	three/addons#RGBELoader	#27	missing	missing	-	-
+three/addons/loaders/RGBELoader.js#RGBELoader	three/addons#RGBELoader	#27	missing	experimental	Radiance RGBE pixel decoding	codecs
 three/addons/loaders/SPLATLoader.js#SPLATLoader	three/addons#SPLATLoader	#28	missing	missing	-	-
 three/addons/loaders/SPZLoader.js#SPZLoader	three/addons#SPZLoader	#28	missing	missing	-	-
 three/addons/loaders/STLLoader.js#STLLoader	three/addons#STLLoader	#28	missing	missing	-	-
@@ -2160,16 +2160,16 @@ three/addons/utils/WebGLTextureUtils.js#decompress	three/addons#decompress	#32	m
 three/addons/utils/WebGPUTextureUtils.js#decompress		#32	missing	missing	-	-
 three/addons/utils/WorkerPool.js#WorkerPool	three/addons#WorkerPool	#32	missing	missing	-	-
 three/addons/utils/unwrapUVs.js#unwrapUVs	three/addons#unwrapUVs	#32	missing	missing	-	-
-three/addons/webxr/ARButton.js#ARButton	three/addons#ARButton	#25	missing	missing	-	-
+three/addons/webxr/ARButton.js#ARButton	three/addons#ARButton	#25	missing	experimental	Explicit immersive AR request with feature negotiation	xr
 three/addons/webxr/OculusHandModel.js#OculusHandModel	three/addons#OculusHandModel	#25	missing	missing	-	-
 three/addons/webxr/OculusHandPointerModel.js#OculusHandPointerModel	three/addons#OculusHandPointerModel	#25	missing	missing	-	-
 three/addons/webxr/Text2D.js#createText	three/addons#createText	#25	missing	missing	-	-
-three/addons/webxr/VRButton.js#VRButton	three/addons#VRButton	#25	missing	missing	-	-
+three/addons/webxr/VRButton.js#VRButton	three/addons#VRButton	#25	missing	experimental	Explicit immersive VR request with feature negotiation	xr
 three/addons/webxr/WebGLXRFallback.js#setupWebGLXRFallback	three/addons#setupWebGLXRFallback	#25	missing	missing	-	-
-three/addons/webxr/XRButton.js#XRButton	three/addons#XRButton	#25	missing	missing	-	-
+three/addons/webxr/XRButton.js#XRButton	three/addons#XRButton	#25	missing	experimental	Session selection, availability and exit controls	xr
 three/addons/webxr/XRControllerModelFactory.js#XRControllerModelFactory	three/addons#XRControllerModelFactory	#25	missing	missing	-	-
-three/addons/webxr/XREstimatedLight.js#XREstimatedLight	three/addons#XREstimatedLight	#25	missing	missing	-	-
+three/addons/webxr/XREstimatedLight.js#XREstimatedLight	three/addons#XREstimatedLight	#25	missing	experimental	Optional light probe estimates	xr
 three/addons/webxr/XRHandMeshModel.js#XRHandMeshModel	three/addons#XRHandMeshModel	#25	missing	missing	-	-
 three/addons/webxr/XRHandModelFactory.js#XRHandModelFactory	three/addons#XRHandModelFactory	#25	missing	missing	-	-
 three/addons/webxr/XRHandPrimitiveModel.js#XRHandPrimitiveModel	three/addons#XRHandPrimitiveModel	#25	missing	missing	-	-
-three/addons/webxr/XRPlanes.js#XRPlanes	three/addons#XRPlanes	#25	missing	missing	-	-
+three/addons/webxr/XRPlanes.js#XRPlanes	three/addons#XRPlanes	#25	missing	experimental	Optional tracked plane observations	xr

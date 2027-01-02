@@ -9,6 +9,8 @@ const icons = {
 }
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="${name==='play'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const demos = [
+  ['xr','Lunar outpost','Interaction','Watch a stereo replay or enter an immersive session on a compatible device.'],
+  ['audio','Orbital chimes','Interaction','Start playback and hear the chimes travel through space as they orbit.'],
   ['island','Coral Key','Scenes','Watch the tide wash around a palm-covered sandbar built from seeded Blood assets.'],
   ['nodes','Chromatic tide','Rendering','Adjust a procedural material built from typed shader nodes and watch the color field evolve.'],
   ['backends','Crystal relay','Rendering','Orbit the sculpture and switch between WebGPU and WebGL2 on your device.'],
@@ -111,7 +113,7 @@ function showFrame(title,file,tools='') {
   main.insertAdjacentHTML('beforeend',`<div class="frameTools">${tools}
     <a href="showcase/${file}" target="_blank" rel="noopener">Open separately ${icon('arrow')}</a>
     <button id="expand" aria-label="Fullscreen">${icon('expand')}</button></div>
-    <iframe title="${title}" allowfullscreen src="showcase/${file}"></iframe>`)
+    <iframe title="${title}" allowfullscreen ${file==='xr.html'?'allow="xr-spatial-tracking"':''} src="showcase/${file}"></iframe>`)
   const frame=document.querySelector('iframe')
   const expand=document.querySelector('#expand')
   expand.hidden=!document.fullscreenEnabled
