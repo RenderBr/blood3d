@@ -14,10 +14,13 @@ export async function setup(width=768,height=1024,baselines=false,adaptive=false
   world.geometry=geometry
   world.surface=makeSurface(geometry,world.scene.lighting)
   const {engines,canvases,info:batch,check}=renderPaths(world,draws,width,height,baselines,film,adaptive ? compileVisibility : null)
-  // Rendering uses uploaded buffers. Let the source arrays go after the
-  // shadow bake and compilation (Three.js retains any arrays it still needs).
-  geometry.clear()
-  const info={...batch,duration:period,width,height,threeRevision:REVISION,blood:'0.0.30',filmPasses:1,
+  // Compiled and adaptive plans retain their own geometry for context
+  // restoration. Only the unbatched benchmark still needs the source map.
+  if (!baselines || adaptive) geometry.clear()
+  const fullEngine=engines.find(engine=>engine.fullVisibility)
+  const {count:depthCount,...depthInfo}=engines[0].depthPrepass ?? {}
+  const info={...batch,depthPrepass:depthCount ? depthInfo : undefined,shadowFormat:'RG8',fullVisibility:!!fullEngine,vertexPacking:engines[0].vertexPacking,
+    duration:period,width,height,threeRevision:REVISION,blood:'0.0.30',filmPasses:1,
     vehicles:1+world.scene.objects.filter(o=>/^(park-|traffic-|crossing)/.test(o.id)).length,
     trees:world.scene.objects.filter(o=>o.id.startsWith('tree-')).length,
     buildings:world.scene.objects.filter(o=>o.id.startsWith('house-')).length,nodes:world.scene.objects.length}
@@ -52,17 +55,21 @@ export async function setup(width=768,height=1024,baselines=false,adaptive=false
       return result
     })
     const path=Array.from({length:samples},(_,i)=>track(period*i/samples))
-    const frameStats=adaptive ? path.map(frame=>{
-      const {ranges,triangles,levels,culled,hiddenBranches}=engines[0].selectRanges(frame,height)
-      return {t:frame.seconds,draws:ranges.length,triangles,levels,culled,hiddenBranches}
+    const frameStats=adaptive || engines[0].fullVisibility ? path.map(frame=>{
+      const {ranges,triangles,levels,culled,hiddenBranches,variantBegin,variantEnd}=engines[0].selectRanges(frame,height)
+      let specializedTriangles=0
+      if(variantEnd) for(let i=variantBegin;i<variantEnd;i++) specializedTriangles+=ranges[i].count/3
+      return {t:frame.seconds,draws:ranges.length,triangles,specializedTriangles,
+        depthTriangles:depthCount?.(ranges),levels,culled,hiddenBranches}
     }) : undefined
     if (frameStats) {
       const stats=key=>{
         const sorted=frameStats.map(row=>row[key]).sort((a,b)=>a-b)
         return {min:sorted[0],median:sorted[Math.floor(sorted.length/2)],max:sorted.at(-1)}
       }
-      info.visible={triangles:stats('triangles'),draws:stats('draws'),culled:stats('culled'),
-        hiddenBranches:stats('hiddenBranches'),multiDraw:engines[0].stats.submissions===1}
+      info.visible={triangles:stats('triangles'),specializedTriangles:stats('specializedTriangles'),
+        depthTriangles:info.depthPrepass ? stats('depthTriangles') : undefined,draws:stats('draws'),culled:stats('culled'),
+        hiddenBranches:adaptive ? stats('hiddenBranches') : undefined,multiDraw:engines[0].stats.multiDraw}
     }
     const results=[]
     for(let run=0;run<rounds;run++){

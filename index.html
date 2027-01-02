@@ -3,31 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scene viewer · blood-web3d</title>
+  <title>Interactive demos · blood3d</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="stage.css">
-  <link rel="stylesheet" href="/blood3d/site.css">
-  <script type="module">if (!location.search.includes('benchmark')) import('./stage.js')</script>
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="gallery.css">
 </head>
 <body>
-  <header class="site" data-page="/blood3d/"><small id="status">Loading scene…</small></header>
-  <script src="/blood3d/site.js"></script>
-  <main>
-    <section class="stage" aria-label="Scene viewport">
-      <canvas aria-label="3D scene. Drag to orbit, scroll to zoom. Use arrow keys to rotate." tabindex="0"></canvas>
-      <div class="toolbar">
-        <div class="switch"><button id="color" aria-pressed="true">Color</button><button id="id" aria-pressed="false">Object IDs</button></div>
-        <button id="save" title="Download this frame">Save PNG ↓</button>
-      </div>
-      <div class="nav"><span>Drag to orbit · Scroll to zoom</span><button id="home">Reset view</button></div>
-    </section>
-    <aside>
-      <div class="line"><h1>Objects</h1><span id="count"></span></div>
-      <div class="line label"><span>Name</span><span>Visible pixels</span></div>
-      <div id="objects"></div>
-      <div class="line bottom"><span id="size"></span><span id="mesh"></span></div>
-    </aside>
-  </main>
-  <footer><span>Blood 0.0.30 &nbsp; / &nbsp; WebAssembly &nbsp; / &nbsp; WebGL2</span><a href="/blood3d/street/">Play Golden Hour →</a></footer>
+  <header class="site" data-page="demos"></header>
+  <script src="site.js"></script>
+  <main></main>
+  <script type="module" src="gallery.js"></script>
 </body>
 </html>

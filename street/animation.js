@@ -9,8 +9,11 @@ uniform vec3 moment; // elapsed seconds, cycle in radians, twilight
 // on both paths. Keep per-frame uploads small even for articulated geometry.
 export const animatedVertex=`
 precision highp float;
-in vec3 position, normal;
+in vec3 position;
+#ifndef BLOOD3D_PACKED
+in vec3 normal;
 in vec4 pigment;
+#endif
 uniform mat4 projectionMatrix, viewMatrix;
 ${clockUniforms}
 out vec3 p,n;
@@ -18,10 +21,18 @@ out vec4 surface;
 flat out int actor;
 mat2 rotate2(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 void main(){
+#ifdef BLOOD3D_PACKED
+  vec3 normal=blood3dAttribute(0).xyz;
+  vec4 pigment=blood3dAttribute(1);
+#endif
   p=position*vec3(1.,1.,-1.);
   n=normal;
   int packedID=int(pigment.a+.5);
+#ifdef BLOOD3D_SPECIALIZED
+  actor=0; // Only unrigged foliage enters this shader variant.
+#else
   actor=packedID/1000;
+#endif
   int part=packedID%1000/40;
   int material=packedID%40;
   surface=vec4(pigment.rgb,float(material));

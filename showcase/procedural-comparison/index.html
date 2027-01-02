@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>blood3d · Geometry comparison</title>
+<style>
+:root{color-scheme:dark;background:#10141c;color:#f3f6ff;font:16px/1.55 system-ui,sans-serif}
+body{max-width:1080px;margin:auto;padding:4vw}
+header{padding:1rem 0 2rem}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(2rem,5vw,3.8rem);letter-spacing:-.055em;line-height:1.1;margin:.5rem 0 1.2rem}
+h2{font-size:1.6rem;text-transform:capitalize;letter-spacing:-.03em}
+header p{max-width:740px}
+small,a{color:#73ddce}
+small{display:block;font-weight:650;letter-spacing:.09em;text-transform:uppercase}
+p,figcaption{color:#b1bece}
+section{border-top:1px solid #313947;display:grid;grid-template-columns:1.2fr repeat(3,1fr);gap:16px;padding:1.5rem 0}
+section div{align-self:center}
+section p{font-variant-numeric:tabular-nums;font-size:14px;margin-top:.55rem}
+img{width:100%;display:block;border-radius:8px}
+figcaption{font-size:14px;margin-top:.5rem}
+footer{border-top:1px solid #313947;padding:1.5rem 0;overflow-wrap:anywhere}
+@media(max-width:790px){section{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}section div{grid-column:1/-1}figcaption{font-size:12px}}
+</style>
+<header>
+<small>blood3d &nbsp; / &nbsp; Three.js r188</small>
+<h1>Geometry comparison</h1>
+<p>Each renderer builds its own mesh. The camera, light and 240 × 240 viewport are shared. Red shows differences at 16× intensity. The pixel count includes differences greater than one RGB level.</p>
+</header>
+<main><section><div><h2>plane</h2>
+    <p>12 vertices · 12 triangles</p>
+    <p>Min (-1, -0.5, 0)<br>Max (1, 0.5, 0)</p>
+    <p>Max attribute error 2.98e-8<br>0 pixels above tolerance</p></div>
+    <figure><img alt="plane · blood3d" src="plane-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="plane · Three.js" src="plane-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="plane · RGB error ×16" src="plane-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>box</h2>
+    <p>52 vertices · 44 triangles</p>
+    <p>Min (-1, -0.75, -0.5)<br>Max (1, 0.75, 0.5)</p>
+    <p>Max attribute error 5.96e-8<br>0 pixels above tolerance</p></div>
+    <figure><img alt="box · blood3d" src="box-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="box · Three.js" src="box-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="box · RGB error ×16" src="box-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>ring</h2>
+    <p>34 vertices · 32 triangles</p>
+    <p>Min (-1, -1, 0)<br>Max (1, 1, 0)</p>
+    <p>Max attribute error 2.98e-7<br>0 pixels above tolerance</p></div>
+    <figure><img alt="ring · blood3d" src="ring-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="ring · Three.js" src="ring-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="ring · RGB error ×16" src="ring-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>circle</h2>
+    <p>18 vertices · 16 triangles</p>
+    <p>Min (-1, -1, 0)<br>Max (1, 1, 0)</p>
+    <p>Max attribute error 2.98e-7<br>0 pixels above tolerance</p></div>
+    <figure><img alt="circle · blood3d" src="circle-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="circle · Three.js" src="circle-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="circle · RGB error ×16" src="circle-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>torus</h2>
+    <p>429 vertices · 768 triangles</p>
+    <p>Min (-1.25, -1.25, -0.25)<br>Max (1.25, 1.25, 0.25)</p>
+    <p>Max attribute error 3.87e-7<br>0 pixels above tolerance</p></div>
+    <figure><img alt="torus · blood3d" src="torus-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="torus · Three.js" src="torus-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="torus · RGB error ×16" src="torus-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>sphere</h2>
+    <p>153 vertices · 224 triangles</p>
+    <p>Min (-1, -1, -1)<br>Max (1, 1, 1)</p>
+    <p>Max attribute error 2.98e-7<br>0 pixels above tolerance</p></div>
+    <figure><img alt="sphere · blood3d" src="sphere-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="sphere · Three.js" src="sphere-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="sphere · RGB error ×16" src="sphere-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>cylinder</h2>
+    <p>134 vertices · 128 triangles</p>
+    <p>Min (-1, -1, -1)<br>Max (1, 1, 1)</p>
+    <p>Max attribute error 2.98e-7<br>0 pixels above tolerance</p></div>
+    <figure><img alt="cylinder · blood3d" src="cylinder-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="cylinder · Three.js" src="cylinder-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="cylinder · RGB error ×16" src="cylinder-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>cone</h2>
+    <p>101 vertices · 96 triangles</p>
+    <p>Min (-1, -1, -1)<br>Max (1, 1, 1)</p>
+    <p>Max attribute error 2.98e-7<br>0 pixels above tolerance</p></div>
+    <figure><img alt="cone · blood3d" src="cone-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="cone · Three.js" src="cone-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="cone · RGB error ×16" src="cone-error.png"><figcaption>RGB error ×16</figcaption></figure></section><section><div><h2>hole</h2>
+    <p>8 vertices · 8 triangles</p>
+    <p>Min (-1, -1, 0)<br>Max (1, 1, 0)</p>
+    <p>Max attribute error 0.00e+0<br>0 pixels above tolerance</p></div>
+    <figure><img alt="hole · blood3d" src="hole-blood.png"><figcaption>blood3d</figcaption></figure><figure><img alt="hole · Three.js" src="hole-three.png"><figcaption>Three.js</figcaption></figure><figure><img alt="hole · RGB error ×16" src="hole-error.png"><figcaption>RGB error ×16</figcaption></figure></section></main>
+<footer><p>Maximum cubic Bézier sample error 5.96e-8</p>
+<p>ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)</p><a href="results.json">View measurements</a></footer>
+</html>

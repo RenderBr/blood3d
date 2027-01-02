@@ -1,0 +1,253 @@
+{
+  "revision": "188",
+  "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "size": 240,
+  "curveError": 5.960464477539063e-8,
+  "rows": [
+    {
+      "name": "plane",
+      "vertices": 12,
+      "verticesThree": 12,
+      "triangles": 12,
+      "trianglesThree": 12,
+      "bounds": {
+        "min": [
+          -1,
+          -0.5,
+          0
+        ],
+        "max": [
+          1,
+          0.5,
+          0
+        ]
+      },
+      "errors": {
+        "attribute": 2.9802322387695312e-8,
+        "bounds": 0
+      },
+      "covered": 8507,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "box",
+      "vertices": 52,
+      "verticesThree": 52,
+      "triangles": 44,
+      "trianglesThree": 44,
+      "bounds": {
+        "min": [
+          -1,
+          -0.75,
+          -0.5
+        ],
+        "max": [
+          1,
+          0.75,
+          0.5
+        ]
+      },
+      "errors": {
+        "attribute": 5.960464477539063e-8,
+        "bounds": 0
+      },
+      "covered": 17316,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "ring",
+      "vertices": 34,
+      "verticesThree": 34,
+      "triangles": 32,
+      "trianglesThree": 32,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          0
+        ],
+        "max": [
+          1,
+          1,
+          0
+        ]
+      },
+      "errors": {
+        "attribute": 2.980232238769531e-7,
+        "bounds": 0
+      },
+      "covered": 9813,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "circle",
+      "vertices": 18,
+      "verticesThree": 18,
+      "triangles": 16,
+      "trianglesThree": 16,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          0
+        ],
+        "max": [
+          1,
+          1,
+          0
+        ]
+      },
+      "errors": {
+        "attribute": 2.980232238769531e-7,
+        "bounds": 0
+      },
+      "covered": 13039,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "torus",
+      "vertices": 429,
+      "verticesThree": 429,
+      "triangles": 768,
+      "trianglesThree": 768,
+      "bounds": {
+        "min": [
+          -1.25,
+          -1.25,
+          -0.25
+        ],
+        "max": [
+          1.25,
+          1.25,
+          0.25
+        ]
+      },
+      "errors": {
+        "attribute": 3.8743019104003906e-7,
+        "bounds": 0
+      },
+      "covered": 14257,
+      "different": 0,
+      "mean": 0.00001736111111111111
+    },
+    {
+      "name": "sphere",
+      "vertices": 153,
+      "verticesThree": 153,
+      "triangles": 224,
+      "trianglesThree": 224,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "errors": {
+        "attribute": 2.980232238769531e-7,
+        "bounds": 0
+      },
+      "covered": 14737,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "cylinder",
+      "vertices": 134,
+      "verticesThree": 134,
+      "triangles": 128,
+      "trianglesThree": 128,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "errors": {
+        "attribute": 2.980232238769531e-7,
+        "bounds": 0
+      },
+      "covered": 17047,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "cone",
+      "vertices": 101,
+      "verticesThree": 101,
+      "triangles": 96,
+      "trianglesThree": 96,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "errors": {
+        "attribute": 2.980232238769531e-7,
+        "bounds": 0
+      },
+      "covered": 12287,
+      "different": 0,
+      "mean": 0
+    },
+    {
+      "name": "hole",
+      "vertices": 8,
+      "verticesThree": 8,
+      "triangles": 8,
+      "trianglesThree": 8,
+      "bounds": {
+        "min": [
+          -1,
+          -1,
+          0
+        ],
+        "max": [
+          1,
+          1,
+          0
+        ]
+      },
+      "errors": {
+        "attribute": 0,
+        "bounds": 0
+      },
+      "covered": 13700,
+      "different": 0,
+      "mean": 0
+    }
+  ],
+  "expectedNames": [
+    "plane",
+    "box",
+    "ring",
+    "circle",
+    "torus",
+    "sphere",
+    "cylinder",
+    "cone",
+    "hole"
+  ]
+}

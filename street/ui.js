@@ -49,7 +49,7 @@ async function init(){
   window.addEventListener('pointerdown',reveal)
   cinema(query.has('cinema'))
   const adaptive=query.get('detail')!=='full'
-  const storageKey=adaptive?'blood-web3d.street.m6':'blood-web3d.street.m5'
+  const storageKey=adaptive?'blood-web3d.street.adaptive.canopy':'blood-web3d.street.full.canopy'
   const app=await setup(768,1024,false,adaptive)
   const charts=document.querySelector('.bottom a')
   if(adaptive)charts.hash='lod'
@@ -62,11 +62,10 @@ async function init(){
     else url.searchParams.delete('pause')
     location.replace(url)
   }
-  $('draw-label').textContent=adaptive?'Draw ranges':'Draws'
-  $('method').textContent=adaptive?'Both renderers cull invisible geometry and reduce leaf detail with distance. Counts follow the current camera.':'Both renderers draw the full street in one batch.'
+  $('draw-label').textContent='Total ranges'
+  $('method').textContent=adaptive?'Both renderers cull geometry and reduce distant leaf detail. Counts include the blood3d depth pass.':'At full detail blood3d skips offscreen geometry and draws a depth pass. Three.js draws the entire batch.'
   $('frame').replaceChildren(...app.canvases)
-  for(const key of ['triangles','draws','vehicles']) $(key).textContent=app.info[key].toLocaleString('en-US')
-  $('draws').textContent=app.info.sourceDraws+' → '+app.info.draws
+  $('vehicles').textContent=app.info.vehicles.toLocaleString('en-US')
   $('device').textContent=app.info.backend
   $('software').hidden=!/swiftshader|llvmpipe|software/i.test(app.info.backend)
   const track=$('track')
@@ -79,11 +78,9 @@ async function init(){
   }
   function render(){
     const engine=app.engines[active]
-    engine.draw(current())
-    if(adaptive) {
-      $('triangles').textContent=engine.stats.triangles.toLocaleString('en-US')
-      $('draws').textContent=engine.stats.calls
-    }
+    if (engine.draw(current())===false) return
+    $('triangles').textContent=(engine.stats.triangles+(engine.stats.depthTriangles??0)).toLocaleString('en-US')
+    $('draws').textContent=engine.stats.calls+(engine.stats.depthCalls??0)
   }
   function select(i){
     active=i
@@ -160,7 +157,11 @@ async function init(){
   try { session=JSON.parse(sessionStorage.getItem(storageKey)) } catch {}
   const saved=session || await fetch(adaptive?'/blood3d/street/lod-run.json':'/blood3d/street/last-run.json')
     .then(r=>r.ok && r.status!==204?r.json():null).catch(()=>null)
-  if(saved?.info?.strategy===app.info.strategy && saved.info.draws===app.info.draws && saved.info.triangles===app.info.triangles && saved.info.width===app.info.width && saved.info.height===app.info.height){
+  const compatible = saved?.info && (adaptive || !!saved.info.fullVisibility===app.info.fullVisibility) &&
+    saved.info.depthPrepass?.radius===app.info.depthPrepass?.radius &&
+    saved.info.depthPrepass?.minArea===app.info.depthPrepass?.minArea && saved.info.shadowFormat===app.info.shadowFormat &&
+    saved.info.vertexPacking?.outputBytes===app.info.vertexPacking?.outputBytes
+  if(compatible && saved.info.strategy===app.info.strategy && saved.info.draws===app.info.draws && saved.info.triangles===app.info.triangles && saved.info.width===app.info.width && saved.info.height===app.info.height){
     show(saved,session?'This browser':'Saved run · Chrome '+saved.browser.split('.')[0])
     if(!session) $('device').textContent='Saved run — '+saved.info.backend+' · Current — '+app.info.backend
   }

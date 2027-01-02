@@ -1,0 +1,61 @@
+{
+  "revision": "188",
+  "rows": [
+    {
+      "file": "camera.glb",
+      "nodes": 8,
+      "vertices": 2020,
+      "triangles": 1968,
+      "local": 6.000000019046325e-8,
+      "world": 1.4357475119908258e-7,
+      "bounds": 8.447428312408078e-8,
+      "position": 0,
+      "normal": 0,
+      "uv": 0,
+      "material": 0,
+      "map": 0,
+      "camera": 0,
+      "animation": 0
+    },
+    {
+      "file": "camera.gltf",
+      "nodes": 8,
+      "vertices": 2020,
+      "triangles": 1968,
+      "local": 6.000000019046325e-8,
+      "world": 1.4357475119908258e-7,
+      "bounds": 8.447428312408078e-8,
+      "position": 0,
+      "normal": 0,
+      "uv": 0,
+      "material": 0,
+      "map": 0,
+      "camera": 0,
+      "animation": 0
+    },
+    {
+      "file": "inline.gltf",
+      "nodes": 8,
+      "vertices": 2020,
+      "triangles": 1968,
+      "local": 6.000000019046325e-8,
+      "world": 1.4357475119908258e-7,
+      "bounds": 8.447428312408078e-8,
+      "position": 0,
+      "normal": 0,
+      "uv": 0,
+      "material": 0,
+      "map": 0,
+      "transform": 1.2582463793098242e-8,
+      "camera": 0,
+      "animation": 0
+    }
+  ],
+  "failures": {
+    "truncated.glb": "header",
+    "range.gltf": "accessors/0",
+    "sparse.gltf": "sparse",
+    "required.gltf": "extensionsRequired",
+    "missing.gltf": "buffers/0"
+  }
+}

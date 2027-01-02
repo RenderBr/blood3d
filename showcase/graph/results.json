@@ -1,0 +1,105 @@
+{
+  "replay": "npm run test:conformance",
+  "config": {
+    "width": 240,
+    "height": 320,
+    "seed": 188,
+    "time": 0,
+    "colorSpace": "srgb-linear",
+    "numericTolerance": 0.00001,
+    "idTolerance": 0,
+    "shadeTolerance": 1
+  },
+  "passed": true,
+  "browser": "161.0.8219.4",
+  "three": "188",
+  "colorSpace": "srgb-linear",
+  "backend": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "initialUploads": 2,
+  "extraUploads": 0,
+  "errors": [
+    0,
+    0
+  ],
+  "cases": [
+    {
+      "name": "occluded",
+      "metrics": {
+        "maxError": 8.337097867627818e-8,
+        "failures": []
+      },
+      "rearPixels": 0,
+      "ids": {
+        "maxError": 0,
+        "failedPixels": 0
+      },
+      "shaded": {
+        "maxError": 0,
+        "failedPixels": 0
+      }
+    },
+    {
+      "name": "revealed",
+      "metrics": {
+        "maxError": 1.635828184021193e-7,
+        "failures": []
+      },
+      "rearPixels": 1444,
+      "ids": {
+        "maxError": 0,
+        "failedPixels": 0
+      },
+      "shaded": {
+        "maxError": 0,
+        "failedPixels": 0
+      }
+    }
+  ],
+  "controls": {
+    "transform": {
+      "maxError": 0.10000008141784233,
+      "failures": [
+        "rig.world",
+        "rig.min",
+        "rig.max",
+        "rig.frustum",
+        "joint.world",
+        "joint.min",
+        "joint.max",
+        "joint.frustum",
+        "amber.world",
+        "amber.min",
+        "amber.max",
+        "amber.frustum"
+      ]
+    },
+    "id": {
+      "maxError": 218,
+      "failedPixels": 5184
+    },
+    "color": {
+      "maxError": 63,
+      "failedPixels": 10642
+    }
+  },
+  "images": [
+    "occluded-ids-blood.png",
+    "occluded-ids-three.png",
+    "occluded-ids-error.png",
+    "occluded-shaded-blood.png",
+    "occluded-shaded-three.png",
+    "occluded-shaded-error.png",
+    "broken-id-blood.png",
+    "broken-id-three.png",
+    "broken-id-error.png",
+    "broken-color-blood.png",
+    "broken-color-three.png",
+    "broken-color-error.png",
+    "revealed-ids-blood.png",
+    "revealed-ids-three.png",
+    "revealed-ids-error.png",
+    "revealed-shaded-blood.png",
+    "revealed-shaded-three.png",
+    "revealed-shaded-error.png"
+  ]
+}

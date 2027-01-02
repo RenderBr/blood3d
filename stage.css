@@ -48,3 +48,5 @@ a { color:#bcb4ff; text-decoration:none; }
   .toolbar { top:10px; }
   .nav { bottom:10px; }
 }
+
+#example {background:#11121e;color:#e0def2;font:inherit;font-size:14px;margin-top:16px;padding:9px;border-radius:8px;border:1px solid #37394b;width:100%}
