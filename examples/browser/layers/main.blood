@@ -1,0 +1,142 @@
+namespace gallery
+
+priv fn box(id: str, x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, color: u32,
+    yaw: f32 = 0.0, lit: bool = true) -> blood3d.Node {
+    let n = blood3d.Node { id: id.clone(), shape: .Box, color }
+    n.position.x=x
+    n.position.y=y
+    n.position.z=z
+    n.size.x=w
+    n.size.y=h
+    n.size.z=d
+    n.rotation.y=yaw
+    if !lit { n.material=.Unlit }
+    move n
+}
+
+priv fn cargo(mut nodes: Vec<blood3d.Node>, id: str, x: f32, y: f32, z: f32, color: u32) {
+    nodes.push(box(id,x,y,z,0.94,0.43,0.43,color))
+    for k in 0..7 {
+        nodes.push(box("$id-rib-$k",x-0.39+k.to_f32()*0.13,y,z,0.04,0.4,0.47,color))
+    }
+    for k in 0..2 {
+        nodes.push(box("$id-latch-$k",x+0.48,y,z-0.11+k.to_f32()*0.22,0.02,0.36,0.02,0xd3ebdc))
+    }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let nodes: Vec<blood3d.Node> = []
+    nodes.push(box("water",0.0,-0.22,0.0,36.0,0.4,36.0,0x188d93,0.0,false))
+    for j in 0..320 {
+        let x=(j*53%121).to_f32()*0.16-9.6
+        let z=(j*29%151).to_f32()*0.11-8.1
+        let c: u32 = if j%6==0 { 0x8eddd0 } else if j%3==0 { 0x127d85 } else { 0x2ba09f }
+        nodes.push(box("wave-$j",x,-0.013,z,0.25+(j%9).to_f32()*0.057,0.006,0.032,c,0.0,false))
+    }
+    let gold:u32=0xffac27
+    let red:u32=0xf34e39
+    let ink:u32=0x1c3853
+    let cream:u32=0xfff2d2
+    nodes.push(box("quay",-3.3,0.22,-2.0,6.4,0.5,3.6,0xb7a58b))
+    nodes.push(box("concrete",-3.3,0.53,-2.0,6.4,0.12,3.6,0xe7cc9e))
+    nodes.push(box("stripe",-3.3,0.60,-0.51,6.3,0.02,0.055,cream))
+    for i in 0..8 {
+        let x=-6.25+i.to_f32()*0.85
+        nodes.push(box("buffer-$i",x,0.23,-0.16,0.16,0.48,0.14,ink))
+        nodes.push(box("bollard-$i",x,0.65,-0.35,0.12,0.18,0.12,gold))
+    }
+    for k in 0..6 {
+        let x=-5.84+(k%3).to_f32()*0.99
+        let z=-2.6+(k/3).to_f32()*0.54
+        let color:u32=if k%2==0 {0x3486c6} else {red}
+        cargo(mut nodes,"yard-$k",x,0.82,z,color)
+        if k%3!=1 { cargo(mut nodes,"stack-$k",x,1.27,z,0x55b998) }
+    }
+    for k in 0..4 {
+        let x=-1.48+(k%2).to_f32()*1.16
+        let z=-2.59+(k/2).to_f32()*1.29
+        nodes.push(box("rail-$k",x,0.71,z,0.55,0.23,0.25,ink))
+        nodes.push(box("foot-$k",x,1.67,z,0.16,1.85,0.16,gold))
+        nodes.push(box("band-$k",x,1.12,z,0.18,0.12,0.18,cream))
+    }
+    nodes.push(box("platform",-0.90,2.63,-1.945,1.67,0.17,1.78,gold))
+    nodes.push(box("cab",-0.90,3.0,-1.9,0.81,0.58,0.97,ink))
+    nodes.push(box("crane",-0.90,3.35,-1.0,0.56,0.17,4.63,gold))
+    nodes.push(box("weight",-0.90,3.07,-3.03,0.91,0.51,0.69,gold))
+    for k in 0..2 {
+        let x=-1.09+0.38*k.to_f32()
+        nodes.push(box("wire-$k",x,2.62,1.11,0.024,1.44,0.024,ink))
+    }
+    nodes.push(box("winch",-0.90,1.86,1.11,0.72,0.14,0.22,gold))
+    cargo(mut nodes,"lift",-0.90,1.56,1.11,0x50bb8f)
+
+    nodes.push(box("shadow",0.33,0.0,1.42,4.93,0.01,1.79,0x0d707b,0.0,false))
+    nodes.push(box("keel",0.15,0.14,1.43,4.62,0.31,1.53,red))
+    nodes.push(box("hull",0.15,0.41,1.43,4.62,0.27,1.53,ink))
+    nodes.push(box("deck",0.15,0.56,1.43,4.62,0.05,1.53,cream))
+    for k in 0..6 {
+        let width=1.48-k.to_f32()*0.21
+        let x=2.51+k.to_f32()*0.101
+        nodes.push(box("chine-$k",x,0.14,1.43,0.101,0.31,width,red))
+        nodes.push(box("prow-$k",x,0.42,1.43,0.101,0.28,width,ink))
+        nodes.push(box("fore-$k",x,0.59,1.43,0.101,0.06,width,cream))
+    }
+    for k in 0..9 {
+        let x=-0.60+(k%3).to_f32()*0.99
+        let z=0.95+(k/3).to_f32()*0.48
+        let color:u32=if k%4==0 {gold} else if k%2==0 {0x3d77b4} else {red}
+        cargo(mut nodes,"cargo-$k",x,0.8,z,color)
+        if k==3 || k==4 { cargo(mut nodes,"cargo-upper-$k",x,1.26,z,0x49b898) }
+    }
+    nodes.push(box("bridge",-1.64,0.95,1.41,0.76,0.78,1.16,cream))
+    nodes.push(box("glass",-1.64,1.45,1.41,0.76,0.22,1.32,ink))
+    nodes.push(box("roof",-1.64,1.61,1.41,0.89,0.11,1.43,cream))
+    nodes.push(box("mast",-1.64,1.92,1.41,0.04,0.57,0.04,ink))
+    nodes.push(box("flag",-1.47,2.10,1.41,0.34,0.16,0.04,red))
+    for k in 0..7 {
+        let x=-2.27-k.to_f32()*0.4
+        let d=0.71+k.to_f32()*0.16
+        nodes.push(box("foam-$k",x,0.0,1.43+d,0.35,0.02,0.079,0xbef6ed,0.25,false))
+        nodes.push(box("surf-$k",x,0.0,1.43-d,0.35,0.02,0.079,0xbef6ed,-0.25,false))
+    }
+    nodes.push(box("jetty",3.12,0.13,-2.85,1.89,0.32,1.92,0x587080))
+    nodes.push(box("base",3.12,0.37,-2.85,1.44,0.27,1.44,0xbab7a0))
+    for k in 0..5 {
+        let w=0.98-0.083*k.to_f32()
+        let color:u32=if k%2==0 {cream} else {red}
+        nodes.push(box("tower-$k",3.12,0.71+0.41*k.to_f32(),-2.85,w,0.41,w,color))
+    }
+    nodes.push(box("gallery",3.12,2.57,-2.85,0.99,0.11,0.99,ink))
+    nodes.push(box("lamp",3.12,2.88,-2.85,0.48,0.51,0.48,0xffd550,0.0,false))
+    nodes.push(box("cap",3.12,3.17,-2.85,0.85,0.15,0.85,red))
+    nodes.push(box("tip",3.12,3.33,-2.85,0.39,0.19,0.39,ink))
+    let camera=blood3d.Camera { fov_y:0.70, near:0.02 }
+    camera.eye.x=5.3
+    camera.eye.y=7.7
+    camera.eye.z=10.0
+    camera.target.y=0.85
+    let lighting=blood3d.Lighting { ambient:0.55, directional:0.74, background:0x188d93 }
+    let scene=blood3d.Scene { nodes:move nodes, camera, lighting }
+    let plan=blood3d.LayerPlan {
+        tags:[
+            blood3d.LayerTag { id:"gantry", node:"crane", text:"Gantry 03", color:gold,
+                offset:blood3d.LayerPoint { y:0.93 }, detail:"Loading the last container at berth seven." },
+            blood3d.LayerTag { id:"vessel", node:"hull", text:"Freighter", color:red,
+                offset:blood3d.LayerPoint { x:2.26,y:1.39 }, detail:"Outbound to East Point. Follow the dashed route." },
+            blood3d.LayerTag { id:"beacon", node:"tip", text:"East Point", color:0x269abe,
+                offset:blood3d.LayerPoint { y:0.62 }, detail:"Channel light. Two flashes every six seconds." },
+            blood3d.LayerTag { id:"port", node:"quay", text:"PORT 07", mode:"surface", color:cream,
+                offset:blood3d.LayerPoint { x:-1.62,z:1.89 }, meters_per_px:0.014 }
+        ],
+        paths:[blood3d.LayerPath { id:"channel", node:"water", dashed:true, points:[
+            blood3d.LayerPoint { x:3.45,y:0.25,z:1.43 },
+            blood3d.LayerPoint { x:4.30,y:0.25,z:1.43 },
+            blood3d.LayerPoint { x:4.6,y:0.25,z:1.95 },
+            blood3d.LayerPoint { x:4.6,y:0.25,z:3.3 },
+            blood3d.LayerPoint { x:4.25,y:0.25,z:3.8 },
+            blood3d.LayerPoint { x:3.6,y:0.25,z:4.1 },
+            blood3d.LayerPoint { x:-8.4,y:0.25,z:4.1 }
+        ] }]
+    }
+    std.sys.write_text("scene.html",blood3d.layers_html(move scene,plan)?)?
+}

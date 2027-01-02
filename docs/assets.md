@@ -70,6 +70,8 @@ try {
 - Concurrent requests share one transfer per resolved URL and one decode per kind. Calling `controller.abort()` cancels only subscribers using its signal. The last cancellation aborts the underlying download. Call `load` again after a failure to retry. Avoid mutating URLs between requests if they should share a cache entry.
 - `dispose()` is idempotent. It cancels pending work, closes images including late decodes and clears the cache. Create a new manager for subsequent loads.
 
+For OBJ, MTL, PLY, STL, XYZ and custom formats, see [model readers and ownership](loaders.md).
+
 ## Diagnose a failure
 
 `AssetError` provides `code`, `id`, `url`, `status` and a repair `hint`. Status is zero when no HTTP failure code is available. Manifest errors are synchronous. Load failures reject the returned promise.

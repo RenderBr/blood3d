@@ -25,7 +25,7 @@ three#AudioAnalyser	three/webgpu#AudioAnalyser	#26	missing	experimental	Time and
 three#AudioContext	three/webgpu#AudioContext	#26	missing	experimental	User-activated lifecycle, suspend, resume and cleanup	audio
 three#AudioListener	three/webgpu#AudioListener	#26	missing	experimental	Listener follows Blood world matrices	audio
 three#AudioLoader	three/webgpu#AudioLoader	#26	missing	experimental	Browser buffer loading with decode failures	audio
-three#AxesHelper	three/webgpu#AxesHelper	#31	missing	missing	-	-
+three#AxesHelper	three/webgpu#AxesHelper	#31	missing	experimental	inspect-runtime / World axes	inspector
 three#BackSide	three/webgpu#BackSide	#14	missing	experimental	DrawState.cull front	passes
 three#BasicDepthPacking	three/webgpu#BasicDepthPacking	#14	missing	missing	-	-
 three#BasicShadowMap	three/webgpu#BasicShadowMap	#15	missing	experimental	ShadowMap hard comparison	lighting
@@ -35,16 +35,16 @@ three#Bone	three/webgpu#Bone	#21	missing	experimental	Sample joint node transfor
 three#BooleanKeyframeTrack	three/webgpu#BooleanKeyframeTrack	#20	missing	missing	-	-
 three#Box2	three/webgpu#Box2	#4	missing	missing	-	-
 three#Box3	three/webgpu#Box3	#4	partial	partial	Resolved world AABB	scene
-three#Box3Helper	three/webgpu#Box3Helper	#31	missing	missing	-	-
+three#Box3Helper	three/webgpu#Box3Helper	#31	missing	experimental	inspect-runtime / World bounds	inspector
 three#BoxGeometry	three/webgpu#BoxGeometry	#9	partial	experimental	box_geometry (segmented sides)	procedural
-three#BoxHelper	three/webgpu#BoxHelper	#31	missing	missing	-	-
+three#BoxHelper	three/webgpu#BoxHelper	#31	missing	experimental	inspect-runtime / Draw bounds	inspector
 three#BufferAttribute	three/webgpu#BufferAttribute	#8	missing	experimental	Attribute and typed VertexBuffer streams	geometry
 three#BufferGeometry	three/webgpu#BufferGeometry	#8	missing	experimental	Geometry bounds, generators, groups, indices and partial updates	geometry
 three#BufferGeometryLoader	three/webgpu#BufferGeometryLoader	#28	missing	missing	-	-
 three#ByteType	three/webgpu#ByteType	#11	missing	missing	-	-
 three#Cache	three/webgpu#Cache	#10	missing	experimental	Manager-local byte, image and JSON caches	assets
 three#Camera	three/webgpu#Camera	#4	partial	partial	Camera look-at and clipping	scene
-three#CameraHelper	three/webgpu#CameraHelper	#31	missing	missing	-	-
+three#CameraHelper	three/webgpu#CameraHelper	#31	missing	experimental	inspect-runtime / Top-down camera cone	inspector
 three#CanvasTexture	three/webgpu#CanvasTexture	#11	missing	experimental	refreshTexture (canvas)	mapping
 three#CapsuleGeometry	three/webgpu#CapsuleGeometry	#9	missing	experimental	capsule_geometry	blood
 three#CatmullRomCurve3	three/webgpu#CatmullRomCurve3	#9	missing	experimental	catmull_rom_path uniform interpolation only	blood
@@ -96,7 +96,7 @@ three#DepthStencilFormat	three/webgpu#DepthStencilFormat	#11	missing	missing	-	-
 three#DepthTexture	three/webgpu#DepthTexture	#11	missing	experimental	Texture format depth16	textures
 three#DetachedBindMode	three/webgpu#DetachedBindMode	#21	missing	missing	-	-
 three#DirectionalLight	three/webgpu#DirectionalLight	#15	partial	experimental	Light directional target and color	lighting
-three#DirectionalLightHelper	three/webgpu#DirectionalLightHelper	#31	missing	missing	-	-
+three#DirectionalLightHelper	three/webgpu#DirectionalLightHelper	#31	missing	experimental	inspect-runtime / Directional light markers	inspector
 three#DiscreteInterpolant	three/webgpu#DiscreteInterpolant	#20	missing	experimental	TrackInterpolation.Discrete	animation
 three#DodecahedronGeometry	three/webgpu#DodecahedronGeometry	#9	missing	experimental	platonic_geometry	blood
 three#DoubleSide	three/webgpu#DoubleSide	#14	missing	experimental	DrawState.cull none	passes
@@ -135,12 +135,12 @@ three#GreaterEqualCompare	three/webgpu#GreaterEqualCompare	#14	missing	missing	-
 three#GreaterEqualDepth	three/webgpu#GreaterEqualDepth	#14	missing	missing	-	-
 three#GreaterEqualStencilFunc	three/webgpu#GreaterEqualStencilFunc	#14	missing	missing	-	-
 three#GreaterStencilFunc	three/webgpu#GreaterStencilFunc	#14	missing	missing	-	-
-three#GridHelper	three/webgpu#GridHelper	#31	missing	missing	-	-
+three#GridHelper	three/webgpu#GridHelper	#31	missing	experimental	inspect-runtime / Ground grid	inspector
 three#Group	three/webgpu#Group	#5	partial	experimental	Group traversal and incremental world bounds	conformance
 three#HTMLTexture	three/webgpu#HTMLTexture	#11	missing	missing	-	-
 three#HalfFloatType	three/webgpu#HalfFloatType	#11	missing	missing	-	-
 three#HemisphereLight	three/webgpu#HemisphereLight	#15	missing	experimental	Light hemisphere sky and ground	lighting
-three#HemisphereLightHelper	three/webgpu#HemisphereLightHelper	#31	missing	missing	-	-
+three#HemisphereLightHelper	three/webgpu#HemisphereLightHelper	#31	missing	experimental	inspect-runtime / Hemisphere light markers	inspector
 three#IcosahedronGeometry	three/webgpu#IcosahedronGeometry	#9	missing	experimental	platonic_geometry	blood
 three#ImageBitmapLoader	three/webgpu#ImageBitmapLoader	#10	missing	experimental	makeAssetManager image decoding	assets
 three#ImageLoader	three/webgpu#ImageLoader	#10	missing	experimental	Bitmap decoding only	assets
@@ -269,7 +269,7 @@ three#Plane	three/webgpu#Plane	#4	missing	missing	-	-
 three#PlaneGeometry	three/webgpu#PlaneGeometry	#9	partial	experimental	plane_geometry (XY grid)	procedural
 three#PlaneHelper	three/webgpu#PlaneHelper	#31	missing	missing	-	-
 three#PointLight	three/webgpu#PointLight	#15	missing	experimental	Light point attenuation and cutoff	lighting
-three#PointLightHelper	three/webgpu#PointLightHelper	#31	missing	missing	-	-
+three#PointLightHelper	three/webgpu#PointLightHelper	#31	missing	experimental	inspect-runtime / Point light markers	inspector
 three#Points	three/webgpu#Points	#9	missing	experimental	Drawing point clouds	drawing
 three#PointsMaterial	three/webgpu#PointsMaterial	#16	missing	missing	-	-
 three#PolarGridHelper	three/webgpu#PolarGridHelper	#31	missing	missing	-	-
@@ -355,7 +355,7 @@ three#ShapePath	three/webgpu#ShapePath	#9	missing	missing	-	-
 three#ShapeUtils	three/webgpu#ShapeUtils	#9	missing	missing	-	-
 three#ShortType	three/webgpu#ShortType	#11	missing	missing	-	-
 three#Skeleton	three/webgpu#Skeleton	#21	missing	experimental	Share skeleton data across meshes and sample joint palettes	rigs
-three#SkeletonHelper	three/webgpu#SkeletonHelper	#31	missing	missing	-	-
+three#SkeletonHelper	three/webgpu#SkeletonHelper	#31	missing	experimental	inspect-runtime / Sampled rig joints	inspector
 three#SkinnedMesh	three/webgpu#SkinnedMesh	#21	missing	experimental	CPU skinning with morph targets and playback of sampled poses	rigs
 three#Source	three/webgpu#Source	#11	missing	missing	-	-
 three#Sphere	three/webgpu#Sphere	#4	missing	missing	-	-
@@ -364,7 +364,7 @@ three#Spherical	three/webgpu#Spherical	#4	missing	missing	-	-
 three#SphericalHarmonics3	three/webgpu#SphericalHarmonics3	#15	missing	missing	-	-
 three#SplineCurve	three/webgpu#SplineCurve	#9	missing	experimental	Path2.spline_to with uniform interpolation	blood
 three#SpotLight	three/webgpu#SpotLight	#15	missing	experimental	Light spot penumbra and falloff	lighting
-three#SpotLightHelper	three/webgpu#SpotLightHelper	#31	missing	missing	-	-
+three#SpotLightHelper	three/webgpu#SpotLightHelper	#31	missing	experimental	inspect-runtime / Spot light markers	inspector
 three#Sprite	three/webgpu#Sprite	#9	missing	experimental	Solid camera-facing Drawing marks	drawing
 three#SpriteMaterial	three/webgpu#SpriteMaterial	#16	missing	missing	-	-
 three#SrcAlphaFactor	three/webgpu#SrcAlphaFactor	#14	missing	missing	-	-
@@ -1409,12 +1409,12 @@ three/addons/exporters/EXRExporter.js#PIZ_COMPRESSION	three/addons#PIZ_COMPRESSI
 three/addons/exporters/EXRExporter.js#RLE_COMPRESSION	three/addons#RLE_COMPRESSION	#29	missing	missing	-	-
 three/addons/exporters/EXRExporter.js#ZIPS_COMPRESSION	three/addons#ZIPS_COMPRESSION	#29	missing	missing	-	-
 three/addons/exporters/EXRExporter.js#ZIP_COMPRESSION	three/addons#ZIP_COMPRESSION	#29	missing	missing	-	-
-three/addons/exporters/GLTFExporter.js#GLTFExporter	three/addons#GLTFExporter	#29	missing	missing	-	-
+three/addons/exporters/GLTFExporter.js#GLTFExporter	three/addons#GLTFExporter	#29	missing	experimental	Scene archive to glTF or GLB	exports
 three/addons/exporters/KTX2Exporter.js#KTX2Exporter	three/addons#KTX2Exporter	#29	missing	missing	-	-
-three/addons/exporters/OBJExporter.js#OBJExporter	three/addons#OBJExporter	#29	missing	missing	-	-
-three/addons/exporters/PLYExporter.js#PLYExporter	three/addons#PLYExporter	#29	missing	missing	-	-
-three/addons/exporters/STLExporter.js#STLExporter	three/addons#STLExporter	#29	missing	missing	-	-
-three/addons/exporters/USDZExporter.js#USDZExporter	three/addons#USDZExporter	#29	missing	missing	-	-
+three/addons/exporters/OBJExporter.js#OBJExporter	three/addons#OBJExporter	#29	missing	experimental	OBJ triangle geometry only	exports
+three/addons/exporters/PLYExporter.js#PLYExporter	three/addons#PLYExporter	#29	missing	experimental	PLY triangle geometry only	exports
+three/addons/exporters/STLExporter.js#STLExporter	three/addons#STLExporter	#29	missing	experimental	STL triangle geometry only	exports
+three/addons/exporters/USDZExporter.js#USDZExporter	three/addons#USDZExporter	#29	missing	experimental	USDZ triangle geometry only	exports
 three/addons/generators/CityGenerator.js#CityGenerator		#32	missing	missing	-	-
 three/addons/generators/CityGenerator.js#createBuildingMaterial		#32	missing	missing	-	-
 three/addons/generators/CityGenerator.js#createRoadMaterial		#32	missing	missing	-	-
@@ -1468,9 +1468,9 @@ three/addons/helpers/OctreeHelper.js#OctreeHelper	three/addons#OctreeHelper	#31	
 three/addons/helpers/PositionalAudioHelper.js#PositionalAudioHelper	three/addons#PositionalAudioHelper	#31	missing	missing	-	-
 three/addons/helpers/RapierHelper.js#RapierHelper	three/addons#RapierHelper	#31	missing	missing	-	-
 three/addons/helpers/RectAreaLightHelper.js#RectAreaLightHelper	three/addons#RectAreaLightHelper	#31	missing	missing	-	-
-three/addons/helpers/TextureHelper.js#TextureHelper	three/addons#TextureHelper	#31	missing	missing	-	-
+three/addons/helpers/TextureHelper.js#TextureHelper	three/addons#TextureHelper	#31	missing	experimental	inspect-runtime / 2D texture previews	inspector
 three/addons/helpers/TextureHelperGPU.js#TextureHelper		#31	missing	missing	-	-
-three/addons/helpers/VertexNormalsHelper.js#VertexNormalsHelper	three/addons#VertexNormalsHelper	#31	missing	missing	-	-
+three/addons/helpers/VertexNormalsHelper.js#VertexNormalsHelper	three/addons#VertexNormalsHelper	#31	missing	experimental	inspect-runtime / Sampled transformed vertex normals	inspector
 three/addons/helpers/VertexTangentsHelper.js#VertexTangentsHelper	three/addons#VertexTangentsHelper	#31	missing	missing	-	-
 three/addons/helpers/ViewHelper.js#ViewHelper	three/addons#ViewHelper	#31	missing	missing	-	-
 three/addons/inspector/Extension.js#Extension		#31	missing	missing	-	-
@@ -1641,18 +1641,18 @@ three/addons/loaders/LUTImageLoader.js#LUTImageLoader	three/addons#LUTImageLoade
 three/addons/loaders/LWOLoader.js#LWOLoader	three/addons#LWOLoader	#28	missing	missing	-	-
 three/addons/loaders/MD2Loader.js#MD2Loader	three/addons#MD2Loader	#28	missing	missing	-	-
 three/addons/loaders/MDDLoader.js#MDDLoader	three/addons#MDDLoader	#28	missing	missing	-	-
-three/addons/loaders/MTLLoader.js#MTLLoader	three/addons#MTLLoader	#28	missing	missing	-	-
+three/addons/loaders/MTLLoader.js#MTLLoader	three/addons#MTLLoader	#28	missing	experimental	Diffuse Kd with OBJ assets	loaders
 three/addons/loaders/MaterialXLoader.js#MaterialXLoader		#28	missing	missing	-	-
 three/addons/loaders/NRRDLoader.js#NRRDLoader	three/addons#NRRDLoader	#28	missing	missing	-	-
-three/addons/loaders/OBJLoader.js#OBJLoader	three/addons#OBJLoader	#28	missing	missing	-	-
+three/addons/loaders/OBJLoader.js#OBJLoader	three/addons#OBJLoader	#28	missing	experimental	OBJ triangle meshes with flat groups and UVs	loaders
 three/addons/loaders/PCDLoader.js#PCDLoader	three/addons#PCDLoader	#28	missing	missing	-	-
 three/addons/loaders/PDBLoader.js#PDBLoader	three/addons#PDBLoader	#28	missing	missing	-	-
-three/addons/loaders/PLYLoader.js#PLYLoader	three/addons#PLYLoader	#28	missing	missing	-	-
+three/addons/loaders/PLYLoader.js#PLYLoader	three/addons#PLYLoader	#28	missing	experimental	ASCII and binary vertices and triangles	loaders
 three/addons/loaders/PVRLoader.js#PVRLoader	three/addons#PVRLoader	#27	missing	missing	-	-
 three/addons/loaders/RGBELoader.js#RGBELoader	three/addons#RGBELoader	#27	missing	experimental	Radiance RGBE pixel decoding	codecs
 three/addons/loaders/SPLATLoader.js#SPLATLoader	three/addons#SPLATLoader	#28	missing	missing	-	-
 three/addons/loaders/SPZLoader.js#SPZLoader	three/addons#SPZLoader	#28	missing	missing	-	-
-three/addons/loaders/STLLoader.js#STLLoader	three/addons#STLLoader	#28	missing	missing	-	-
+three/addons/loaders/STLLoader.js#STLLoader	three/addons#STLLoader	#28	missing	experimental	Binary and ASCII triangle facets	loaders
 three/addons/loaders/SVGLoader.js#SVGLoader	three/addons#SVGLoader	#28	missing	missing	-	-
 three/addons/loaders/TDSLoader.js#TDSLoader	three/addons#TDSLoader	#28	missing	missing	-	-
 three/addons/loaders/TGALoader.js#TGALoader	three/addons#TGALoader	#28	missing	missing	-	-
@@ -1668,7 +1668,7 @@ three/addons/loaders/VOXLoader.js#buildData3DTexture	three/addons#buildData3DTex
 three/addons/loaders/VOXLoader.js#buildMesh	three/addons#buildMesh	#28	missing	missing	-	-
 three/addons/loaders/VRMLLoader.js#VRMLLoader	three/addons#VRMLLoader	#28	missing	missing	-	-
 three/addons/loaders/VTKLoader.js#VTKLoader	three/addons#VTKLoader	#28	missing	missing	-	-
-three/addons/loaders/XYZLoader.js#XYZLoader	three/addons#XYZLoader	#28	missing	missing	-	-
+three/addons/loaders/XYZLoader.js#XYZLoader	three/addons#XYZLoader	#28	missing	experimental	Points and optional RGB	loaders
 three/addons/loaders/collada/ColladaComposer.js#ColladaComposer		#28	missing	missing	-	-
 three/addons/loaders/collada/ColladaParser.js#ColladaParser		#28	missing	missing	-	-
 three/addons/loaders/collada/ColladaParser.js#getElementsByTagName		#28	missing	missing	-	-
@@ -1860,19 +1860,19 @@ three/addons/postprocessing/SSAARenderPass.js#SSAARenderPass	three/addons#SSAARe
 three/addons/postprocessing/ShaderPass.js#ShaderPass	three/addons#ShaderPass	#19	missing	experimental	PostEffect custom	post
 three/addons/postprocessing/TexturePass.js#TexturePass	three/addons#TexturePass	#19	missing	missing	-	-
 three/addons/postprocessing/UnrealBloomPass.js#UnrealBloomPass	three/addons#UnrealBloomPass	#19	missing	missing	-	-
-three/addons/renderers/CSS2DRenderer.js#CSS2DObject	three/addons#CSS2DObject	#30	missing	missing	-	-
-three/addons/renderers/CSS2DRenderer.js#CSS2DRenderer	three/addons#CSS2DRenderer	#30	missing	missing	-	-
-three/addons/renderers/CSS3DRenderer.js#CSS3DObject	three/addons#CSS3DObject	#30	missing	missing	-	-
-three/addons/renderers/CSS3DRenderer.js#CSS3DRenderer	three/addons#CSS3DRenderer	#30	missing	missing	-	-
-three/addons/renderers/CSS3DRenderer.js#CSS3DSprite	three/addons#CSS3DSprite	#30	missing	missing	-	-
+three/addons/renderers/CSS2DRenderer.js#CSS2DObject	three/addons#CSS2DObject	#30	missing	experimental	Text labels at node anchors	layers
+three/addons/renderers/CSS2DRenderer.js#CSS2DRenderer	three/addons#CSS2DRenderer	#30	missing	experimental	Projected DOM layer	layers
+three/addons/renderers/CSS3DRenderer.js#CSS3DObject	three/addons#CSS3DObject	#30	missing	experimental	Scene-relative DOM panels	layers
+three/addons/renderers/CSS3DRenderer.js#CSS3DRenderer	three/addons#CSS3DRenderer	#30	missing	experimental	Perspective DOM layer	layers
+three/addons/renderers/CSS3DRenderer.js#CSS3DSprite	three/addons#CSS3DSprite	#30	missing	experimental	Camera-facing panels	layers
 three/addons/renderers/Projector.js#Projector	three/addons#Projector	#30	missing	missing	-	-
 three/addons/renderers/Projector.js#RenderableFace	three/addons#RenderableFace	#30	missing	missing	-	-
 three/addons/renderers/Projector.js#RenderableLine	three/addons#RenderableLine	#30	missing	missing	-	-
 three/addons/renderers/Projector.js#RenderableObject	three/addons#RenderableObject	#30	missing	missing	-	-
 three/addons/renderers/Projector.js#RenderableSprite	three/addons#RenderableSprite	#30	missing	missing	-	-
 three/addons/renderers/Projector.js#RenderableVertex	three/addons#RenderableVertex	#30	missing	missing	-	-
-three/addons/renderers/SVGRenderer.js#SVGObject	three/addons#SVGObject	#30	missing	missing	-	-
-three/addons/renderers/SVGRenderer.js#SVGRenderer	three/addons#SVGRenderer	#30	missing	missing	-	-
+three/addons/renderers/SVGRenderer.js#SVGObject	three/addons#SVGObject	#30	missing	experimental	Scene-relative paths	layers
+three/addons/renderers/SVGRenderer.js#SVGRenderer	three/addons#SVGRenderer	#30	missing	experimental	Vector annotations only	layers
 three/addons/shaders/AfterimageShader.js#AfterimageShader	three/addons#AfterimageShader	#19	missing	experimental	PostEffect afterimage	post
 three/addons/shaders/BleachBypassShader.js#BleachBypassShader	three/addons#BleachBypassShader	#19	missing	missing	-	-
 three/addons/shaders/BokehShader.js#BokehShader	three/addons#BokehShader	#19	missing	experimental	PostEffect dof (disc kernel)	post

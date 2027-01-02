@@ -343,6 +343,19 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     gl,
     // Decode the same values fetched by vertexAttribPointer, including
     // normalized integer positions and interleaved geometry.
+    inspectMaps() { return resources.current.mapped?.inspectMaps()??[] },
+    inspectNormals(limit=48) {
+      const p=layout.get('position'), n=layout.get('normal')
+      if (!n) return []
+      function read(a,i) {
+        const data=streams[a.buffer].data, start=a.offset+i*a.step
+        const scale=2**(data.BYTES_PER_ELEMENT*8-(a.type[0]==='i'?1:0))-1
+        return [0,1,2].map(k=>a.normalized?Math.max(-1,data[start+k]/scale):data[start+k])
+      }
+      const count=Math.ceil((streams[p.buffer].data.length-p.offset)/p.step), samples=[]
+      for(let i=0;i<count;i+=Math.max(1,Math.ceil(count/limit))) samples.push([read(p,i),read(n,i)])
+      return samples
+    },
     positionBounds() {
       const a=layout.get('position'), data=streams[a.buffer].data
       const bits=data.BYTES_PER_ELEMENT*8

@@ -10,6 +10,7 @@ blood-web3d inspect <folder> [--id <id> [--visibility [--pose home] [--size 640x
 blood-web3d query <folder|snapshot.json> [--id ID] [--prefix TEXT] [--category NAME] [--parent ID|--roots] [--near x,y,z --radius meters] [--visibility visible|hidden|unknown] [--fields id,position] [--hierarchy] [--offset 0] [--limit 50] [--time 0] [--pose home] [--size 640x480] [--json]
 blood-web3d snapshot <folder> --out snapshot.json [--time 0] [--pixels [--pose home] [--size 640x480]] [--json]
 blood-web3d diff <before.json> <after.json> [--protect ID]... [--offset 0] [--limit 50] [--json]
+blood-web3d inspect-runtime <scene.html> --out <new-folder> [--time 0] [--size 640x480] [--pass N] [--id ID] [--helpers all|none|LIST] [--samples 5] [--patch repair.json] [--chrome] [--json]
 blood-web3d reconstruct <reference.png|jpg> --out <new-folder> [--hints inputs.json] [--review scene-folder] [--json]
 blood-web3d optimize <folder> [--frame-ms N|--fps N] [--metric sync|cpu|gpu] [--buffer-bytes N] [--max-error 0] [--samples 20] [--pose home]... [--time 0]... [--size 640x480]... [--assert checks.json] [--out report.json] [--chrome] [--json]
 blood-web3d session <folder> [--headless] [--file path]
@@ -24,7 +25,7 @@ function emit(body, status) {
   const result = { schema_version: 1, ok: status === 0, ...body }
   if (json) console.log(JSON.stringify(result))
   else if (body.topics) for (const t of body.topics) console.log(t.name, t.syntax, '\n ', t.description, '\n ', t.example)
-  else if (body.reconstruction || body.optimization || body.objects || body.visibility || body.assertions || body.query || body.snapshot || body.diff) console.log(JSON.stringify(body, null, 2))
+  else if (body.runtime || body.reconstruction || body.optimization || body.objects || body.visibility || body.assertions || body.query || body.snapshot || body.diff) console.log(JSON.stringify(body, null, 2))
   else if (!status) console.log('Scene valid')
   else for (const d of body.diagnostics) console.error(d.code, d.object, d.hint)
   process.exitCode = status
@@ -43,6 +44,13 @@ async function run() {
   const [command, folder, ...options] = args
   if (command==='mcp') return (await import('./mcp.mjs')).serveMcp(args.slice(1))
   if (command==='repair') return (await import('./repairs.mjs')).runRepair(args.slice(1))
+  if(command==='inspect-runtime') {
+    const {inspectCommand}=await import('./inspector.mjs')
+    try {
+      const report=await inspectCommand(folder,options.filter(v=>v!=='--json'))
+      return emit(report,report.ok?0:1)
+    } catch(error) { return fail('runtime.invalid',error.message) }
+  }
   if(command==='reconstruct') {
     const {reconstructCommand}=await import('./reconstruct.mjs')
     try {

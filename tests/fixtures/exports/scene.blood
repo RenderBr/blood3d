@@ -1,0 +1,12 @@
+namespace blood3d
+
+pub fn scene() -> Scene {
+    Scene { nodes: [
+        Node { id: "rack", position: math.Vec3.new(-1.0,1.0,0.0),rotation: math.Vec3.new(0.0,0.5,0.0) },
+        Node { id: "a", parent: "rack", shape: .Box, color: 0xff8040, size: math.Vec3.new(2.0,1.0,1.0) },
+        Node { id: "b", parent: "rack", shape: .Box, color: 0xff8040, size: math.Vec3.new(2.0,1.0,1.0),
+               position: math.Vec3.new(0.0,1.0,0.0) },
+        Node { id: "floor", shape: .Plane, size: math.Vec3.new(6.0,1.0,4.0), material: .Unlit },
+        Node { id: "orb", shape: .Sphere, position: math.Vec3.new(1.0,0.5,0.0) }
+    ] }
+}

@@ -14,7 +14,15 @@ priv struct PoseDraw {
 }
 
 @derive(std.Json)
+priv struct PoseBone {
+    id: str
+    parent: str
+}
+
+@derive(std.Json)
 priv struct PoseSequence {
+    bones: Vec<PoseBone> = []
+    joints: Vec<Vec<f32>> = []
     fps: u32
     frames: Vec<Vec<PoseDraw>> = []
 }
@@ -28,8 +36,31 @@ pub fn rig_html(move rig: GltfRig, instance: RigInstance, camera: Camera, move l
     }
     let poses = PoseSequence { fps }
     let budget: u64 = 16777216
+    let parents: Map<u64,u64> = Map.new()
+    for i in 0..rig.source.nodes.len() {
+        for child in rig.source.nodes[i].children { parents.insert(child,i) }
+    }
+    let seen: Set<u64> = Set.new()
+    let indices: Vec<u64> = []
+    for skin in rig.skins {
+        for k in skin.joints {
+            if !seen.insert(k) { continue }
+            let parent = ""
+            if parents.lookup(k) is .Some(i) { parent = rig.source.nodes[i].id.clone() }
+            poses.bones.push(PoseBone { id: rig.source.nodes[k].id.clone(), parent: move parent })
+            indices.push(k)
+        }
+    }
     for f in 0..frames.to_u64() {
         let pose = rig.sample(instance,f.to_f64()/fps.to_f64())?
+        let joints: Vec<f32> = []
+        for k in indices {
+            let node = pose.nodes[k]
+            if budget < 3 { fail gltf_error(node.id,"Shorten the baked animation.") }
+            budget -= 3
+            for axis in 12..15 { joints.push(node.world[axis]) }
+        }
+        poses.joints.push(move joints)
         let frame: Vec<PoseDraw> = []
         for s in pose.surfaces {
             let n = pose.nodes[s.node]

@@ -18,6 +18,9 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Build a product viewer](product.md) with selectable camera parts and swappable finishes.
 - [Preview a WebXR scene](xr.md) in stereo and try controller input on supported devices.
 - [Add spatial audio](audio.md) with scene-relative sources and a listener.
+- [Load meshes and point clouds](loaders.md) or [export a scene](exports.md) for other tools.
+- [Anchor HTML labels and SVG paths](layers.md) to moving objects.
+- [Inspect a runtime frame](inspector.md) to check materials, joint positions and shadow maps.
 - [Prepare compressed assets](codecs.md) for offline use.
 - [Reconstruct a simple scene](reconstruct.md) from a local photo and measure the result after an edit.
 - [Generate an island](island.md) with a seeded palm, sky, sandbar, animated ocean and streetlight.

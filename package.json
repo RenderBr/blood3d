@@ -50,6 +50,10 @@
     "test:xr": "node tests/test-xr.mjs",
     "test:audio": "node tests/test-audio.mjs",
     "test:codecs": "node tests/test-codecs.mjs",
+    "test:loaders": "node tests/test-loaders.mjs",
+    "test:exports": "node tests/test-exports.mjs",
+    "test:layers": "node tests/test-layers.mjs",
+    "test:inspector": "node tests/test-inspector.mjs",
     "test:reconstruct": "node tests/test-reconstruct.mjs",
     "test:island": "node tests/test-island.mjs",
     "test:rigs": "node tests/test-rigs.mjs",
@@ -85,13 +89,15 @@
     "test:depth": "cd examples/depth && blood test --db ../../out/depth-store --frozen",
     "build": "cd examples/depth && blood build --db ../../out/depth-store --target wasm32-unknown-unknown --emit cdylib --frozen -o ../../web/scene.wasm",
     "preview": "node tools/preview.mjs",
-    "test": "npm run release:check && npm run test:parity && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run test:constraints && npm run test:diagnostics && npm run test:math && npm run test:conformance && npm run test:browser && npm run test:interactive && npm run test:geometry && npm run test:procedural && npm run test:drawing && npm run test:assets && npm run test:textures && npm run test:mapping && npm run test:raycast && npm run test:controls && npm run test:gltf && npm run test:targets && npm run test:passes && npm run test:lighting && npm run test:materials && npm run test:examples && npm run test:depth && npm run build && node tests/verify.mjs && npm run test:render && npm run test:resources && npm run test:agents && npm run test:paired && npm run test:assertions && npm run test:shaders && npm run test:product && npm run test:post && npm run test:animation && npm run test:queries && npm run test:session && npm run test:rigs && npm run test:instances && npm run test:repairs && npm run test:mcp && npm run test:backends && npm run test:nodes && npm run test:optimizer && npm run test:pass-budget && npm run test:island && npm run test:xr && npm run test:audio && npm run test:codecs && npm run test:reconstruct"
+    "test": "npm run release:check && npm run test:parity && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run test:constraints && npm run test:diagnostics && npm run test:math && npm run test:conformance && npm run test:browser && npm run test:interactive && npm run test:geometry && npm run test:procedural && npm run test:drawing && npm run test:assets && npm run test:textures && npm run test:mapping && npm run test:raycast && npm run test:controls && npm run test:gltf && npm run test:targets && npm run test:passes && npm run test:lighting && npm run test:materials && npm run test:examples && npm run test:depth && npm run build && node tests/verify.mjs && npm run test:render && npm run test:resources && npm run test:agents && npm run test:paired && npm run test:assertions && npm run test:shaders && npm run test:product && npm run test:post && npm run test:animation && npm run test:queries && npm run test:session && npm run test:rigs && npm run test:instances && npm run test:repairs && npm run test:mcp && npm run test:backends && npm run test:nodes && npm run test:optimizer && npm run test:pass-budget && npm run test:island && npm run test:xr && npm run test:audio && npm run test:codecs && npm run test:reconstruct && npm run test:loaders && npm run test:exports && npm run test:layers && npm run test:inspector"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "ajv": "8.21.0",
     "es-module-lexer": "1.7.0",
+    "gltf-validator": "2.0.0-dev.3.10",
     "playwright": "1.66.1",
+    "pngjs": "7.0.0",
     "three": "0.188.0"
   }
 }

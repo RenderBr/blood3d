@@ -34,6 +34,7 @@ priv fn gltf_draws(move model: GltfModel, product: bool) -> (Vec<Geometry>,Vec<P
             let box = primitive.geometry.bounds()?
             let center = box.center()
             let draw = PassDraw {
+                id: node.id.clone()
                 geometry: start+j, code
                 model: node.world.clone()
                 state: DrawState { center: [center.x,center.y,center.z], cull: "back", ignore_alpha: true }

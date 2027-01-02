@@ -50,6 +50,7 @@ const button = name => document.getElementById(name)
 const pressed = (name,value) => button(name).setAttribute('aria-pressed',String(value))
 
 function fail(error) {
+  window.blood3dFailure = {code:error.code,object:error.object??error.id,message:error.message}
   message.hidden = false
   message.textContent = error.code ? error.code+' · '+error.message : error.message
   document.body.dataset.frame = 'error'
@@ -63,11 +64,16 @@ async function start() {
   } else message.hidden = true
   let content = payload, loaded, maps
   if (extension.makeAssetManager) {
-    const manager = extension.makeAssetManager({entries:payload.entries})
+    const manager = extension.makeAssetManager({entries:payload.entries,readers:extension.assetReaders})
     window.blood3dAssets = manager
     window.addEventListener('pagehide',event => { if (!event.persisted) manager.dispose() })
     loaded = await manager.preload()
-    if (typeof payload.geometry==='string' && payload.geometry) content = loaded.get(payload.geometry)
+    if (extension.assetReaders) {
+      const model=await manager.read(payload.geometry,payload.reader,{metersPerUnit:payload.meters_per_unit})
+      if (!model.geometry) throw Error('Select an asset containing triangle faces for this page.')
+      window.blood3dModel=model
+      content=model.geometry
+    } else if (typeof payload.geometry==='string' && payload.geometry) content = loaded.get(payload.geometry)
   }
   if (extension.pageMaps && payload.maps) {
     content = payload.mesh
@@ -76,6 +82,13 @@ async function start() {
   const bytes = Uint8Array.from(atob('__WASM__'), c => c.charCodeAt(0))
   const {instance} = await WebAssembly.instantiate(bytes)
   const world = worldFromInstance(instance,scene)
+  // The CLI owns the clock, dimensions and renderer for this isolated page.
+  if (new URLSearchParams(location.search).has('inspect') && extension.makePassRenderer) {
+    window.blood3dFrame = {canvas,scene,plan:content,loaded,world,resourceCounts,backend,context,
+      makePassRenderer:extension.makePassRenderer,timer:extension.timer}
+    document.body.dataset.frame = 'inspect'
+    return
+  }
   const interactive = !!extension.createPlayer
   const controlled = !!extension.createControls
   const customRenderer = extension.makeInstanceRenderer ?? extension.makePassRenderer ?? extension.makeDrawingRenderer ?? extension.makeGeometryRenderer

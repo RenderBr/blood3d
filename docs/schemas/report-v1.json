@@ -8,6 +8,16 @@
     "schema_version": { "const": 1 },
     "kind": { "const":"blood3d.optimization" },
     "plan_file": { "type":"string" },
+    "runtime": {
+      "type":"object", "required":["draws","time","camera","stats","resources","timing","files"],
+      "properties":{
+        "draws":{"type":"array","items":{"type":"object","required":["id","pass","index","code","bounds","visible_pixels"]}},
+        "stats":{"type":"object","required":["pipelines","calls","triangles"]},
+        "timing":{"type":"object","required":["submission_ms","synchronized_ms","gpu_ms","timerExtension","disjoint"]},
+        "resources":{"type":"object","required":["before","live","after"]},
+        "files":{"type":"array","items":{"type":"string"}}
+      }
+    },
     "reconstruction": {
       "type":"object", "required":["image","camera","assumptions","objects","parallax","output"],
       "properties":{"objects":{"type":"array","minItems":1},"assumptions":{"type":"array"},"parallax":{"type":"object"}}

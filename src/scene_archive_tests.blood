@@ -1,0 +1,36 @@
+namespace blood3d
+
+test "scene archive round trip" {
+    let scene = Scene { nodes: [Node { id: "root" }, Node { id: "child", parent: "root", shape: .Box }] }
+    let snapshot = archive_scene(move scene)?
+    let copy = read_archive(std.json.encode(snapshot))?
+    let .Some(report) = copy.report else { assert false; return }
+    assert report.objects[0].parent == "root" || report.objects[1].parent == "root"
+    assert copy.meshes.len() == 1
+    snapshot.schema_version = 2
+    assert (try read_archive(std.json.encode(snapshot))).is_err()
+    assert (try read_archive("{}")).is_err()
+}
+
+test "model archive refreshes world matrices and retains stable ids" {
+    let bytes = std.bytes.of_str(r#"{"asset":{"version":"2.0"},"nodes":[{"translation":[1,2,3],"children":[1]},{}]}"#)
+    let snapshot = archive_model(import_gltf("sample",bytes)?)?
+    let copy = read_archive(std.json.encode(snapshot))?
+    let .Some(model) = copy.model else { assert false; return }
+    assert model.nodes[1].id == "node-1"
+    assert model.nodes[1].world[13] == 2.0
+}
+
+test "archive rejects cycles, missing cameras and dangling animation data" {
+    let scene = Scene { nodes: [Node { id: "rack" }, Node { id: "lamp", parent: "rack", shape: .Sphere }] }
+    let snapshot = archive_scene(move scene)?
+    let cycle = std.json.encode(snapshot).replace(r#""parent":"""#,r#""parent":"lamp""#)
+    assert (try read_archive(cycle)).is_err()
+    let data = std.bytes.of_str(r#"{"asset":{"version":"2.0"},"nodes":[{}]}"#)
+    let model = import_gltf("example",data)?
+    model.nodes[0].camera = .Some(0)
+    assert (try archive_model(model.clone())).is_err()
+    model.nodes[0].camera = .None
+    model.animations.push(GltfRecord { id: "clip-0", name: "Missing keys", json: "{}" })
+    assert (try archive_model(move model)).is_err()
+}

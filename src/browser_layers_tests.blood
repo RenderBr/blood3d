@@ -1,0 +1,35 @@
+namespace blood3d
+
+priv fn layer_scene() -> Scene {
+    Scene { nodes: [Node { id:"pier", shape:.Box }, Node { id:"harbor" }] }
+}
+
+test "Layer plans check tags, path topology and target IDs" {
+    let report=resolve(layer_scene())
+    let t=LayerTag { id:"place", node:"pier", text:"Pier" }
+    let a=LayerPoint {}
+    let path=LayerPath { id:"route", node:"harbor", points:[a] }
+    assert (try LayerPlan { paths:[path.clone()] }.validate(report)).err() is .Some(e) && e.code=="layers.path"
+    path.points.push(LayerPoint { x:2.0 })
+    path.id="place"
+    assert (try LayerPlan { tags:[t.clone()], paths:[path] }.validate(report)).err() is .Some(e) && e.code=="layers.id"
+    t.node="missing"
+    assert (try LayerPlan { tags:[t.clone()] }.validate(report)).err() is .Some(e) && e.code=="layers.node"
+    t.node="harbor"
+    t.require_hit=true
+    assert (try LayerPlan { tags:[t.clone()] }.validate(report)).err() is .Some(e) && e.code=="layers.node"
+    t.node="pier"
+    t.mode="markup"
+    assert (try LayerPlan { tags:[t] }.validate(report)).err() is .Some(e) && e.code=="layers.mode"
+}
+
+test "Layer export separates text from scripts and markup" {
+    let t=LayerTag { id:"place", node:"pier", text:"</script><img>__LAYERS__" }
+    let .Ok(page) = try layers_html(layer_scene(),LayerPlan { tags:[move t] }) else {
+        assert false
+        return
+    }
+    assert page.contains(r"\u003c/script>\u003cimg>__LAYERS__")
+    assert page.contains("function createLayers")
+    assert !page.contains("__SCENE__")
+}

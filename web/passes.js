@@ -166,8 +166,10 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
       passCheck(!e.material || !(e.unlit || e.shaders || e.source!=null),'conflicting material settings')
       passCheck(!e.shader || !(e.material || e.receive_shadow || e.source!=null),'conflicting shader settings')
       const shading=(rig||e.material)&&!e.unlit&&!e.shaders&&!e.shader ? lights.shading(e.material) : undefined
-      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,
-        shaders:e.shaders,shader:e.shader,code,pass:true,shading})
+      let renderer
+      try { renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,
+        shaders:e.shaders,shader:e.shader,code,pass:true,shading}) }
+      catch(error) { error.object=e.id||error.object||String(code); throw error }
       draws.push({state,model,renderer,code,identifier:rgb(code),apply:applyDrawState,index:i,
         beforeDraw:e.beforeDraw,afterDraw:e.afterDraw,
         cast_shadow:e.cast_shadow??false,receive_shadow:e.receive_shadow??false})
@@ -175,6 +177,7 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
   } catch (error) { dispose(); throw error }
   return {
     gl,draws,dispose,rig:lights?.rig,
+    inspectShadows(){return lights?.inspectShadows()??[]},
     updateShadows() { lights?.invalidate() },
     submit(camera,ids=false,time=0) {
       passCheck(!disposed,'disposed draw list')

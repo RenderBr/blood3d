@@ -1,0 +1,13 @@
+namespace blood3d
+
+test "model pages require a mesh reader, positive scale and byte asset" {
+    let bad = try package_model([], "mesh", "xyz", Camera {}, Lighting {})
+    assert bad.err() is .Some(d) && d.code == "asset.reader"
+    let units = try package_model([], "mesh", "ply", Camera {}, Lighting {}, 0.0)
+    assert units.err() is .Some(d) && d.code == "asset.units"
+    let missing = try package_model([], "mesh", "stl", Camera {}, Lighting {})
+    assert missing.err() is .Some(d) && d.code == "asset.geometry"
+    let asset = Asset { id: "mesh", url: "mesh.obj", delivery: .Reference }
+    let page = try package_model([move asset], "mesh", "obj", Camera {}, Lighting {})
+    assert page.is_ok()
+}

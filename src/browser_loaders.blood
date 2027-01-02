@@ -1,0 +1,35 @@
+namespace blood3d
+
+@derive(std.Json)
+priv struct ReaderPage {
+    entries: Vec<AssetEntry>
+    geometry: str
+    reader: str
+    meters_per_unit: f32
+}
+
+// Prepare a triangle page. The browser reads source bytes and resolves
+// dependent files against the manifest, even for an entirely embedded page.
+pub fn package_model(move assets: Vec<Asset>, id: str, reader: str, camera: Camera, lighting: Lighting, meters_per_unit: f32 = 1.0) -> AssetPackage fails { Diagnostic } {
+    if reader != "obj" && reader != "ply" && reader != "stl" {
+        fail issue("asset.reader", id, "Select obj, ply or stl with triangle faces.")
+    }
+    if !std.f32.is_finite(meters_per_unit) || meters_per_unit <= 0.0 {
+        fail issue("asset.units", id, "Supply a finite positive number of meters per source unit.")
+    }
+    let plan = plan_assets(move assets)?
+    let found = false
+    for entry in plan.entries {
+        if entry.id == id && entry.kind == "bytes" { found = true }
+    }
+    if !found { fail issue("asset.geometry", id, "Select the ID of a byte asset.") }
+    let page = ReaderPage { entries: move plan.entries, geometry: id.clone(), reader: reader.clone(), meters_per_unit }
+    let extension = browser_geometry()
+    extension.push("\n")
+    extension.push(browser_loader())
+    extension.push("\n")
+    extension.push(browser_readers())
+    let report = resolve(Scene { nodes: [], camera, lighting })
+    let html = export_page(report,extension,std.json.encode(page))
+    AssetPackage { html: move html, files: move plan.files }
+}

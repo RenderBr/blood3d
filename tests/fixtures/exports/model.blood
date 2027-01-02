@@ -1,0 +1,9 @@
+namespace blood3d
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, Diagnostic } {
+    let bytes = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let model = import_gltf("model",bytes)?
+    let snapshot = archive_model(move model)?
+    let copy = read_archive(std.json.encode(snapshot))?
+    std.sys.Stdio.write_out(std.json.encode(copy))?
+}

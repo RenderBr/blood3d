@@ -1,0 +1,97 @@
+namespace blood3d
+
+// Positions are local to the target node, in meters before its world transform.
+@derive(Copy, std.Json)
+pub struct LayerPoint {
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub z: f32 = 0.0
+}
+
+@derive(std.Json)
+pub struct LayerTag {
+    pub id: str
+    pub node: str
+    pub text: str
+    pub offset: LayerPoint = LayerPoint {}
+    pub mode: str = "screen"
+    pub meters_per_px: f32 = 0.01
+    pub color: u32 = 0x6ae7e8
+    pub order: i32 = 0
+    pub detail: str = ""
+    pub require_hit: bool = false
+}
+
+@derive(std.Json)
+pub struct LayerPath {
+    pub id: str
+    pub node: str
+    pub points: Vec<LayerPoint>
+    pub color: u32 = 0xffffff
+    pub width_px: f32 = 2.0
+    pub dashed: bool = false
+    pub order: i32 = 0
+}
+
+@derive(std.Json)
+pub struct LayerPlan {
+    pub tags: Vec<LayerTag> = []
+    pub paths: Vec<LayerPath> = []
+}
+
+priv fn layer_finite(p: LayerPoint) -> bool {
+    std.f32.is_finite(p.x) && std.f32.is_finite(p.y) && std.f32.is_finite(p.z)
+}
+
+pub fn LayerPlan.validate(plan: LayerPlan, report: Report) fails { Diagnostic } {
+    if !report.diagnostics.is_empty() { fail report.diagnostics[0].clone() }
+    if plan.tags.len()+plan.paths.len()>1024 {
+        fail issue("layers.count","","Use at most 1024 tags and paths together.")
+    }
+    let known: Set<str> = Set.new()
+    let meshes: Set<str> = Set.new()
+    for o in report.objects {
+        let _ = known.insert(o.id.clone())
+        if o.shape!="group" { let _ = meshes.insert(o.id.clone()) }
+    }
+    let ids: Set<str> = Set.new()
+    for t in plan.tags {
+        if t.id.is_empty() || !ids.insert(t.id.clone()) {
+            fail issue("layers.id",t.id,"Choose a unique, nonempty layer ID.")
+        }
+        if !known.contains(t.node) || (t.require_hit && !meshes.contains(t.node)) {
+            fail issue("layers.node",t.id,"Use an existing node. Only meshes can require an ID hit.")
+        }
+        if t.mode!="screen" && t.mode!="surface" && t.mode!="sprite" {
+            fail issue("layers.mode",t.id,"Use screen, surface or sprite.")
+        }
+        if t.text.is_empty() || !layer_finite(t.offset) || !std.f32.is_finite(t.meters_per_px) ||
+           t.meters_per_px<=0.0 || t.color>0xffffff {
+            fail issue("layers.tag",t.id,"Use nonempty text, a finite offset, positive scale and RGB24 color.")
+        }
+    }
+    let count: u64 = 0
+    for p in plan.paths {
+        if p.id.is_empty() || !ids.insert(p.id.clone()) {
+            fail issue("layers.id",p.id,"Choose a unique, nonempty layer ID.")
+        }
+        if !known.contains(p.node) { fail issue("layers.node",p.id,"Use an existing path anchor.") }
+        count+=p.points.len()
+        if p.points.len()<2 || count>65536 || p.color>0xffffff || !std.f32.is_finite(p.width_px) ||
+           p.width_px<=0.0 || p.width_px>128.0 {
+            fail issue("layers.path",p.id,"Use 2+ points, at most 65536 total, RGB24 color and 0 < width_px <= 128.")
+        }
+        for q in p.points {
+            if !layer_finite(q) { fail issue("layers.point",p.id,"Use finite coordinates.") }
+        }
+    }
+}
+
+pub fn layers_module() -> str { browser_layers() }
+
+pub fn layers_html(move scene: Scene, plan: LayerPlan) -> str fails { Diagnostic } {
+    let report=resolve(move scene)
+    plan.validate(report)?
+    let data="[${std.json.encode(report)},${std.json.encode(plan)}]".replace("<",r"\u003c")
+    browser_layers_page().replace("__LAYERS__",browser_layers()).replace("__SCENE__",data)
+}

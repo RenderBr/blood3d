@@ -41,7 +41,7 @@ export function showcaseFiles() {
   add('animation.html','out/'+animation)
   for (const [name,dir] of [
     ['rigs','rigs-test'],['instances','instance-tests'],['backends','backend-tests'],
-    ['nodes','nodes-test'],['island','island-test'],['xr','xr-test'],['audio','audio-test']
+    ['nodes','nodes-test'],['island','island-test'],['xr','xr-test'],['audio','audio-test'],['layers','layers-test']
   ]) {
     const file=dir+'/gallery/scene.html'
     generate('test-'+name,[file],Math.max(library,newest('examples/browser/'+name),

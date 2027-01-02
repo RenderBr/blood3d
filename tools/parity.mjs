@@ -8,7 +8,7 @@ const proofs = new Map()
 // arbitrary commands from the inventory (especially in CI for pull requests).
 if (scripts.test.includes('blood test --frozen') && existsSync('src/mesh_tests.blood'))
   proofs.set('blood','blood test --frozen')
-for (const key of ['scene','render','browser','math','resources','conformance','geometry','interactive','procedural','drawing','assets','examples','textures','mapping','controls','raycast','gltf','targets','passes','lighting','materials','shaders','product','post','animation','rigs','instances','backends','nodes','xr','audio','codecs']) {
+for (const key of ['scene','render','browser','math','resources','conformance','geometry','interactive','procedural','drawing','assets','examples','textures','mapping','controls','raycast','gltf','targets','passes','lighting','materials','shaders','product','post','animation','rigs','instances','backends','nodes','xr','audio','codecs','loaders','exports','layers','inspector']) {
   const command = 'npm run test:'+key
   const steps = scripts['test:'+key]?.split(' && ') ?? []
   if (scripts.test.split(' && ').includes(command) &&

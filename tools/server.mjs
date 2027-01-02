@@ -6,6 +6,9 @@ import { once } from 'node:events'
 const files = new Map([
   ['/backends.js',['backends.js','text/javascript']],
   ['/xr.js',['xr.js','text/javascript']],
+  ['/loaders.js',['loaders.js','text/javascript']],
+  ['/layers.js',['layers.js','text/javascript']],
+  ['/inspector.js',['inspector.js','text/javascript']],
   ['/audio.js',['audio.js','text/javascript']],
   ['/codecs.js',['codecs.js','text/javascript']],
   ['/nodes.js',['nodes.js','text/javascript']],

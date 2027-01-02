@@ -71,6 +71,7 @@ Use [compact queries and revision diffs](queries.md) for large scenes. Save two 
 | `session examples/shelf` | Start a local editor with revision checks, undo and rollback. |
 | `validate examples/framed --json` | Run support and framing assertions for the authored scene. |
 | `render examples/framed --size 480x960 --pose quarter --passes color,id --require-visible orb --out out/portrait --json` | Capture a portrait view and require visible pixels. |
+| `inspect-runtime out/lighting/gallery/scene.html --time 0.5 --out out/frame --json` | [Inspect an offline pass page](inspector.md) with separate overlays and draw statistics. |
 | `reconstruct tests/fixtures/reconstruct/billiards.jpg --hints tests/fixtures/reconstruct/billiards.json --out out/pool --json` | [Fit editable solids](reconstruct.md) and inspect two views and per-object errors. |
 | `optimize examples/framed --fps 60 --max-error 0 --out out/plan.json --json` | Compare [renderer plans](optimizer.md) with exact colors and picking IDs. |
 | `render examples/framed --plan out/plan.json --out out/planned --json` | Recheck the plan and capture the matching view. Omit `--plan` to restore the original. |

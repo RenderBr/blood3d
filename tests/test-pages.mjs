@@ -34,7 +34,7 @@ try {
   page.setDefaultTimeout(30000)
   await page.goto(root)
   const cards=await page.locator('.card').evaluateAll(as=>as.map(a=>a.href))
-  assert.equal(cards.length,28)
+  assert.equal(cards.length,29)
   assert(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth)))
   await page.click('button[aria-label="Next feature"]')
   assert.equal(await page.innerText('h1'),'Sunset portal')
@@ -49,6 +49,12 @@ try {
     if(href.includes('?demo=')) {
       await demo(href)
       const key=new URL(href).searchParams.get('demo')
+      if(key==='layers') {
+        const frame=page.frameLocator('iframe')
+        await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
+        await frame.locator('#labels').click()
+        assert.equal(await frame.locator('#labels').getAttribute('aria-pressed'),'false')
+      }
       if(key==='audio') {
         const frame=page.frameLocator('iframe')
         await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
@@ -126,7 +132,7 @@ try {
     assert(await frame.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth)))
   }
   await page.setViewportSize({width:390,height:844})
-  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=rigs', '?demo=instances', '?demo=backends', '?demo=nodes', '?demo=island', '?demo=xr', '?demo=audio', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','instances','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
+  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=rigs', '?demo=instances', '?demo=backends', '?demo=nodes', '?demo=island', '?demo=xr', '?demo=layers', '?demo=audio', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','instances','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
     await page.goto(root+route)
     if(route.startsWith('benchmarks')) await page.locator('.bar:visible').first().waitFor()
     if(route.startsWith('benchmarks')) {

@@ -1,0 +1,154 @@
+namespace blood3d
+
+// A snapshot contains one resolved primitive scene or one editable glTF model.
+// The archive is independent of the filesystem, original glTF buffers and host.
+@derive(std.Json)
+pub struct SceneArchive {
+    pub format: str
+    pub schema_version: u64
+    pub report: Option<Report> = .None
+    pub meshes: Vec<ArchiveMesh> = []
+    pub model: Option<GltfModel> = .None
+}
+
+@derive(std.Json)
+pub struct ArchiveMesh {
+    pub shape: str
+    pub vertices: Vec<f32>
+    pub indices: Vec<u16>
+}
+
+pub fn archive_scene(move scene: Scene) -> SceneArchive fails { Diagnostic } {
+    let report = resolve(move scene)
+    if !report.diagnostics.is_empty() { fail report.diagnostics[0].clone() }
+    let used: Set<str> = Set.new()
+    let meshes: Vec<ArchiveMesh> = []
+    for item in report.objects {
+        if item.shape == "group" || !used.insert(item.shape.clone()) { continue }
+        let kind: Shape = match item.shape {
+            "box" => .Box
+            "sphere" => .Sphere
+            _ => .Plane
+        }
+        let m = primitive(kind)
+        meshes.push(ArchiveMesh { shape: item.shape.clone(), vertices: m.vertices.clone(), indices: m.indices.clone() })
+    }
+    SceneArchive { format: "blood3d.scene", schema_version: 1, report: .Some(move report), meshes: move meshes }
+}
+
+priv fn archive_missing_map(binding: Option<GltfMap>, count: u64) -> bool {
+    if binding is .Some(t) { return t.texture >= count }
+    false
+}
+
+priv fn check_archive_model(mut model: GltfModel) fails { Diagnostic } {
+    model.refresh()?
+    let ids: Set<str> = Set.new()
+    for node in model.nodes {
+        if node.id.is_empty() || !ids.insert(node.id.clone()) {
+            fail issue("archive.object",node.id,"Expected a unique node ID.")
+        }
+        if node.camera is .Some(i) && i >= model.cameras.len() {
+            fail issue("archive.reference",node.id,"Missing camera.")
+        }
+        if node.skin is .Some(i) && i >= model.skins.len() {
+            fail issue("archive.reference",node.id,"Missing skin.")
+        }
+    }
+    for stream in model.accessors {
+        if stream.size == 0 || stream.size > 16 || stream.count == 0 ||
+           stream.count > 16777216 || stream.data.len() != stream.size*stream.count {
+            fail issue("archive.accessor",model.path,"Expected a complete accessor stream.")
+        }
+    }
+    for record in model.cameras {
+        gltf_camera(rig_record(record.json,record.id)?,record.id)?
+    }
+    for record in model.skins {
+        gltf_skin(rig_record(record.json,record.id)?,record.id,model.nodes.len(),model.accessors)?
+    }
+    for record in model.animations {
+        gltf_animation(rig_record(record.json,record.id)?,record.id,model.nodes.len(),model.accessors)?
+    }
+    for mesh in model.meshes {
+        for p in mesh.primitives {
+            p.geometry.validate()?
+            if p.material is .Some(i) && i >= model.materials.len() {
+                fail issue("archive.reference",mesh.id,"Missing material.")
+            }
+        }
+    }
+    for material in model.materials {
+        let n = model.textures.len()
+        if archive_missing_map(material.base_color_texture,n) || archive_missing_map(material.metallic_roughness_texture,n) ||
+           archive_missing_map(material.normal_texture,n) || archive_missing_map(material.occlusion_texture,n) ||
+           archive_missing_map(material.emissive_texture,n) {
+            fail issue("archive.reference",material.id,"Missing material texture.")
+        }
+    }
+    for texture in model.textures {
+        if texture.sampler is .Some(i) && i >= model.samplers.len() {
+            fail issue("archive.reference",texture.id,"Missing sampler.")
+        }
+        if texture.source >= model.images.len() || model.images[texture.source].data.is_empty() {
+            fail issue("archive.reference",texture.id,"Missing image.")
+        }
+    }
+}
+
+pub fn archive_model(move model: GltfModel) -> SceneArchive fails { Diagnostic } {
+    check_archive_model(mut model)?
+    SceneArchive { format: "blood3d.scene", schema_version: 1, model: .Some(move model) }
+}
+
+pub fn read_archive(text: str) -> SceneArchive fails { Diagnostic } {
+    let decoded: Result<SceneArchive,std.json.Bad> = try std.json.decode(text)
+    let .Ok(a) = decoded else { fail issue("archive.invalid","archive","Expected a blood3d scene archive.") }
+    if a.format != "blood3d.scene" || a.schema_version != 1 {
+        fail issue("archive.version","schema_version","Use blood3d.scene version 1.")
+    }
+    if a.model.is_some() {
+        if a.report.is_some() || !a.meshes.is_empty() {
+            fail issue("archive.invalid","model","Expected only one of model or report.")
+        }
+        let .Some(m) = std.mem.take(mut a.model) else { fail issue("archive.invalid","model","Missing model.") }
+        return archive_model(move m)?
+    }
+    let .Some(report) = a.report else { fail issue("archive.invalid","report","Missing scene data.") }
+    if report.camera.is_none() || report.lighting.is_none() {
+        fail issue("archive.invalid","report","Missing camera or lighting.")
+    }
+    let shapes: Set<str> = Set.new()
+    for mesh in a.meshes {
+        if !shapes.insert(mesh.shape.clone()) || mesh.vertices.is_empty() || mesh.vertices.len()%6 != 0 ||
+           mesh.indices.is_empty() || mesh.indices.len()%3 != 0 {
+            fail issue("archive.geometry",mesh.shape,"Expected one indexed triangle mesh per shape.")
+        }
+        for index in mesh.indices {
+            if index.to_u64() >= mesh.vertices.len()/6 { fail issue("archive.index",mesh.shape,"Vertex out of range.") }
+        }
+    }
+    let ids: Map<str,u64> = Map.new()
+    let n = report.objects.len()
+    for i in 0..n {
+        let item = report.objects[i]
+        if item.id.is_empty() || ids.contains(item.id) || item.world.len() != 16 || item.dimensions.len() != 3 ||
+           (item.shape != "group" && !shapes.contains(item.shape)) {
+            fail issue("archive.object",item.id,"Expected unique ID, transform, dimensions and mesh.")
+        }
+        ids.insert(item.id.clone(),i)
+    }
+    let seen = Vec.filled(n,n)
+    for i in 0..n {
+        let k = i
+        while seen[k] == n {
+            seen[k] = i
+            let item = report.objects[k]
+            if item.parent.is_empty() { break }
+            let .Some(parent) = ids.lookup(item.parent) else { fail issue("archive.reference",item.id,"Missing parent.") }
+            if seen[parent] == i { fail issue("archive.cycle",item.id,"Break the parent cycle.") }
+            k = parent
+        }
+    }
+    move a
+}

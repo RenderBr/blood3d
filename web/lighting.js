@@ -368,6 +368,9 @@ export function makeLightRig(gl,config,legacy) {
   } catch(err) { dispose();throw err }
   const shader=rigShader(rig,shadows,filtered)
   return {
+    inspectShadows() {
+      return shadows.map(({index,s,target,clip})=>({index,size:s.size,clip,bind:unit=>target.bind(unit,'depth',false)}))
+    },
     rig,dispose,invalidate,units:filtered?12:6+shadows.length,
     before(camera,draws) {
       update()

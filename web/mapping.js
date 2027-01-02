@@ -188,6 +188,9 @@ export function prepareMapping(layout,maps,pass=false,shading,copies=false) {
         transform:location(slot+'Matrix'),layer:location(slot+'Slice')})
     }
     return {
+      inspectMaps() {
+        return Array.from(handles,([slot,{handle}])=>({slot,target:textures.get(slot).target,bind:unit=>handle.bind(unit)}))
+      },
       activate() {
         gl.uniform1f(brightness,exposure)
         gl.uniform3fv(clear,background)

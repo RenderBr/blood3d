@@ -100,6 +100,7 @@ function assetTask(cache, key, entry, signal, start) {
     }).then(value => {
       if (controller.signal.aborted) {
         if (entry.kind==='image') value.close()
+        if (entry.kind==='reader') value.release()
         return
       }
       job.done = true
@@ -142,11 +143,15 @@ function assetTask(cache, key, entry, signal, start) {
   })
 }
 
-export function makeAssetManager({entries=[],baseURL,resolveURL,onProgress}={}) {
+export function makeAssetManager({entries=[],baseURL,resolveURL,onProgress,readers={}}={}) {
   const page = globalThis.document?.baseURI ?? globalThis.location?.href
   const base = assetURL(baseURL ?? page,page,{})
   const assets = new Map(), sources = new Map()
   const bytes = new Map(), json = new Map(), images = new Map()
+  const registry=new Map(Object.entries(readers)), decoded=new Map()
+  for(const [name,reader] of registry) {
+    if(!name.trim() || typeof reader!=='function') throw new AssetError('reader',{},'Supply named reader functions.')
+  }
   let disposed = false
   if (!Array.isArray(entries)) throw new AssetError('manifest',{},'Provide an array of asset entries.')
   for (const item of entries) {
@@ -218,6 +223,52 @@ export function makeAssetManager({entries=[],baseURL,resolveURL,onProgress}={}) 
     const url = assetURL(path,parent.url,parent)
     return request(sources.get(url) ?? {id:parentID,url,kind:'bytes'},options,parentID)
   }
+  // A reader owns its derivatives. Raw and sibling assets are borrowed
+  // from this manager. Only declared URLs may be reached through a file.
+  async function parse(id,format,{signal,metersPerUnit=1}={}) {
+    const source=lookup(id)
+    const reader=registry.get(format)
+    const entry={id,url:source.url,kind:'reader'}
+    if(!reader) throw new AssetError('reader',entry,'Choose a registered reader format.')
+    if(!Number.isFinite(metersPerUnit)||metersPerUnit<=0) throw new AssetError('units',entry,'Use a positive metersPerUnit.')
+    const key=JSON.stringify([id,format,metersPerUnit])
+    const result=await assetTask(decoded,key,entry,signal,async token=>{
+      const cleanups=[]
+      let released=false
+      function release() {
+        if(released) return
+        released=true
+        for(const cleanup of cleanups.reverse()) {
+          try { cleanup() } catch(error) { console.error('Asset cleanup',error) }
+        }
+        cleanups.length=0
+      }
+      function own(value,cleanup=v=>v.dispose()) {
+        if(released) { cleanup(value);token.throwIfAborted();throw Error('Reader already released.') }
+        cleanups.push(()=>cleanup(value))
+        return value
+      }
+      token.addEventListener('abort',release,{once:true})
+      try {
+        const data=await request(source,{kind:'bytes',signal:token})
+        token.throwIfAborted()
+        const value=await reader({id,url:source.url,format,metersPerUnit,bytes:data,signal:token,own,
+          dependency(path,kind='bytes') {
+            token.throwIfAborted()
+            const url=assetURL(path,source.url,entry)
+            if(!sources.has(url)) throw new AssetError('dependency',entry,'Declare the dependency '+url+' in the asset manifest.')
+            return dependency(id,path,{kind,signal:token})
+          }})
+        token.throwIfAborted()
+        return {value,release}
+      } catch(cause) {
+        release()
+        if(cause instanceof AssetError) throw cause
+        throw new AssetError('parse',entry,'Check '+format+' input. '+(cause?.message??'Reader failed.'),0,cause)
+      }
+    })
+    return result.value
+  }
   async function preload({signal}={}) {
     live()
     return new Map(await Promise.all([...assets.keys()].map(async id => [id,await load(id,{signal})])))
@@ -225,9 +276,10 @@ export function makeAssetManager({entries=[],baseURL,resolveURL,onProgress}={}) 
   function dispose() {
     if (disposed) return
     disposed = true
-    for (const cache of [images,json,bytes]) {
+    for (const cache of [decoded,images,json,bytes]) {
       for (const job of cache.values()) {
         if (!job.done) job.cancel()
+        else if (cache===decoded) job.value.release()
         else if (cache===images) job.value.close()
       }
       cache.clear()
@@ -235,5 +287,5 @@ export function makeAssetManager({entries=[],baseURL,resolveURL,onProgress}={}) 
     sources.clear()
     assets.clear()
   }
-  return {load,dependency,preload,dispose,get disposed() {return disposed}}
+  return {load,dependency,read:parse,preload,dispose,get disposed() {return disposed}}
 }

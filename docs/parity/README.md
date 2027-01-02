@@ -57,6 +57,10 @@ Review the installed version, both manifests and the reference constant together
 | backends | `npm run test:backends` | Renderer selection, readback, shared scene fixtures and recovery. Hardware requires `-- --chrome --require-hardware`. |
 | xr | `npm run test:xr` | Session and stereo replay, input and optional AR capability gates. Physical headset and phone qualification remains open. |
 | audio | `npm run test:audio` | Source controls, spatial transforms, synthetic signals and browser cleanup |
+| loaders | `npm run test:loaders` | OBJ, MTL, STL, PLY and XYZ fixtures, cancellation and offline imports |
+| exports | `npm run test:exports` | Scene archives, glTF validation and independent geometry readers |
+| layers | `npm run test:layers` | CSS and SVG projection, events, focus and cleanup |
+| inspector | `npm run test:inspector` | Runtime frame capture, GPU maps, overlay separation and repair replay |
 | codecs | `npm run test:codecs` | Opt-in geometry and texture decoding, offline fixtures and bounded failures |
 | nodes | `npm run test:nodes` | Typed shader programs, material and filter references, compute dispatch on supported devices |
 | shaders | `npm run test:shaders` | GLSL inputs, shader variants, cache invalidation and disposal |

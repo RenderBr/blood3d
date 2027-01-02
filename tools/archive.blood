@@ -1,0 +1,9 @@
+namespace blood3d
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let result = try archive_scene(scene())
+    match result {
+        .Ok(snapshot) => std.sys.Stdio.write_out(std.json.encode(snapshot))?
+        .Err(problem) => std.sys.Stdio.write_out(std.json.encode(problem))?
+    }
+}

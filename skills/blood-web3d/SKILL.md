@@ -5,6 +5,7 @@ description: Author, diagnose and repair blood-web3d scene.blood files through t
 
 Work from the blood-web3d project root. Each scene folder has a single `scene.blood` with `namespace blood3d` and `pub fn scene() -> Scene`. Generated runners and captures live in `out/`. Keep persistent changes in the scene source. Only compile trusted scenes.
 
+- For a trusted offline pass page, [inspect a runtime frame](../../docs/inspector.md) using `node tools/cli.mjs inspect-runtime FILE.html --time 0 --out NEW_FOLDER --json`. Use a reported draw ID to isolate a material. Rebuild from the source after a successful patch preview.
 - Start with `node tools/cli.mjs inspect FOLDER --json`. Use `--id ID` for a single node. Bounds are world-space meters. Y points up. An object inside the frustum can still be hidden.
 - For a support, overlap or occlusion failure, [review a dry run](../../docs/repairs.md) with `node tools/cli.mjs repair FOLDER --protect ID --json`. Check the affected objects and before/after measures, and keep the same checks when applying the reviewed revision and proposal. The [local MCP server](../../docs/mcp.md) exposes this workflow as `scene.repair`.
 - For iterative transforms, lighting or material edits, start a [live session](../../docs/session.md) with `node tools/cli.mjs session FOLDER --headless --file out/edits.json`. Use the current revision for each preview and query the result. Commit saves a separate overlay. Apply the chosen edits to the scene source when delivering a source change.

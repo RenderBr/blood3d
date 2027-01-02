@@ -24,7 +24,7 @@ export function buildRunner(folder, target) {
   if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
   const hasTimeline = timeline.test(files['src/entry.blood'])
   const timed = target === 'report' && hasTimeline
-  const wasm = target !== 'native' && target !== 'assertions'
+  const wasm = target !== 'native' && target !== 'assertions' && target !== 'archive'
   const geometry = target === 'report' || target === 'geometry' || target === 'session'
   const symbols = geometry ? ['mesh', 'camera_frame'] : [target]
   if (target === 'report') symbols.push('report')

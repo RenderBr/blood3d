@@ -1,0 +1,17 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let camera = blood3d.Camera { fov_y: 0.68 }
+    camera.eye.y = 0.0
+    camera.eye.z = 4.0
+    camera.target.y = 0.0
+    for format in ["obj","stl","ply"] {
+        let file = "panel.$format"
+        let assets: Vec<blood3d.Asset> = [blood3d.Asset { id: "mesh", url: file, delivery: .Embed, data: std.sys.Fs.read(file)? }]
+        if format == "obj" {
+            assets.push(blood3d.Asset { id: "mtl", url: "paints/panel.mtl", delivery: .Embed, data: std.sys.Fs.read("panel.mtl")? })
+        }
+        let page = blood3d.package_model(move assets,"mesh",format,camera,blood3d.Lighting {},0.5)?
+        std.sys.write_text("$format.html",page.html)?
+    }
+}
