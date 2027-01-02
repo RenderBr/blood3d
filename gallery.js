@@ -9,6 +9,7 @@ const icons = {
 }
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="${name==='play'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const demos = [
+  ['layers','Harbor lines','Interaction','Toggle labels and export a vector overlay of the harbor.'],
   ['xr','Lunar outpost','Interaction','Watch a stereo replay or enter an immersive session on a compatible device.'],
   ['audio','Orbital chimes','Interaction','Start playback and hear the chimes travel through space as they orbit.'],
   ['island','Coral Key','Scenes','Watch the tide wash around a palm-covered sandbar built from seeded Blood assets.'],
