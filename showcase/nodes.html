@@ -1,0 +1,805 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood3D · Shader graph</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0f1a;color:#f6f6ff;font:14px/1.4 system-ui}
+canvas{display:block;width:100%;height:calc(100dvh - 64px)}
+footer,label{display:flex;align-items:center;gap:14px}
+footer{height:64px;padding:0 16px}
+button{background:#202436;border:1px solid #424768;border-radius:8px;min-width:84px;padding:9px 12px;color:inherit;font:inherit;cursor:pointer}
+input{width:min(30vw,210px);accent-color:#67e8e3}
+output{margin-left:auto;color:#b5bfdc;font-size:13px}
+@media(max-width:520px){footer,label{gap:8px}footer{padding:0 8px}button{min-width:76px}input{width:21vw}}
+</style>
+<body><canvas aria-label="Animated procedural fragment shader"></canvas>
+<footer><button id="pause">Pause</button><label>Control <input id="effect" type="range" min="0" max="1" step="0.01" value="0.5"></label><output></output></footer>
+<script type="module">
+// Portable opaque triangle passes. Both paths take Blood's column-major
+// matrices, right-handed camera, OpenGL clip range and sRGB display colors.
+const dualWhite = {width:1,height:1,data:new Uint8Array([255,255,255,255])}
+function dualCheck(condition,message) {
+  if (!condition) throw Error('blood3d backend: '+message)
+}
+function dualFields(value,keys) {
+  dualCheck(value && typeof value==='object','expected a descriptor')
+  for (const k of Object.keys(value)) dualCheck(keys.includes(k),'unsupported parameter '+k)
+}
+const dualFinite = (v,n)=>v?.length===n && v.every(x=>typeof x==='number' && Number.isFinite(Math.fround(x)))
+function dualMesh(mesh) {
+  dualFields(mesh,['vertices','indices','halfExtent','uv'])
+  const {vertices,indices,uv}=mesh
+  const count=vertices?.length/6
+  dualCheck(vertices instanceof Float32Array && Number.isInteger(count) && count && vertices.every(Number.isFinite),
+    'use interleaved float32 position and normal triples')
+  dualCheck((indices instanceof Uint16Array || indices instanceof Uint32Array) && indices.length &&
+    indices.length%3===0 && indices.every(x=>x<count),'use in-range unsigned triangle indices')
+  dualCheck(uv===undefined || dualFinite(uv,count*2),'supply two UV components per vertex')
+  const data=new Float32Array(count*8)
+  for(let i=0;i<count;i++) {
+    data.set(vertices.subarray(i*6,i*6+6),8*i)
+    if(uv) data.set([uv[i*2],uv[i*2+1]],8*i+6)
+  }
+  return {data,indices}
+}
+function dualTexture(texture,maxSize) {
+  dualFields(texture,['width','height','data','space'])
+  const {width,height,data,space='srgb'}=texture
+  dualCheck([width,height].every(x=>Number.isInteger(x)&&x>0&&x<=maxSize) &&
+    data instanceof Uint8Array && data.length===4*width*height,'expected tightly packed RGBA8 texture')
+  dualCheck(space==='srgb'||space==='linear','texture space must be srgb or linear')
+  return texture
+}
+function dualPacket(world,draws,maxSize) {
+  const lighting=world.scene?.lighting
+  dualCheck(lighting && dualFinite(lighting.toward_light,3) &&
+    dualFinite([lighting.directional,lighting.ambient],2),'expected Blood lighting')
+  const clear=lighting.background
+  dualCheck(Number.isInteger(clear) && clear>=0 && clear<=0xffffff,'expected RGB24 background')
+  const background=[(clear>>16)/255,((clear>>8)&255)/255,(clear&255)/255,1]
+  const geometry=new Map(),textures=new Set(),codes=new Set()
+  for(const d of draws) {
+    dualFields(d,['id','code','idColor','matrix','shape','color','unlit','texture'])
+    dualCheck(Number.isInteger(d.code)&&d.code>0&&d.code<=0xffffff&&!codes.has(d.code),'expected unique nonzero RGB24 codes')
+    codes.add(d.code)
+    if(!geometry.has(d.shape)) geometry.set(d.shape,dualMesh(world.geometry.get(d.shape)))
+    textures.add(dualTexture(d.texture??dualWhite,maxSize))
+  }
+  return {geometry,textures,draws,lighting,background}
+}
+// 3 matrices and 4 vec4s match a 256-byte slot in WGSL and std140.
+function dualUniforms(data,step,packet,frame,ids) {
+  dualCheck(dualFinite(frame?.view,16)&&dualFinite(frame.projection,16),'invalid camera matrices')
+  let offset=0
+  for(const d of packet.draws) {
+    const {matrix:m,code}=d
+    dualCheck(packet.geometry.has(d.shape) && packet.textures.has(d.texture??dualWhite),
+      'prepare changed geometry or textures before drawing')
+    dualCheck(dualFinite(m,16)&&dualFinite(d.color,3),'invalid model or tint')
+    const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5])
+    dualCheck(det && Number.isFinite(Math.fround(det)),'singular model')
+    data.set(frame.projection,offset)
+    data.set(frame.view,offset+16)
+    data.set(m,offset+32)
+    data.set(ids?[(code>>16)/255,((code>>8)&255)/255,(code&255)/255]:d.color,offset+48)
+    data[offset+51]=ids||d.unlit?1:0
+    data.set(packet.lighting.toward_light,offset+52)
+    data[offset+55]=packet.lighting.ambient
+    data[offset+56]=packet.lighting.directional
+    data[offset+57]=ids?1:0
+    data[offset+58]=Math.sign(det)
+    offset+=step
+  }
+}
+const dualWGSL=`
+struct Uniforms {
+  projection: mat4x4f, view: mat4x4f, model: mat4x4f,
+  tint: vec4f, light: vec4f, flags: vec4f, pad: vec4f
+}
+@group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var image: texture_2d<f32>;
+@group(0) @binding(2) var texSampler: sampler;
+struct Vertex { @builtin(position) position: vec4f, @location(0) n: vec3f, @location(1) uv: vec2f }
+@vertex fn vs(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) uv:vec2f)->Vertex {
+  let m=u.model;
+  let a=m[0].xyz; let b=m[1].xyz; let c=m[2].xyz;
+  let cofactor=mat3x3f(cross(b,c),cross(c,a),cross(a,b));
+  let q=u.projection*u.view*m*vec4f(p,1.);
+  return Vertex(vec4f(q.xy,(q.z+q.w)*0.5,q.w),cofactor*n*u.flags.z,uv);
+}
+@fragment fn fs(v:Vertex)->@location(0) vec4f {
+  let linearColor=textureSample(image,texSampler,v.uv).rgb;
+  let display=select(1.055*pow(linearColor,vec3f(1./2.4))-0.055,12.92*linearColor,linearColor<=vec3f(0.0031308));
+  let irradiance=u.light.w+u.flags.x*max(0.,dot(normalize(v.n),u.light.xyz));
+  let exposure=select(pow(irradiance,1./2.2),1.,u.tint.a>0.5);
+  return vec4f(select(u.tint.rgb*display*exposure,u.tint.rgb,u.flags.y>0.5),1.);
+}`
+const dualBlock=`#version 300 es
+precision highp float;
+layout(std140) uniform Uniforms {
+  mat4 projection, view, model;
+  vec4 tint, light, flags, pad;
+};
+`
+const dualVS=dualBlock+`
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec2 coord;
+out vec3 n;
+out vec2 uv;
+void main(){
+  n=transpose(inverse(mat3(model)))*normal;
+  uv=coord;
+  gl_Position=projection*view*model*vec4(position,1.);
+}`
+const dualFS=dualBlock+`
+in vec3 n;
+in vec2 uv;
+uniform sampler2D image;
+out vec4 pixel;
+void main(){
+  vec3 c=texture(image,uv).rgb;
+  vec3 display=mix(1.055*pow(c,vec3(1./2.4))-0.055,12.92*c,lessThanEqual(c,vec3(0.0031308)));
+  float energy=light.w+flags.x*max(0.,dot(normalize(n),light.xyz));
+  float exposure=tint.a>0.5 ? 1. : pow(energy,1./2.2);
+  pixel=vec4(flags.y>0.5 ? tint.rgb : tint.rgb*display*exposure,1.);
+}`
+
+// No canvas type is reserved on the WebGPU path until a render pass is prepared.
+// Compute-only callers can use device directly.
+export async function createBackend(options={}) {
+  dualFields(options,['backend','gpu','canvas','samples','cull','onLost'])
+  const {backend='auto',gpu=navigator.gpu,canvas=document.createElement('canvas'),samples=1,cull='none',onLost}=options
+  dualCheck(['auto','webgpu','webgl2'].includes(backend),'choose auto, webgpu or webgl2')
+  dualCheck([1,4].includes(samples),'only 1x or 4x MSAA is supported')
+  dualCheck(['none','front','back'].includes(cull),'unsupported cull mode')
+  let adapter,device,gl,fallback=null,context,driver,prepared,state='ready'
+  if(backend!=='webgl2') {
+    try {
+      adapter=await gpu?.requestAdapter()
+      dualCheck(adapter,'no WebGPU adapter available')
+      const requiredFeatures=adapter.features.has('timestamp-query')?['timestamp-query']:[]
+      device=await adapter.requestDevice({requiredFeatures})
+    } catch(error) {
+      if(backend==='webgpu') throw error
+      fallback=error.message
+    }
+  }
+  if(!device) {
+    gl=canvas.getContext('webgl2',{alpha:false,antialias:false})
+    dualCheck(gl,'WebGL2 unavailable. Use a fresh canvas when switching backends.')
+  }
+  const kind=device?'webgpu':'webgl2'
+  const debug=gl?.getExtension('WEBGL_debug_renderer_info')
+  const timer=gl?.getExtension('EXT_disjoint_timer_query_webgl2')
+  const info=adapter?.info
+  const capabilities={
+    backend:kind,fallback,compute:!!device,
+    adapter:device ? {vendor:info?.vendor,architecture:info?.architecture,device:info?.device,
+      description:info?.description,isFallbackAdapter:info?.isFallbackAdapter} :
+      {renderer:gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)},
+    maxTextureSize:device?.limits.maxTextureDimension2D??gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    uniformAlignment:device?.limits.minUniformBufferOffsetAlignment??gl.getParameter(gl.UNIFORM_BUFFER_OFFSET_ALIGNMENT),
+    gpuTimer:device?device.features.has('timestamp-query'):!!timer,
+    samples:device || [gl.RGBA8,gl.DEPTH_COMPONENT24].every(f=>gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES).includes(4))?[1,4]:[1],
+    readback:'rgba8-top-left',depth:'less',formats:['rgba8','srgb8-alpha8']
+  }
+  if(!capabilities.samples.includes(samples)) {
+    device?.destroy()
+    throw Error(kind+' does not support '+samples+' samples')
+  }
+  function lost(reason) {
+    if(state==='disposed'||state==='lost') return
+    state='lost'
+    onLost?.(reason)
+  }
+  function glLost(e) { e.preventDefault();lost('WebGL context lost') }
+  function glRestored() { if(state==='lost')state='restorable' }
+  if(device) device.lost.then(info=>lost(info.message||info.reason))
+  else {
+    canvas.addEventListener('webglcontextlost',glLost)
+    canvas.addEventListener('webglcontextrestored',glRestored)
+  }
+  function ready() { dualCheck(state==='ready','backend is '+state) }
+  function drawable() { ready();dualCheck(driver,'prepare geometry first') }
+  function dispose() {
+    if(state==='disposed') return
+    // The browser reclaimed all WebGL handles on loss. Deleting stale
+    // objects against the restored context would set INVALID_OPERATION.
+    const stale=gl&&(state==='lost'||state==='restorable')
+    state='disposed'
+    canvas.removeEventListener('webglcontextlost',glLost)
+    canvas.removeEventListener('webglcontextrestored',glRestored)
+    if(!stale)driver?.dispose()
+    context?.unconfigure()
+    device?.destroy()
+    prepared=null
+    driver=null
+  }
+  const api={
+    kind,device:device??null,gl:gl??null,canvas,capabilities,dispose,
+    get state(){return state},
+    async prepare(world,draws) {
+      ready()
+      const packet=dualPacket(world,draws,capabilities.maxTextureSize)
+      state='preparing'
+      try {
+        if(device&&!context) {
+          context=canvas.getContext('webgpu')
+          dualCheck(context,'use a fresh WebGPU canvas')
+          context.configure({device,format:'rgba8unorm',usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT,alphaMode:'opaque'})
+        }
+        const config={canvas,context,gl,device,packet,cull,samples,timer,capabilities}
+        const next=device ? await dualGpu(config) : dualGl(config)
+        if(state!=='preparing') {next.dispose();throw Error('Backend '+state)}
+        driver?.dispose()
+        driver=next
+        prepared=[world,draws]
+      } finally {if(state==='preparing')state='ready'}
+    },
+    draw(frame,pass={}) {
+      drawable()
+      dualFields(pass,['ids'])
+      dualCheck(pass.ids===undefined||typeof pass.ids==='boolean','ids must be boolean')
+      driver.submit(frame,!!pass.ids)
+    },
+    async readPixels() {drawable();return driver.read()},
+    async profile(frame) {
+      drawable()
+      const start=performance.now()
+      const gpuTime=driver.submit(frame,false,true)
+      const submitted=performance.now()
+      const pixels=await driver.read()
+      const end=performance.now()
+      return {submission_ms:submitted-start,synchronized_ms:end-start,gpu_ms:await gpuTime,pixels}
+    },
+    async recover(overrides={}) {
+      dualCheck(state==='lost'||state==='restorable','recover only after loss')
+      const scene=prepared
+      const destination=overrides.canvas??(state==='restorable'?canvas:document.createElement('canvas'))
+      destination.width=canvas.width;destination.height=canvas.height
+      dispose()
+      const next=await createBackend({...options,...overrides,canvas:destination})
+      try {if(scene)await next.prepare(...scene);return next}
+      catch(error){next.dispose();throw error}
+    }
+  }
+  return api
+}
+
+const dualAlign=(n,m)=>Math.ceil(n/m)*m
+async function dualGpu({canvas,context,device:d,packet,cull,samples,capabilities}) {
+  const owned=[]
+  const own=obj=>(owned.push(obj),obj)
+  const B=GPUBufferUsage,T=GPUTextureUsage
+  const meshes=new Map(),bind=new Map()
+  const step=dualAlign(256,capabilities.uniformAlignment)
+  const data=new Float32Array(step/4*Math.max(1,packet.draws.length))
+  dualCheck(data.byteLength<=d.limits.maxBufferSize,'draw list exceeds device uniform allocation limit')
+  let w,h,color,depth,msaa,lastSamples
+  function releaseTargets() {
+    for(const target of [color,depth,msaa]) target?.destroy()
+    color=depth=msaa=null
+  }
+  function dispose() {
+    releaseTargets()
+    for(const r of owned.splice(0))r.destroy()
+  }
+  function createBuffer(array,usage) {
+    // Uint16 triangles need padding for queue.writeBuffer.
+    const bytes=dualAlign(array.byteLength,4)
+    const buffer=own(d.createBuffer({size:bytes,usage:usage|B.COPY_DST}))
+    if(bytes===array.byteLength) d.queue.writeBuffer(buffer,0,array)
+    else {
+      const padded=new Uint8Array(bytes)
+      padded.set(new Uint8Array(array.buffer,array.byteOffset,array.byteLength))
+      d.queue.writeBuffer(buffer,0,padded)
+    }
+    return buffer
+  }
+  function targets(count) {
+    if(w===canvas.width&&h===canvas.height&&lastSamples===count) return
+    w=canvas.width;h=canvas.height
+    dualCheck(Math.min(w,h)>0&&Math.max(w,h)<=capabilities.maxTextureSize,'unsupported viewport')
+    releaseTargets()
+    const size=[w,h]
+    color=d.createTexture({size,format:'rgba8unorm',usage:T.RENDER_ATTACHMENT|T.COPY_SRC})
+    if(count>1)msaa=d.createTexture({size,format:'rgba8unorm',sampleCount:count,usage:T.RENDER_ATTACHMENT})
+    depth=d.createTexture({size,format:'depth24plus',sampleCount:count,usage:T.RENDER_ATTACHMENT})
+    lastSamples=count
+  }
+  async function map(buffer,decode) {
+    try {
+      await buffer.mapAsync(GPUMapMode.READ)
+      const value=decode(buffer.getMappedRange())
+      buffer.unmap()
+      return value
+    } finally {buffer.destroy()}
+  }
+  function read() {
+    dualCheck(color,'submit a frame before readback')
+    const row=w*4,pitch=dualAlign(row,256),height=h
+    const buffer=d.createBuffer({size:pitch*height,usage:B.COPY_DST|B.MAP_READ})
+    const encoder=d.createCommandEncoder()
+    encoder.copyTextureToBuffer({texture:color},{buffer,bytesPerRow:pitch},[w,h])
+    d.queue.submit([encoder.finish()])
+    return map(buffer,raw=>{
+      const pixels=new Uint8Array(row*height)
+      for(let y=0;y<height;y++)pixels.set(new Uint8Array(raw,y*pitch,row),y*row)
+      return pixels
+    })
+  }
+  const pipelines=new Map()
+  let uniforms,queries,resolved
+  d.pushErrorScope('validation')
+  try {
+    for(const [id,{data,indices}] of packet.geometry) {
+      meshes.set(id,{v:createBuffer(data,B.VERTEX),i:createBuffer(indices,B.INDEX),
+        format:indices.BYTES_PER_ELEMENT===2?'uint16':'uint32',count:indices.length})
+    }
+    uniforms=own(d.createBuffer({size:data.byteLength,usage:B.UNIFORM|B.COPY_DST}))
+    const module=d.createShaderModule({code:dualWGSL})
+    const layout=d.createBindGroupLayout({entries:[
+      {binding:0,visibility:GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,buffer:{hasDynamicOffset:true,minBindingSize:256}},
+      {binding:1,visibility:GPUShaderStage.FRAGMENT,texture:{}},
+      {binding:2,visibility:GPUShaderStage.FRAGMENT,sampler:{}}
+    ]})
+    const sampler=d.createSampler()
+    for(const tex of packet.textures) {
+      const {width,height,data,space}=tex
+      const texture=own(d.createTexture({size:[width,height],format:space==='linear'?'rgba8unorm':'rgba8unorm-srgb',
+        usage:T.COPY_DST|T.TEXTURE_BINDING}))
+      d.queue.writeTexture({texture},data,{bytesPerRow:width*4},[width,height])
+      bind.set(tex,d.createBindGroup({layout,entries:[
+        {binding:0,resource:{buffer:uniforms,size:256}},{binding:1,resource:texture.createView()},{binding:2,resource:sampler}
+      ]}))
+    }
+    const pipelineLayout=d.createPipelineLayout({bindGroupLayouts:[layout]})
+    for(const count of new Set([samples,1])) pipelines.set(count,await d.createRenderPipelineAsync({
+      layout:pipelineLayout,
+      vertex:{module,entryPoint:'vs',buffers:[{arrayStride:32,attributes:[
+        {shaderLocation:0,offset:0,format:'float32x3'},
+        {shaderLocation:1,offset:12,format:'float32x3'},
+        {shaderLocation:2,offset:24,format:'float32x2'}
+      ]}]},
+      fragment:{module,entryPoint:'fs',targets:[{format:'rgba8unorm'}]},
+      depthStencil:{format:'depth24plus',depthWriteEnabled:true,depthCompare:'less'},
+      primitive:{topology:'triangle-list',cullMode:cull,frontFace:'ccw'},multisample:{count}
+    }))
+    if(capabilities.gpuTimer) {
+      queries=own(d.createQuerySet({type:'timestamp',count:2}))
+      resolved=own(d.createBuffer({size:16,usage:B.QUERY_RESOLVE|B.COPY_SRC}))
+    }
+  } catch(error) {
+    dispose()
+    throw error
+  } finally {
+    const validation=await d.popErrorScope()
+    if(validation){dispose();throw Error(validation.message)}
+  }
+  function submit(frame,ids,measure=false) {
+    dualUniforms(data,step/4,packet,frame,ids)
+    const count=ids?1:samples
+    targets(count)
+    d.queue.writeBuffer(uniforms,0,data)
+    const encoder=d.createCommandEncoder()
+    const timed=measure&&queries
+    const pass=encoder.beginRenderPass({
+      colorAttachments:[{view:(msaa??color).createView(),resolveTarget:msaa?color.createView():undefined,
+        loadOp:'clear',clearValue:ids?[0,0,0,1]:packet.background,storeOp:msaa?'discard':'store'}],
+      depthStencilAttachment:{view:depth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'discard'},
+      timestampWrites:timed?{querySet:queries,beginningOfPassWriteIndex:0,endOfPassWriteIndex:1}:undefined
+    })
+    pass.setPipeline(pipelines.get(count))
+    for(const [i,item] of packet.draws.entries()) {
+      const mesh=meshes.get(item.shape)
+      pass.setBindGroup(0,bind.get(item.texture??dualWhite),[i*step])
+      pass.setVertexBuffer(0,mesh.v)
+      pass.setIndexBuffer(mesh.i,mesh.format)
+      pass.drawIndexed(mesh.count)
+    }
+    pass.end()
+    let stamps
+    if(timed) {
+      stamps=d.createBuffer({size:16,usage:B.COPY_DST|B.MAP_READ})
+      encoder.resolveQuerySet(queries,0,2,resolved,0)
+      encoder.copyBufferToBuffer(resolved,0,stamps,0,16)
+    }
+    encoder.copyTextureToTexture({texture:color},{texture:context.getCurrentTexture()},[w,h])
+    d.queue.submit([encoder.finish()])
+    return stamps?map(stamps,raw=>{
+      const [start,end]=new BigUint64Array(raw)
+      // Some adapters quantize both timestamps to the same tick.
+      return end>start?Number(end-start)/1e6:null
+    }).catch(()=>null):null
+  }
+  return {submit,read,dispose}
+}
+
+
+function dualGl({canvas,gl:g,packet,cull,samples,timer,capabilities}) {
+  const owned=[],targets=[]
+  const own=(obj,release,group=owned)=>{
+    dualCheck(obj,'WebGL allocation failed')
+    group.push(()=>release.call(g,obj))
+    return obj
+  }
+  function dispose() {
+    for(const release of [...targets.splice(0),...owned.splice(0)].reverse())release()
+  }
+  function checkError() {
+    const code=g.getError()
+    dualCheck(code===g.NO_ERROR&&!g.isContextLost(),'WebGL error '+code)
+  }
+  const meshes=new Map(),textures=new Map()
+  const step=dualAlign(256,capabilities.uniformAlignment)
+  const data=new Float32Array(step/4*Math.max(1,packet.draws.length))
+  let program,uniforms,w,h,single,multi,lastSamples
+  function loadBuffer(target,data) {
+    const b=own(g.createBuffer(),g.deleteBuffer)
+    g.bindBuffer(target,b)
+    g.bufferData(target,data,g.STATIC_DRAW)
+  }
+  try {
+    program=own(g.createProgram(),g.deleteProgram)
+    for(const [type,source] of [[g.VERTEX_SHADER,dualVS],[g.FRAGMENT_SHADER,dualFS]]) {
+      const shader=own(g.createShader(type),g.deleteShader)
+      g.shaderSource(shader,source)
+      g.compileShader(shader)
+      dualCheck(g.getShaderParameter(shader,g.COMPILE_STATUS),g.getShaderInfoLog(shader))
+      g.attachShader(program,shader)
+    }
+    g.linkProgram(program)
+    dualCheck(g.getProgramParameter(program,g.LINK_STATUS),g.getProgramInfoLog(program))
+    g.uniformBlockBinding(program,g.getUniformBlockIndex(program,'Uniforms'),0)
+    uniforms=own(g.createBuffer(),g.deleteBuffer)
+    g.bindBuffer(g.UNIFORM_BUFFER,uniforms)
+    g.bufferData(g.UNIFORM_BUFFER,data.byteLength,g.DYNAMIC_DRAW)
+    for(const [id,{data,indices}] of packet.geometry) {
+      const vao=own(g.createVertexArray(),g.deleteVertexArray)
+      g.bindVertexArray(vao)
+      loadBuffer(g.ARRAY_BUFFER,data)
+      loadBuffer(g.ELEMENT_ARRAY_BUFFER,indices)
+      for(let i=0;i<3;i++) {
+        g.enableVertexAttribArray(i)
+        g.vertexAttribPointer(i,i===2?2:3,g.FLOAT,false,32,i*12)
+      }
+      meshes.set(id,{vao,count:indices.length,format:indices.BYTES_PER_ELEMENT===2?g.UNSIGNED_SHORT:g.UNSIGNED_INT})
+    }
+    g.bindVertexArray(null)
+    g.activeTexture(g.TEXTURE0)
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false)
+    for(const tex of packet.textures) {
+      const texture=own(g.createTexture(),g.deleteTexture)
+      g.bindTexture(g.TEXTURE_2D,texture)
+      g.texImage2D(g.TEXTURE_2D,0,tex.space==='linear'?g.RGBA8:g.SRGB8_ALPHA8,
+        tex.width,tex.height,0,g.RGBA,g.UNSIGNED_BYTE,tex.data)
+      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.NEAREST)
+      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.NEAREST)
+      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE)
+      g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
+      textures.set(tex,texture)
+    }
+    checkError()
+  } catch(error){dispose();throw error}
+  function framebuffer(count) {
+    const fb=own(g.createFramebuffer(),g.deleteFramebuffer,targets)
+    g.bindFramebuffer(g.FRAMEBUFFER,fb)
+    for(const [point,format] of [[g.COLOR_ATTACHMENT0,g.RGBA8],[g.DEPTH_ATTACHMENT,g.DEPTH_COMPONENT24]]) {
+      const rb=own(g.createRenderbuffer(),g.deleteRenderbuffer,targets)
+      g.bindRenderbuffer(g.RENDERBUFFER,rb)
+      g.renderbufferStorageMultisample(g.RENDERBUFFER,count===1?0:count,format,w,h)
+      g.framebufferRenderbuffer(g.FRAMEBUFFER,point,g.RENDERBUFFER,rb)
+    }
+    dualCheck(g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE,'incomplete framebuffer')
+    return fb
+  }
+  function resize(count) {
+    if(w===canvas.width&&h===canvas.height&&lastSamples===count)return
+    w=canvas.width;h=canvas.height
+    dualCheck(Math.min(w,h)>0&&Math.max(w,h)<=capabilities.maxTextureSize,'unsupported viewport')
+    for(const release of targets.splice(0)) release()
+    single=framebuffer(1)
+    multi=count===1?null:framebuffer(count)
+    lastSamples=count
+  }
+  function read() {
+    dualCheck(single,'submit a frame before readback')
+    const bottom=new Uint8Array(w*h*4),pixels=new Uint8Array(w*h*4)
+    g.bindFramebuffer(g.READ_FRAMEBUFFER,single)
+    g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,bottom)
+    checkError()
+    for(let y=0;y<h;y++) pixels.set(bottom.subarray(y*w*4,(y+1)*w*4),(h-y-1)*w*4)
+    return pixels
+  }
+  async function gpuTime(q) {
+    try {
+      for(let i=0;i<250&&!g.isContextLost();i++) {
+        await new Promise(resolve=>setTimeout(resolve,4))
+        const available=g.getQueryParameter(q,g.QUERY_RESULT_AVAILABLE)
+        if(g.getParameter(timer.GPU_DISJOINT_EXT)) return null
+        if(available)return g.getQueryParameter(q,g.QUERY_RESULT)/1e6||null
+      }
+      return null
+    } finally { g.deleteQuery(q) }
+  }
+  function submit(frame,ids,measure=false) {
+    dualUniforms(data,step/4,packet,frame,ids)
+    resize(ids?1:samples)
+    const query=measure&&timer?g.createQuery():null
+    g.disable(g.DITHER)
+    g.disable(g.BLEND)
+    g.disable(g.SCISSOR_TEST)
+    if(cull==='none')g.disable(g.CULL_FACE)
+    else {
+      g.enable(g.CULL_FACE)
+      g.frontFace(g.CCW)
+      g.cullFace(cull==='back'?g.BACK:g.FRONT)
+    }
+    g.enable(g.DEPTH_TEST)
+    g.depthFunc(g.LESS)
+    g.depthMask(true)
+    g.viewport(0,0,w,h)
+    g.useProgram(program)
+    g.bindBuffer(g.UNIFORM_BUFFER,uniforms)
+    g.bufferSubData(g.UNIFORM_BUFFER,0,data)
+    g.bindFramebuffer(g.FRAMEBUFFER,multi??single)
+    if(query)g.beginQuery(timer.TIME_ELAPSED_EXT,query)
+    g.clearColor(...(ids?[0,0,0,1]:packet.background))
+    g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
+    for(const [i,item] of packet.draws.entries()) {
+      const {vao,count,format}=meshes.get(item.shape)
+      g.bindVertexArray(vao)
+      g.bindTexture(g.TEXTURE_2D,textures.get(item.texture??dualWhite))
+      g.bindBufferRange(g.UNIFORM_BUFFER,0,uniforms,i*step,256)
+      g.drawElements(g.TRIANGLES,count,format,0)
+    }
+    const blit=dest=>{
+      g.bindFramebuffer(g.DRAW_FRAMEBUFFER,dest)
+      g.blitFramebuffer(0,0,w,h,0,0,w,h,g.COLOR_BUFFER_BIT,g.NEAREST)
+    }
+    if(multi) {
+      blit(single)
+      g.bindFramebuffer(g.READ_FRAMEBUFFER,single)
+    }
+    if(query)g.endQuery(timer.TIME_ELAPSED_EXT)
+    blit(null)
+    g.bindFramebuffer(g.FRAMEBUFFER,null)
+    checkError()
+    return query?gpuTime(query):null
+  }
+  return {submit,read,dispose}
+}
+// The graph compiler fixes the ABI. Bindings 0..3 hold the per-dispatch
+// uniform, vec4 storage, color input and prior color input respectively.
+export function nodeCapabilities(backend) {
+  const gpu=backend.kind==='webgpu'
+  return {fragment:gpu || backend.kind==='webgl2',compute:gpu,storage:gpu,language:gpu?'wgsl':'glsl'}
+}
+function nodeRequire(ok,message,code='nodes.binding') {
+  if(!ok) throw Object.assign(Error(message),{code})
+}
+async function nodeRead(device,size,copy) {
+  const buffer=device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ})
+  try {
+    const encoder=device.createCommandEncoder()
+    copy(encoder,buffer)
+    device.queue.submit([encoder.finish()])
+    await buffer.mapAsync(GPUMapMode.READ)
+    return buffer.getMappedRange().slice(0)
+  } finally {buffer.destroy()}
+}
+
+export function nodeStorage(backend,data) {
+  const {device}=backend
+  nodeRequire(device,'Storage buffers require WebGPU.','nodes.unsupported')
+  nodeRequire(data instanceof Float32Array && data.length>0 && data.length%4===0 && data.every(Number.isFinite),
+    'Supply finite float32 vec4 records.')
+  nodeRequire(data.byteLength<=Math.min(device.limits.maxStorageBufferBindingSize,device.limits.maxBufferSize) &&
+    Math.ceil(data.length/256)<=device.limits.maxComputeWorkgroupsPerDimension,'Storage exceeds device limits.')
+  const usage=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC
+  const buffer=device.createBuffer({size:data.byteLength,usage})
+  device.queue.writeBuffer(buffer,0,data)
+  let disposed=false
+  return {
+    count:data.length/4,device,buffer,
+    get disposed(){return disposed},
+    async read(){
+      nodeRequire(!disposed,'Storage released.')
+      return new Float32Array(await nodeRead(device,buffer.size,(encoder,out)=>encoder.copyBufferToBuffer(buffer,0,out,0,buffer.size)))
+    },
+    dispose(){disposed=true;buffer.destroy()}
+  }
+}
+
+export async function createNodePass(backend,program,resources={}) {
+  const {stage,bindings}=program
+  const compute=stage==='compute'
+  const {device,gl,canvas}=backend
+  const store=resources.storage
+  nodeRequire(program.schema_version===1 && Array.isArray(bindings) && (compute||stage==='fragment'),
+    'Expected a compiled fragment or compute graph. Use NodeGraph.material for meshes.','nodes.program')
+  nodeRequire(device?program.wgsl:gl && program.glsl && !compute && !bindings.includes('storage'),
+    'The requested graph has no implementation on this backend. Storage and compute require WebGPU.','nodes.unsupported')
+  nodeRequire(Object.keys(resources).every(k=>bindings.includes(k)),'Unexpected binding.')
+  for(const key of bindings){
+    if(key==='storage') nodeRequire(store?.device===device && !store?.disposed,'Provide a live buffer on this device.')
+    else {
+      const {width:w,height:h,data}=resources[key]??{}
+      nodeRequire(['image','history'].includes(key) && Number.isInteger(w) && Number.isInteger(h) && w>0 && h>0 &&
+        Math.max(w,h)<=backend.capabilities.maxTextureSize && data instanceof Uint8Array && data.length===w*h*4,
+        'Provide an RGBA8 image for '+key+'.')
+    }
+  }
+  const release=[]
+  let disposed=false
+  function dispose(){if(!disposed){disposed=true;for(const drop of release.reverse())drop()}}
+  try {
+    const execute=device?await gpuNodes(device,canvas,program,resources,release):glNodes(gl,program,resources,release)
+    return {dispose,async run({time=0,control=0,read=false}={}){
+      nodeRequire(!disposed && !store?.disposed && (!backend.state || backend.state==='ready'),'Rebuild the pass after disposal or device loss.')
+      const values=new Float32Array([time,canvas.width,canvas.height,control])
+      nodeRequire(values.every(Number.isFinite) && canvas.width && canvas.height,'Expected finite uniforms and a nonempty viewport.')
+      return execute(values,read)
+    }}
+  } catch(error){dispose();throw error}
+}
+
+function glNodes(gl,program,resources,release) {
+  const pipeline=gl.createProgram()
+  release.push(()=>gl.deleteProgram(pipeline))
+  function attach(kind,text) {
+    const s=gl.createShader(kind)
+    try {
+      gl.shaderSource(s,text)
+      gl.compileShader(s)
+      nodeRequire(gl.getShaderParameter(s,gl.COMPILE_STATUS),gl.getShaderInfoLog(s),'nodes.compile')
+      gl.attachShader(pipeline,s)
+    } finally {gl.deleteShader(s)}
+  }
+  attach(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}')
+  attach(gl.FRAGMENT_SHADER,program.glsl)
+  gl.linkProgram(pipeline)
+  nodeRequire(gl.getProgramParameter(pipeline,gl.LINK_STATUS),gl.getProgramInfoLog(pipeline),'nodes.compile')
+  const uniform=gl.getUniformLocation(pipeline,'cfg')
+  const images=program.bindings.map(key=>{
+    const {width,height,data}=resources[key]
+    const image=gl.createTexture()
+    release.push(()=>gl.deleteTexture(image))
+    gl.bindTexture(gl.TEXTURE_2D,image)
+    for(const flag of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,flag,gl.NEAREST)
+    for(const flag of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,flag,gl.CLAMP_TO_EDGE)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+    return {image,binding:gl.getUniformLocation(pipeline,'t'+key)}
+  })
+  return (values,read)=>{
+    const [,w,h]=values
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.bindVertexArray(null)
+    gl.viewport(0,0,w,h)
+    for(const flag of [gl.DEPTH_TEST,gl.BLEND,gl.CULL_FACE,gl.SCISSOR_TEST,gl.DITHER,gl.STENCIL_TEST])gl.disable(flag)
+    gl.colorMask(true,true,true,true)
+    gl.useProgram(pipeline)
+    gl.uniform4fv(uniform,values)
+    images.forEach(({image,binding},i)=>{
+      gl.activeTexture(gl.TEXTURE0+i)
+      gl.bindTexture(gl.TEXTURE_2D,image)
+      gl.uniform1i(binding,i)
+    })
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    nodeRequire(!gl.getError() && !gl.isContextLost(),'GL draw failed.','nodes.draw')
+    if(read){
+      const pixels=new Uint8Array(w*h*4),out=pixels.slice()
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      for(let i=0;i<h;i++)out.set(pixels.subarray(i*w*4,(i+1)*w*4),(h-1-i)*w*4)
+      return out
+    }
+  }
+}
+
+async function gpuNodes(device,canvas,program,resources,release){
+  const compute=program.stage==='compute'
+  const visibility=compute?GPUShaderStage.COMPUTE:GPUShaderStage.FRAGMENT
+  const uniform=device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST})
+  release.push(()=>uniform.destroy())
+  const entries=[{binding:0,visibility,buffer:{type:'uniform'}}]
+  const slots=[{binding:0,resource:{buffer:uniform}}]
+  for(const key of program.bindings) {
+    if(key==='storage'){
+      entries.push({binding:1,visibility,buffer:{type:compute?'storage':'read-only-storage'}})
+      slots.push({binding:1,resource:{buffer:resources.storage.buffer}})
+    } else {
+      const binding=key==='image'?2:3
+      const {width,height,data}=resources[key]
+      const size={width,height}
+      const tex=device.createTexture({size,format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST})
+      release.push(()=>tex.destroy())
+      device.queue.writeTexture({texture:tex},data,{bytesPerRow:4*width},size)
+      entries.push({binding,visibility,texture:{}})
+      slots.push({binding,resource:tex.createView()})
+    }
+  }
+  const group=device.createBindGroupLayout({entries})
+  const layout=device.createPipelineLayout({bindGroupLayouts:[group]})
+  const binding=device.createBindGroup({layout:group,entries:slots})
+  const module=device.createShaderModule({code:program.wgsl})
+  const format=navigator.gpu.getPreferredCanvasFormat()
+  let pipeline,ctx
+  if(compute) pipeline=await device.createComputePipelineAsync({layout,compute:{module,entryPoint:'main'}})
+  else {
+    const vertex=device.createShaderModule({code:'@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(select(-1.,3.,i==1u),select(-1.,3.,i==2u),0.,1.);}'})
+    pipeline=await device.createRenderPipelineAsync({layout,vertex:{module:vertex,entryPoint:'vs'},
+      fragment:{module,entryPoint:'main',targets:[{format}]}})
+    ctx=canvas.getContext('webgpu')
+    nodeRequire(ctx,'Choose a fresh WebGPU canvas.')
+    ctx.configure({device,format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC})
+  }
+  return async (values,read)=>{
+    const [,w,h]=values
+    device.queue.writeBuffer(uniform,0,values)
+    const encoder=device.createCommandEncoder()
+    const texture=ctx?.getCurrentTexture()
+    const pass=compute?encoder.beginComputePass():encoder.beginRenderPass({colorAttachments:[{
+      view:texture.createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]})
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0,binding)
+    if(compute)pass.dispatchWorkgroups(Math.ceil(resources.storage.count/64))
+    else pass.draw(3)
+    pass.end()
+    device.queue.submit([encoder.finish()])
+    if(!read)return
+    if(compute)return resources.storage.read()
+    const stride=Math.ceil(w/64)*256
+    const pixels=new Uint8Array(await nodeRead(device,h*stride,(copy,out)=>
+      copy.copyTextureToBuffer({texture},{buffer:out,bytesPerRow:stride},[w,h])))
+    const result=new Uint8Array(4*w*h)
+    for(let i=0;i<h;i++)result.set(pixels.subarray(stride*i,stride*i+4*w),i*4*w)
+    if(format==='bgra8unorm')for(let i=0;i<result.length;i+=4){
+      const b=result[i];result[i]=result[i+2];result[i+2]=b
+    }
+    return result
+  }
+}
+const graphProgram={"schema_version":1,"stage":"fragment","glsl":"#version 300 es\nprecision highp float;\nuniform vec4 cfg;\nuniform highp sampler2D timage;\nuniform highp sampler2D thistory;\nout vec4 pixel;\nfloat func0(float arg) {\nfloat v0 = arg;\nfloat v1 = sin(v0);\nfloat v2 = 0.5;\nfloat v3 = v1 * v2;\nfloat v4 = v3 + v2;\nreturn v4;\n}\nvoid main() {\nvec2 graphUV=vec2(gl_FragCoord.x,cfg.z-gl_FragCoord.y)/cfg.yz;\nvec2 v0 = graphUV;\nfloat v1 = cfg.x;\nfloat v2 = cfg.w;\nfloat v3 = 1.0;\nfloat v4 = 2.0;\nvec2 v5 = vec2(0.5,0.5);\nvec2 v6 = v0 - v5;\nvec2 v7 = vec2(3.0,2.0);\nvec2 v8 = v6 * v7;\nfloat v9 = 0.37;\nfloat v10 = v1 * v9;\nfloat v11 = v3 + v2;\nfloat v12 = 0.85;\nfloat v13 = 1.7;\nfloat v14 = 0.56;\nfloat v15 = v10 * v12;\nvec2 v16 = vec2(v15);\nvec2 v17 = v8 * v13;\nvec2 v18 = v17 + v16;\nfloat v19 = v18.y;\nfloat v20 = v18.x;\nfloat v21 = sin(v19);\nfloat v22 = cos(v20);\nvec2 v23 = vec2(v21,v22);\nfloat v24 = v14 * v11;\nvec2 v25 = v23 * v24;\nvec2 v26 = v8 + v25;\nfloat v27 = 1.34;\nfloat v28 = 3.15;\nfloat v29 = 0.21960784;\nfloat v30 = v10 * v27;\nvec2 v31 = vec2(v30);\nvec2 v32 = v26 * v28;\nvec2 v33 = v32 + v31;\nfloat v34 = v33.y;\nfloat v35 = v33.x;\nfloat v36 = sin(v34);\nfloat v37 = cos(v35);\nvec2 v38 = vec2(v36,v37);\nfloat v39 = v29 * v11;\nvec2 v40 = v38 * v39;\nvec2 v41 = v26 + v40;\nfloat v42 = 1.83;\nfloat v43 = 4.6000004;\nfloat v44 = 0.13658537;\nfloat v45 = v10 * v42;\nvec2 v46 = vec2(v45);\nvec2 v47 = v41 * v43;\nvec2 v48 = v47 + v46;\nfloat v49 = v48.y;\nfloat v50 = v48.x;\nfloat v51 = sin(v49);\nfloat v52 = cos(v50);\nvec2 v53 = vec2(v51,v52);\nfloat v54 = v44 * v11;\nvec2 v55 = v53 * v54;\nvec2 v56 = v41 + v55;\nfloat v57 = 2.3200002;\nfloat v58 = 6.05;\nfloat v59 = 0.09911505;\nfloat v60 = v10 * v57;\nvec2 v61 = vec2(v60);\nvec2 v62 = v56 * v58;\nvec2 v63 = v62 + v61;\nfloat v64 = v63.y;\nfloat v65 = v63.x;\nfloat v66 = sin(v64);\nfloat v67 = cos(v65);\nvec2 v68 = vec2(v66,v67);\nfloat v69 = v59 * v11;\nvec2 v70 = v68 * v69;\nvec2 v71 = v56 + v70;\nfloat v72 = v71.x;\nfloat v73 = v71.y;\nfloat v74 = 7.0;\nfloat v75 = v72 + v10;\nfloat v76 = sin(v75);\nfloat v77 = v76 + v73;\nfloat v78 = v77 * v74;\nfloat v79 = func0(v78);\nfloat v80 = 3.0;\nfloat v81 = pow(v79,v80);\nvec3 v82 = vec3(0.022,0.03,0.098);\nvec3 v83 = vec3(0.025,0.32,0.77);\nvec3 v84 = vec3(0.18,0.98,0.96);\nvec3 v85 = vec3(1.0,0.22,0.14);\nvec3 v86 = vec3(1.0,0.84,0.53);\nfloat v87 = v72 * v4;\nfloat v88 = func0(v87);\nvec3 v89 = mix(v83,v85,v88);\nvec3 v90 = mix(v84,v86,v88);\nvec3 v91 = mix(v82,v89,v79);\nvec3 v92 = mix(v91,v90,v81);\nfloat v93 = 38.0;\nfloat v94 = v77 * v93;\nfloat v95 = func0(v94);\nfloat v96 = 6.0;\nfloat v97 = pow(v95,v96);\nfloat v98 = 0.35;\nfloat v99 = v97 * v98;\nfloat v100 = length(v6);\nfloat v101 = v3 - v100;\nvec3 v102 = v92 * v101;\nvec3 v103 = mix(v102,v90,v99);\nvec4 v104 = vec4(v103,v3);\npixel = v104;\n}\n","wgsl":"fn func0(arg:f32) -> f32 {\nlet v0: f32 = arg;\nlet v1: f32 = sin(v0);\nlet v2: f32 = 0.5;\nlet v3: f32 = v1 * v2;\nlet v4: f32 = v3 + v2;\nreturn v4;\n}\n@group(0) @binding(0) var<uniform> cfg:vec4f;\n@fragment fn main(@builtin(position) pos:vec4f) -> @location(0) vec4f {\nlet graphUV=pos.xy/cfg.yz;\nlet v0: vec2f = graphUV;\nlet v1: f32 = cfg.x;\nlet v2: f32 = cfg.w;\nlet v3: f32 = 1.0;\nlet v4: f32 = 2.0;\nlet v5: vec2f = vec2f(0.5,0.5);\nlet v6: vec2f = v0 - v5;\nlet v7: vec2f = vec2f(3.0,2.0);\nlet v8: vec2f = v6 * v7;\nlet v9: f32 = 0.37;\nlet v10: f32 = v1 * v9;\nlet v11: f32 = v3 + v2;\nlet v12: f32 = 0.85;\nlet v13: f32 = 1.7;\nlet v14: f32 = 0.56;\nlet v15: f32 = v10 * v12;\nlet v16: vec2f = vec2f(v15);\nlet v17: vec2f = v8 * v13;\nlet v18: vec2f = v17 + v16;\nlet v19: f32 = v18.y;\nlet v20: f32 = v18.x;\nlet v21: f32 = sin(v19);\nlet v22: f32 = cos(v20);\nlet v23: vec2f = vec2f(v21,v22);\nlet v24: f32 = v14 * v11;\nlet v25: vec2f = v23 * v24;\nlet v26: vec2f = v8 + v25;\nlet v27: f32 = 1.34;\nlet v28: f32 = 3.15;\nlet v29: f32 = 0.21960784;\nlet v30: f32 = v10 * v27;\nlet v31: vec2f = vec2f(v30);\nlet v32: vec2f = v26 * v28;\nlet v33: vec2f = v32 + v31;\nlet v34: f32 = v33.y;\nlet v35: f32 = v33.x;\nlet v36: f32 = sin(v34);\nlet v37: f32 = cos(v35);\nlet v38: vec2f = vec2f(v36,v37);\nlet v39: f32 = v29 * v11;\nlet v40: vec2f = v38 * v39;\nlet v41: vec2f = v26 + v40;\nlet v42: f32 = 1.83;\nlet v43: f32 = 4.6000004;\nlet v44: f32 = 0.13658537;\nlet v45: f32 = v10 * v42;\nlet v46: vec2f = vec2f(v45);\nlet v47: vec2f = v41 * v43;\nlet v48: vec2f = v47 + v46;\nlet v49: f32 = v48.y;\nlet v50: f32 = v48.x;\nlet v51: f32 = sin(v49);\nlet v52: f32 = cos(v50);\nlet v53: vec2f = vec2f(v51,v52);\nlet v54: f32 = v44 * v11;\nlet v55: vec2f = v53 * v54;\nlet v56: vec2f = v41 + v55;\nlet v57: f32 = 2.3200002;\nlet v58: f32 = 6.05;\nlet v59: f32 = 0.09911505;\nlet v60: f32 = v10 * v57;\nlet v61: vec2f = vec2f(v60);\nlet v62: vec2f = v56 * v58;\nlet v63: vec2f = v62 + v61;\nlet v64: f32 = v63.y;\nlet v65: f32 = v63.x;\nlet v66: f32 = sin(v64);\nlet v67: f32 = cos(v65);\nlet v68: vec2f = vec2f(v66,v67);\nlet v69: f32 = v59 * v11;\nlet v70: vec2f = v68 * v69;\nlet v71: vec2f = v56 + v70;\nlet v72: f32 = v71.x;\nlet v73: f32 = v71.y;\nlet v74: f32 = 7.0;\nlet v75: f32 = v72 + v10;\nlet v76: f32 = sin(v75);\nlet v77: f32 = v76 + v73;\nlet v78: f32 = v77 * v74;\nlet v79: f32 = func0(v78);\nlet v80: f32 = 3.0;\nlet v81: f32 = pow(v79,v80);\nlet v82: vec3f = vec3f(0.022,0.03,0.098);\nlet v83: vec3f = vec3f(0.025,0.32,0.77);\nlet v84: vec3f = vec3f(0.18,0.98,0.96);\nlet v85: vec3f = vec3f(1.0,0.22,0.14);\nlet v86: vec3f = vec3f(1.0,0.84,0.53);\nlet v87: f32 = v72 * v4;\nlet v88: f32 = func0(v87);\nlet v89: vec3f = mix(v83,v85,v88);\nlet v90: vec3f = mix(v84,v86,v88);\nlet v91: vec3f = mix(v82,v89,v79);\nlet v92: vec3f = mix(v91,v90,v81);\nlet v93: f32 = 38.0;\nlet v94: f32 = v77 * v93;\nlet v95: f32 = func0(v94);\nlet v96: f32 = 6.0;\nlet v97: f32 = pow(v95,v96);\nlet v98: f32 = 0.35;\nlet v99: f32 = v97 * v98;\nlet v100: f32 = length(v6);\nlet v101: f32 = v3 - v100;\nlet v102: vec3f = v92 * v101;\nlet v103: vec3f = mix(v102,v90,v99);\nlet v104: vec4f = vec4f(v103,v3);\nreturn v104;\n}\n","bindings":[]}
+const screenCanvas=document.querySelector('canvas')
+const output=document.querySelector('output')
+const slider=document.querySelector('#effect')
+const pause=document.querySelector('#pause')
+let host,pass,request,elapsed=0,previous=0,playing=true
+function stop(error){
+  playing=false
+  cancelAnimationFrame(request)
+  pause.disabled=true
+  output.textContent=error.message
+  document.body.dataset.frame='error'
+}
+async function frame(now) {
+  try {
+    const ratio=Math.min(2,devicePixelRatio)
+    const w=Math.max(1,Math.round(screenCanvas.clientWidth*ratio))
+    const h=Math.max(1,Math.round(screenCanvas.clientHeight*ratio))
+    if(screenCanvas.width!==w || screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
+    if(playing && previous)elapsed+=Math.min(0.1,(now-previous)*.001)
+    previous=now
+    await pass.run({time:elapsed,control:slider.valueAsNumber})
+    document.body.dataset.frame='ready'
+    if(playing)request=requestAnimationFrame(frame)
+  }catch(e){stop(e)}
+}
+try{
+  host=await createBackend({canvas:screenCanvas,onLost:()=>stop(Error('Device lost. Reload to recover.'))})
+  pass=await createNodePass(host,graphProgram)
+  output.textContent=host.kind==='webgpu'?'WebGPU':'WebGL2'
+  output.title=host.capabilities.fallback??''
+  pause.onclick=()=>{
+    playing=!playing
+    pause.textContent=playing?'Pause':'Resume'
+    previous=0
+    if(playing) request=requestAnimationFrame(frame)
+    else cancelAnimationFrame(request)
+  }
+  slider.oninput=window.onresize=()=>{if(!playing) frame(performance.now())}
+  window.addEventListener('pagehide',e=>{if(!e.persisted){cancelAnimationFrame(request);pass.dispose();host.dispose()}})
+  await frame(performance.now())
+}catch(e){stop(e)}
+</script></body></html>

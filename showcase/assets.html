@@ -626,12 +626,14 @@ export function makeFast(gl, world, draws, scope) {
   const plan=compileFast(world,draws)
   if (!plan) return null
   const selector=makeSelector(plan), {assigned}=selector
+  let allocated=0
   const buffers=[], arrays=[], programs=[]
   const buffer=(target,data,usage=gl.STATIC_DRAW)=>{
     const b=scope ? scope.buffer() : gl.createBuffer()
     if (!scope) buffers.push(b)
     gl.bindBuffer(target,b)
     gl.bufferData(target,data,usage)
+    allocated+=typeof data==='number'?data:data.byteLength
     return b
   }
   const vertexArray=()=>{
@@ -750,7 +752,7 @@ export function makeFast(gl, world, draws, scope) {
     for (const p of programs) gl.deleteProgram(p)
     arrays.length=buffers.length=programs.length=0
   }
-  return {prepare,draw,dispose,stats,bytes:plan.bytes}
+  return {prepare,draw,dispose,stats,bytes:plan.bytes,get allocatedBytes(){return allocated}}
 }
 
 // One registry per WebGL context. A key identifies immutable content for the
@@ -1732,6 +1734,19 @@ export function makeRenderer(canvas, world, draws = drawsFor(world.scene)) {
     get selectRanges() { return resources.current.select },
     vertexPacking:world.vertexPackingStats,
     get stats() { return resources.current.stats },
+    // Estimate standalone scene buffer ownership, even when the context shares
+    // immutable meshes with another renderer. Lazy fast tiers count after use.
+    get bufferBytes() {
+      const data=new Set()
+      for (const mesh of world.geometry.values()) {data.add(mesh.vertices);data.add(mesh.indices)}
+      for (const d of world.commands??[]) if(d.count>1) {
+        data.add(d.instances)
+        if(d.materials) data.add(d.materials)
+      }
+      let bytes=resources.current.fastBytes
+      for(const buffer of data) bytes+=buffer.byteLength
+      return bytes
+    },
     get depthPrepass() { return resources.current.depthPrepass },
     get fast() { return resources.current.fast },
     get meshCount() { return resources.current.meshCount },
@@ -2080,7 +2095,7 @@ function buildRenderer(gl, world, draws, scope, edits) {
     if (culling) gl.disable(gl.CULL_FACE)
     if (active !== program) gl.useProgram(program)
   }
-  return { activate, stats, select, fast:!!fast, draw, meshCount:meshes.size, depthPrepass:depth?.info }
+  return { activate, stats, select, fast:!!fast, get fastBytes(){return fast?.allocatedBytes??0}, draw, meshCount:meshes.size, depthPrepass:depth?.info }
 }
 
 // Opt-in for opaque merged surfaces. Every candidate is an original triangle.
@@ -3631,7 +3646,29 @@ async function start() {
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
     return makeRenderer(canvas,plan,draws)
   }
-  let renderer = customRenderer
+  let optimization, fixed
+  if (extension.optimizeViews) {
+    resizeBuffer()
+    const view={width:canvas.width,height:canvas.height,pose:'home',time:0}
+    const report=await extension.optimizeViews(canvas,world,payload,[view])
+    optimization=report.choice.path
+    if (optimization!=='original') fixed=view
+    window.blood3dOptimization={
+      report,
+      get active(){return fixed ? optimization : 'original'},
+      restore(){
+        if(!fixed) return
+        const original=builtins()
+        renderer.dispose()
+        renderer=original
+        fixed=null
+        redraw()
+      }
+    }
+  }
+  let renderer = fixed
+    ? extension.checkedRenderer(canvas,world,world.camera(canvas.width/canvas.height),optimization,payload.max_error)
+    : customRenderer
     ? customRenderer(canvas,content,{lighting:scene.lighting,maps,loaded})
     : builtins()
   let player, controls, controlledFrame
@@ -3697,7 +3734,9 @@ async function start() {
         if (tick) renderer.time += Math.min(100,now-tick)/1000
         tick = now
       }
-      if (!renderer.draw(cameraFrame(),ids,!spinning && !moving)) return
+      if (fixed && (fixed.width!==canvas.width || fixed.height!==canvas.height ||
+          pose.some((v,i)=>v!==poses.home[i]))) window.blood3dOptimization.restore()
+      if (!renderer.draw(cameraFrame(),ids,fixed ? optimization!=='adaptive' : !spinning && !moving)) return
       if (document.body.dataset.frame!=='ready') document.body.dataset.frame = 'ready'
       if (spinning || playing) redraw()
     } catch (err) { spin(false); fail(err) }

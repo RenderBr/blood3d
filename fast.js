@@ -449,12 +449,14 @@ export function makeFast(gl, world, draws, scope) {
   const plan=compileFast(world,draws)
   if (!plan) return null
   const selector=makeSelector(plan), {assigned}=selector
+  let allocated=0
   const buffers=[], arrays=[], programs=[]
   const buffer=(target,data,usage=gl.STATIC_DRAW)=>{
     const b=scope ? scope.buffer() : gl.createBuffer()
     if (!scope) buffers.push(b)
     gl.bindBuffer(target,b)
     gl.bufferData(target,data,usage)
+    allocated+=typeof data==='number'?data:data.byteLength
     return b
   }
   const vertexArray=()=>{
@@ -573,5 +575,5 @@ export function makeFast(gl, world, draws, scope) {
     for (const p of programs) gl.deleteProgram(p)
     arrays.length=buffers.length=programs.length=0
   }
-  return {prepare,draw,dispose,stats,bytes:plan.bytes}
+  return {prepare,draw,dispose,stats,bytes:plan.bytes,get allocatedBytes(){return allocated}}
 }
