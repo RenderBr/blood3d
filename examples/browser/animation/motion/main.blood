@@ -1,0 +1,122 @@
+namespace motion
+
+// This score is shared by the native exporter and the browser module.
+// The first three IDs are the only meshes with animated transforms.
+fn sculpture() -> blood3d.Scene {
+    let scene = blood3d.Scene { nodes: [
+        blood3d.Node { id: "apricot", shape: .Box, color: 0xff754f },
+        blood3d.Node { id: "azure", shape: .Sphere, radius: 1.0, color: 0x38dccc },
+        blood3d.Node { id: "citron", shape: .Sphere, radius: 1.0, color: 0xffda62 }
+    ] }
+    scene.lighting.background = 0x131020
+    scene.lighting.ambient = 0.25
+    scene.lighting.directional = 0.9
+    scene.camera.target.y = 0.82
+    for i in 0..3 {
+        let x = (i.to_f32() - 1.0) * 1.38
+        let top = if i == 1 { 0.5 } else { 0.04 }
+        let pedestal = blood3d.Node { id: "pier-$i", shape: .Box, color: 0xc7cbff }
+        pedestal.size.x = 0.94
+        pedestal.size.z = 0.94
+        pedestal.size.y = top + 0.7
+        pedestal.position.x = x
+        pedestal.position.y = top - pedestal.size.y * 0.5
+        let cap = blood3d.Node { id: "stripe-$i", shape: .Box, color: 0x6165c5 }
+        cap.position = pedestal.position
+        cap.position.y = top - 0.098
+        cap.size = pedestal.size
+        cap.size.x += 0.01
+        cap.size.z += 0.01
+        cap.size.y = 0.08
+        scene.nodes.push(move pedestal)
+        scene.nodes.push(move cap)
+    }
+    let stage = blood3d.Node { id: "stage", shape: .Box, color: 0x47437f }
+    stage.position.y = -0.86
+    stage.size.x = 5.0
+    stage.size.y = 0.32
+    stage.size.z = 2.55
+    scene.nodes.push(move stage)
+    move scene
+}
+
+fn camera_clip() -> blood3d.AnimationClip {
+    blood3d.AnimationClip { name: "dolly", duration: 8.0, tracks: [
+        blood3d.AnimationTrack { target: "@camera", property: .Eye, interpolation: .Cubic,
+            times: [0.0,3.0,5.5,8.0],
+            values: [2.5,2.45,6.8, 0.0,1.7,6.5, -2.8,3.0,6.1, -3.9,2.1,6.3] },
+        blood3d.AnimationTrack { target: "@camera", property: .FovY,
+            times: [0.0,4.0,8.0], values: [0.73,0.79,0.73] }
+    ] }
+}
+
+fn movement() -> blood3d.AnimationClip {
+    blood3d.AnimationClip { name: "counterpoint", duration: 4.0, tracks: [
+        blood3d.AnimationTrack { target: "apricot", property: .Position, interpolation: .Cubic,
+            times: [0.0,1.0,2.0,3.0,4.0],
+            values: [0.0,1.42,0.0, 0.0,1.93,0.0, 0.0,1.42,0.0, 0.0,1.93,0.0, 0.0,1.42,0.0] },
+        blood3d.AnimationTrack { target: "apricot", property: .Quaternion,
+            times: [0.0,1.0,2.0,3.0,4.0],
+            values: [0.2,0.0,0.4,0.89442719, 0.42426407,0.63245553,0.14142136,0.63245553,
+                0.4,0.89442719,-0.2,0.0, 0.14142136,0.63245553,-0.42426407,-0.63245553,
+                -0.2,0.0,-0.4,-0.89442719] },
+        blood3d.AnimationTrack { target: "spheres", property: .Scale,
+            times: [0.0,2.0,4.0], values: [0.46,0.46,0.46, 0.34,0.34,0.34, 0.46,0.46,0.46] }
+    ] }
+}
+
+fn melody(name: str, l: f32, r: f32) -> blood3d.AnimationClip {
+    blood3d.AnimationClip { name: name.clone(), duration: 4.0, tracks: [
+        blood3d.AnimationTrack { target: "azure", property: .Position, interpolation: .Cubic,
+            times: [0.0,1.0,2.0,3.0,4.0],
+            values: [-1.38,l,0.0, -1.38,1.2,0.0, -1.38,r,0.0, -1.38,1.2,0.0, -1.38,l,0.0] },
+        blood3d.AnimationTrack { target: "citron", property: .Position, interpolation: .Cubic,
+            times: [0.0,1.0,2.0,3.0,4.0],
+            values: [1.38,r,0.0, 1.38,1.2,0.0, 1.38,l,0.0, 1.38,1.2,0.0, 1.38,r,0.0] }
+    ] }
+}
+
+pub fn sample(at: f64) -> blood3d.Scene fails { blood3d.Diagnostic } {
+    let scene = sculpture()
+    let mixer = blood3d.AnimationMixer.bind(scene,
+        [movement(), camera_clip(), melody("low",0.66,1.74), melody("high",1.65,0.75)],
+        [blood3d.AnimationGroup { name: "spheres", members: ["azure","citron"] }])?
+    mixer.play(blood3d.AnimationAction { clip: "counterpoint" })?
+    mixer.play(blood3d.AnimationAction { clip: "dolly", looping: .Once })?
+    let a = mixer.play(blood3d.AnimationAction { clip: "low" })?
+    let b = mixer.play(blood3d.AnimationAction { clip: "high" })?
+    mixer.crossfade(a,b,2.0,4.0)?
+    mixer.seek(mut scene,at)?
+    move scene
+}
+
+@export("app_state_size")
+pub fn app_state_size() -> u32 { 12 }
+
+@export("app_camera_offset")
+pub fn app_camera_offset() -> u32 { 2 }
+
+@export("app_step")
+pub fn app_step(mut state: [f32], input: [f32], mut output: [f32]) -> u32 {
+    let .Some(e) = blood3d.read_input(input) else { return 0 }
+    if e.kind == .Init { state[1] = 1.0 }
+    if e.kind == .PointerDown || e.kind == .TouchStart || (e.kind == .KeyDown && e.code == 32) {
+        state[0] += 2.0 * e.time * state[1]
+        state[1] = -state[1]
+    }
+    if e.kind != .Tick && e.kind != .Init && e.kind != .Resize { return 0 }
+    let elapsed = e.time * state[1] + state[0]
+    let at = 8.0 - std.f32.abs(8.0-(elapsed - 16.0*std.f32.floor(elapsed/16.0)))
+    let scene = sample(at.to_f64()) catch { _ => return 0 }
+    // Leave room for the platform's front corners throughout the dolly.
+    if e.width > 0.0 && e.width < 1.18*e.height {
+        scene.camera.fov_y = 2.0*std.f32.atan(std.f32.tan(scene.camera.fov_y*0.5)*1.18*e.height/e.width)
+    }
+    if !blood3d.write_camera(mut state,app_camera_offset(),scene.camera) { return 0 }
+    for i in 0..3 {
+        let n = scene.nodes[i]
+        let model = blood3d.local_matrix(n.position,n.rotation,n.scale)
+        if !blood3d.write_model(mut output,i.to_u32(),i.to_u32(),model) { return 0 }
+    }
+    3
+}

@@ -1,6 +1,6 @@
 # Build the local development version in an isolated Blood workspace.
 param(
-    [ValidateSet('interactive', 'custom-geometry', 'assets', 'procedural', 'drawing', 'text', 'textures', 'controls', 'gltf', 'passes', 'lighting', 'materials', 'product', 'shaders')]
+    [ValidateSet('interactive', 'custom-geometry', 'assets', 'procedural', 'drawing', 'text', 'textures', 'controls', 'gltf', 'passes', 'lighting', 'materials', 'product', 'shaders', 'post', 'animation')]
     [string]$Example = 'interactive'
 )
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,13 @@ foreach ($member in 'workspace.blood','gallery','motion') {
 }
 Push-Location (Join-Path $work 'gallery')
 try {
-    if ($Example -eq 'interactive') {
+    if ($Example -eq 'animation') {
+        foreach ($project in 'gallery','motion') {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot "animation/$project/package.blood") -Destination (Join-Path $work $project) -Force
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot "animation/$project/main.blood") -Destination (Join-Path $work $project) -Force
+        }
+    }
+    if ($Example -in 'interactive','animation') {
         Set-Location (Join-Path $work 'motion')
         blood build --target wasm32-unknown-unknown --emit cdylib --frozen --offline --release -o ../gallery/motion.wasm
         if ($LASTEXITCODE) { throw 'Could not compile the application module' }

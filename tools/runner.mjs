@@ -25,10 +25,11 @@ export function buildRunner(folder, target) {
   const hasTimeline = timeline.test(files['src/entry.blood'])
   const timed = target === 'report' && hasTimeline
   const wasm = target !== 'native' && target !== 'assertions'
-  const geometry = target === 'report' || target === 'geometry'
+  const geometry = target === 'report' || target === 'geometry' || target === 'session'
   const symbols = geometry ? ['mesh', 'camera_frame'] : [target]
   if (target === 'report') symbols.push('report')
   if (timed) symbols.push('report_at')
+  if (target === 'session') symbols.push('session_report')
   if (target === 'geometry') symbols.push('control_step')
   // Only the generated application needs a host entry point or Wasm exports.
   const host = wasm ? 'caps: []\n    ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }'
@@ -43,6 +44,9 @@ export function buildRunner(folder, target) {
   if (geometry) files['src/geometry.blood'] = read('tools/geometry.blood')
   if (target === 'geometry') files['src/control_step.blood'] = read('tools/control_step.blood')
   if (target !== 'geometry') files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')
+  if (target === 'session') files['src/runner.blood'] += hasTimeline
+    ? '\npriv fn session_scene(t: f32) -> Scene { scene_at(t) }\n'
+    : '\npriv fn session_scene(_t: f32) -> Scene { scene() }\n'
   if (target === 'assertions') {
     files['src/runner.blood'] += hasTimeline
       ? '\npriv fn assertion_scene(time: Option<f32>) -> Scene { if time is .Some(t) { return scene_at(t) }\n scene() }\n'

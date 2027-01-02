@@ -1,0 +1,377 @@
+namespace blood3d
+
+pub struct AnimationGroup {
+    pub name: str
+    pub members: Vec<str>
+}
+
+@derive(Copy, Eq)
+pub enum ActionLoop { Once, Repeat, PingPong }
+
+@derive(Copy, Eq)
+pub enum ActionBlend { Normal, Additive }
+
+pub struct AnimationAction {
+    pub clip: str
+    pub start: f64 = 0.0
+    pub speed: f64 = 1.0
+    pub weight: f32 = 1.0
+    pub blend: ActionBlend = .Normal
+    pub looping: ActionLoop = .Repeat
+    // Number of traversals. Zero repeats indefinitely, except for Once.
+    pub cycles: u32 = 0
+    pub hold: bool = true
+}
+
+@derive(Copy, Eq)
+pub enum AnimationEventKind { Loop, Finished }
+
+@derive(Copy)
+pub struct AnimationEvent {
+    pub action: u64
+    pub kind: AnimationEventKind
+    pub count: u64
+    pub reverse: bool
+}
+
+@derive(Copy)
+priv struct Fade {
+    start: f64
+    duration: f64
+    incoming: bool
+}
+
+priv struct Playback {
+    action: AnimationAction
+    clip: u64
+    active: bool = true
+    fade: Option<Fade> = .None
+}
+
+@derive(Copy)
+priv struct TrackRoute {
+    track: u64
+    channel: u64
+}
+
+@derive(Copy)
+priv struct Accumulator {
+    normal: math.Vec4 = math.Vec4.ZERO
+    weight: f32 = 0.0
+    delta: math.Vec4 = math.Vec4.ZERO
+    additive: math.Quat = math.Quat.IDENTITY
+}
+
+priv struct Binding {
+    id: str
+    node: u64
+    property: TrackProperty
+    rest: math.Vec4
+    angles: math.Vec3 = math.Vec3.ZERO
+    mix: Accumulator = Accumulator {}
+}
+
+pub struct AnimationMixer {
+    clips: Vec<AnimationClip>
+    routes: Vec<Vec<TrackRoute>>
+    channels: Vec<Binding>
+    actions: Vec<Playback> = []
+    events: Vec<AnimationEvent> = []
+    now: f64 = 0.0
+}
+
+priv fn vector_key(v: math.Vec3) -> math.Vec4 {
+    math.Vec4.new(v.x,v.y,v.z,0.0)
+}
+
+priv fn bind_channel(scene: Scene, mut channels: Vec<Binding>, target: str, p: TrackProperty, ids: Map<str,u64>) -> u64 fails { Diagnostic } {
+    let camera = p == .Eye || p == .Target || p == .FovY
+    if (target == "@camera") != camera {
+        fail issue("animation.property",target,"Use Eye, Target or FovY on @camera and mesh properties on nodes.")
+    }
+    let index = if camera { std.u64.MAX } else {
+        let .Some(i) = ids.lookup(target) else { fail issue("animation.target",target,"Choose an existing node or group.") }
+        i
+    }
+    for i in 0..channels.len() {
+        if channels[i].node == index && channels[i].property == p { return i }
+    }
+    let rest = match p {
+        .Eye => vector_key(scene.camera.eye)
+        .Target => vector_key(scene.camera.target)
+        .FovY => math.Vec4.new(scene.camera.fov_y,0.0,0.0,0.0)
+        .Position => vector_key(scene.nodes[index].position)
+        .Scale => vector_key(scene.nodes[index].scale)
+        .Color => vector_key(rgb_channels(scene.nodes[index].color))
+        .Quaternion => track_rotation(quaternion(scene.nodes[index].rotation,scene.nodes[index].rotation_order))
+    }
+    if !rest.is_finite() { fail issue("animation.rest",target,"Bind a finite initial pose.") }
+    let angles = if camera { math.Vec3.ZERO } else { scene.nodes[index].rotation }
+    channels.push(Binding { id: target.clone(), node: index, property: p, rest, angles })
+    channels.len()-1
+}
+
+// Resolve all property names up front. No name lookup or per-key validation
+// is needed in the interpolation loop.
+pub fn AnimationMixer.bind(scene: Scene, move clips: Vec<AnimationClip>, groups: Vec<AnimationGroup>) -> AnimationMixer fails { Diagnostic } {
+    let ids: Map<str,u64> = Map.new()
+    for i in 0..scene.nodes.len() {
+        let id = scene.nodes[i].id
+        if id.is_empty() || id == "@camera" || ids.contains(id) {
+            fail issue("animation.id",id,"Choose a unique nonempty ID distinct from @camera.")
+        }
+        ids.insert(id.clone(),i)
+    }
+    let sets: Map<str,u64> = Map.new()
+    for i in 0..groups.len() {
+        let group = groups[i]
+        if group.name.is_empty() || group.name == "@camera" || ids.contains(group.name) ||
+           sets.contains(group.name) || group.members.is_empty() {
+            fail issue("animation.group",group.name,"Provide a nonempty group with a unique name.")
+        }
+        let seen: Set<str> = Set.new()
+        for member in group.members {
+            if !ids.contains(member) || seen.contains(member) {
+                fail issue("animation.target",member,"Provide a distinct existing node for each group member.")
+            }
+            seen.insert(member.clone())
+        }
+        sets.insert(group.name.clone(),i)
+    }
+    let names: Set<str> = Set.new()
+    let channels: Vec<Binding> = []
+    let routes: Vec<Vec<TrackRoute>> = []
+    for clip in clips {
+        if clip.name.is_empty() || names.contains(clip.name) || !std.f32.is_finite(clip.duration) ||
+           clip.duration <= 0.0 || clip.tracks.is_empty() {
+            fail issue("animation.clip",clip.name,"Provide a unique name, positive duration and at least one track.")
+        }
+        names.insert(clip.name.clone())
+        let route: Vec<TrackRoute> = []
+        let seen: Set<u64> = Set.new()
+        for i in 0..clip.tracks.len() {
+            let t = clip.tracks[i]
+            t.validate()?
+            if t.times[t.times.len()-1] > clip.duration {
+                fail issue("animation.time",t.target,"Keep all keys within the clip duration.")
+            }
+            if sets.lookup(t.target) is .Some(g) {
+                for member in groups[g].members {
+                    let channel = bind_channel(scene,mut channels,member,t.property,ids)?
+                    route.push(TrackRoute { track: i, channel })
+                }
+            } else {
+                let channel = bind_channel(scene,mut channels,t.target,t.property,ids)?
+                route.push(TrackRoute { track: i, channel })
+            }
+        }
+        for r in route {
+            if seen.contains(r.channel) {
+                fail issue("animation.duplicate",channels[r.channel].id,"Bind each property once per clip.")
+            }
+            seen.insert(r.channel)
+        }
+        routes.push(move route)
+    }
+    AnimationMixer { clips: move clips, routes: move routes, channels: move channels }
+}
+
+pub fn AnimationMixer.play(mut m: AnimationMixer, move action: AnimationAction) -> u64 fails { Diagnostic } {
+    if !std.f64.is_finite(action.start) || !std.f64.is_finite(action.speed) ||
+       !std.f32.is_finite(action.weight) || action.weight < 0.0 {
+        fail issue("animation.action",action.clip,"Use finite start, speed and nonnegative weight.")
+    }
+    for i in 0..m.clips.len() {
+        if m.clips[i].name == action.clip {
+            m.actions.push(Playback { action: move action, clip: i })
+            return m.actions.len()-1
+        }
+    }
+    fail issue("animation.clip",action.clip,"Play a bound clip by name.")
+}
+
+priv fn AnimationMixer.require_action(m: AnimationMixer, handle: u64) fails { Diagnostic } {
+    if handle >= m.actions.len() || !m.actions[handle].active {
+        fail issue("animation.handle","$handle","Use a live action handle in this mixer.")
+    }
+}
+
+pub fn AnimationMixer.stop(mut m: AnimationMixer, handle: u64) fails { Diagnostic } {
+    m.require_action(handle)?
+    m.actions[handle].active = false
+}
+
+pub fn AnimationMixer.crossfade(mut m: AnimationMixer, from: u64, to: u64, start: f64, duration: f64) fails { Diagnostic } {
+    m.require_action(from)?
+    m.require_action(to)?
+    if from == to || !std.f64.is_finite(start) || !std.f64.is_finite(duration) || duration <= 0.0 {
+        fail issue("animation.fade","$from","Choose distinct active actions, a finite start and a positive duration.")
+    }
+    m.actions[from].fade = .Some(Fade { start, duration, incoming: false })
+    m.actions[to].fade = .Some(Fade { start, duration, incoming: true })
+}
+@derive(Copy)
+priv struct Cursor {
+    weight: f32 = 0.0
+    local: f32 = 0.0
+    loops: u64 = 0
+    finished: bool = false
+}
+
+// Divide once in f64. The half-open repeat interval maps a forward boundary
+// to zero, while a held final endpoint remains on its last traversal.
+priv fn Playback.cursor(p: Playback, at: f64, duration: f64) -> Cursor fails { Diagnostic } {
+    let a = p.action
+    if !p.active || at < a.start { return Cursor {} }
+    let traversals = if a.looping == .Once { 1u64 } else { a.cycles.to_u64() }
+    let phase = (at-a.start)*std.f64.abs(a.speed)/duration
+    if !std.f64.is_finite(phase) || phase >= 4503599627370496.0 {
+        fail issue("animation.range",a.clip,"Reduce the timeline range or action speed.")
+    }
+    let done = traversals > 0 && phase >= traversals.to_f64()
+    let n = if done { traversals-1 } else { std.f64.floor(phase).to_u64() }
+    let u = if done { 1.0 } else { phase-n.to_f64() }
+    if (a.speed < 0.0) != (a.looping == .PingPong && n%2 == 1) { u = 1.0-u }
+    let weight = if done && !a.hold { 0.0 } else { a.weight }
+    if p.fade is .Some(f) {
+        let alpha = std.f64.max(0.0,std.f64.min(1.0,(at-f.start)/f.duration)).to_f32()
+        if f.incoming { weight *= alpha } else { weight *= 1.0-alpha }
+    }
+    Cursor { weight, local: (u*duration).to_f32(), loops: n, finished: done }
+}
+
+priv fn Binding.accumulate(mut b: Binding, v: math.Vec4, w: f32, mode: ActionBlend) {
+    if mode == .Normal {
+        let total = b.mix.weight + w
+        b.mix.normal = if b.mix.weight == 0.0 { v } else { track_lerp(b.mix.normal,v,w/total,b.property) }
+        b.mix.weight = total
+    } else if b.property == .Quaternion {
+        let delta = math.Quat.IDENTITY.slerp(track_quat(v),w)
+        b.mix.additive = b.mix.additive.mul(delta)
+    } else {
+        b.mix.delta = b.mix.delta.add(v.scale(w))
+    }
+}
+
+priv fn Binding.value(b: Binding) -> math.Vec4 {
+    let result = b.rest
+    if b.mix.weight > 0.0 {
+        result = if b.mix.weight >= 1.0 { b.mix.normal }
+            else { track_lerp(b.rest,b.mix.normal,b.mix.weight,b.property) }
+    }
+    if b.property == .Quaternion { return track_rotation(track_quat(result).mul(b.mix.additive)) }
+    result.add(b.mix.delta)
+}
+
+priv fn AnimationMixer.publish(m: AnimationMixer, mut scene: Scene) fails { Diagnostic } {
+    let camera = scene.camera
+    // Check all cached indices and computed values before writing any node.
+    for b in m.channels {
+        if b.node != std.u64.MAX && (b.node >= scene.nodes.len() || scene.nodes[b.node].id != b.id) {
+            fail issue("animation.stale",b.id,"Rebind the mixer after changing the scene's node list.")
+        }
+        let v = b.value()
+        if !v.is_finite() || !std.f32.is_finite(b.mix.weight) {
+            fail issue("animation.value",b.id,"Reduce extreme animation values or weights.")
+        }
+        match b.property {
+            .Eye => camera.eye = v.truncate()
+            .Target => camera.target = v.truncate()
+            .FovY => camera.fov_y = v.x
+            _ => {}
+        }
+    }
+    if !valid_camera(camera) {
+        fail issue("animation.camera","@camera","Keep eye, target, up and field of view valid at every sample.")
+    }
+    scene.camera = camera
+    for b in m.channels {
+        let v = b.value()
+        let i = b.node
+        match b.property {
+            .Position => scene.nodes[i].position = v.truncate()
+            .Scale => scene.nodes[i].scale = v.truncate()
+            .Quaternion => {
+                let order = scene.nodes[i].rotation_order
+                scene.nodes[i].rotation = if b.mix.weight == 0.0 && b.mix.additive.w == 1.0 &&
+                    b.mix.additive.x == 0.0 && b.mix.additive.y == 0.0 && b.mix.additive.z == 0.0 {
+                    b.angles
+                } else { euler_angles(track_quat(v),order) }
+            }
+            .Color => scene.nodes[i].color = rgb24(v.truncate()) ?? 0
+            _ => {}
+        }
+    }
+}
+
+pub fn AnimationMixer.time(m: AnimationMixer) -> f64 { m.now }
+pub fn AnimationMixer.binding_count(m: AnimationMixer) -> u64 { m.channels.len() }
+
+pub fn AnimationMixer.seek(mut m: AnimationMixer, mut scene: Scene, at: f64) fails { Diagnostic } {
+    if !std.f64.is_finite(at) { fail issue("animation.time","clock","Choose a finite time in seconds.") }
+    for i in 0..m.channels.len() { m.channels[i].mix = Accumulator {} }
+    for p in m.actions {
+        let clip = m.clips[p.clip]
+        let c = p.cursor(at,clip.duration.to_f64())?
+        if c.weight == 0.0 { continue }
+        for r in m.routes[p.clip] {
+            let v = sample_bound_track(clip.tracks[r.track],c.local)
+            m.channels[r.channel].accumulate(v,c.weight,p.action.blend)
+        }
+    }
+    m.publish(mut scene)?
+    m.now = at
+}
+
+// A seek is silent. Advancing reports each crossed boundary exactly once,
+// coalescing multiple loops per action so a large jump has bounded cost.
+pub fn AnimationMixer.advance(mut m: AnimationMixer, mut scene: Scene, seconds: f64) fails { Diagnostic } {
+    let before = m.now
+    let after = before+seconds
+    m.seek(mut scene,after)?
+    for i in 0..m.actions.len() {
+        let p = m.actions[i]
+        let duration = m.clips[p.clip].duration.to_f64()
+        let a = p.cursor(before,duration)?
+        let b = p.cursor(after,duration)?
+        let reverse = (seconds < 0.0) != (p.action.speed < 0.0)
+        if a.loops != b.loops {
+            let count = if a.loops > b.loops { a.loops-b.loops } else { b.loops-a.loops }
+            m.events.push(AnimationEvent { action: i, kind: .Loop, count, reverse })
+        }
+        if !a.finished && b.finished {
+            m.events.push(AnimationEvent { action: i, kind: .Finished, count: 1, reverse })
+        }
+    }
+}
+
+pub fn AnimationMixer.drain_events(mut m: AnimationMixer) -> Vec<AnimationEvent> {
+    std.mem.take(mut m.events)
+}
+
+// Restore only the properties owned by the mixer, then drop its storage.
+pub fn AnimationMixer.release(mut m: AnimationMixer, mut scene: Scene) fails { Diagnostic } {
+    for i in 0..m.channels.len() { m.channels[i].mix = Accumulator {} }
+    m.publish(mut scene)?
+    m.actions = []
+    m.channels = []
+    m.routes = []
+    m.events = []
+    m.clips = []
+    m.now = 0.0
+}
+// Optional player ABI. app_camera_offset() returns the first of these
+// ten persistent f32 entries. Camera validation is shared with resolve().
+pub fn write_camera(mut state: [f32], offset: u32, camera: Camera) -> bool {
+    let base = offset.to_u64()
+    if base+10 > state.len() || !valid_camera(camera) { return false }
+    let vectors: [math.Vec3;3] = [camera.eye,camera.target,camera.up]
+    for i in 0..3 {
+        let j = base+i*3
+        state[j] = vectors[i].x
+        state[j+1] = vectors[i].y
+        state[j+2] = vectors[i].z
+    }
+    state[base+9] = camera.fov_y
+    true
+}

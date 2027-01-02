@@ -17,6 +17,7 @@ pub struct Lighting {
 pub struct Node {
     pub id: str
     pub parent: str = ""
+    pub category: str = ""
     pub shape: Shape = .Group
     pub position: math.Vec3 = math.Vec3.ZERO
     pub rotation: math.Vec3 = math.Vec3.ZERO
@@ -101,6 +102,9 @@ pub struct Bounds {
 pub struct ObjectInfo {
     pub id: str
     pub parent: str
+    @std.Json(omit_empty) pub category: Option<str> = .None
+    // Unconstrained roots can reuse world without another matrix allocation.
+    @std.Json(omit_empty) pub local: Option<Vec<f32>> = .None
     pub shape: str
     pub color: u32
     pub material: str

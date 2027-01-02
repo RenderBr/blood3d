@@ -50,6 +50,8 @@ Review the installed version, both manifests and the reference constant together
 | targets | `npm run test:targets` | WebGL2 framebuffer attachments, MSAA, readback and restoration |
 | passes | `npm run test:passes` | Stencil portal, transparent sorting, clipping, write masks and ID isolation |
 | lighting | `npm run test:lighting` | Light attenuation, moving shadows, fog and environment rotation |
+| post | `npm run test:post` | Effect chains, history, output conversion and target lifetime |
+| animation | `npm run test:animation` | Sampled tracks, blending and browser playback |
 | shaders | `npm run test:shaders` | GLSL inputs, shader variants, cache invalidation and disposal |
 | materials | `npm run test:materials` | Shading, texture channels, optical effects and paired r188 sphere renders |
 | examples | `npm run test:examples` | Public Blood demos and hosted versus embedded output |

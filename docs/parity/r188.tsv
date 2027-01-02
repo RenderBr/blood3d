@@ -2,7 +2,7 @@ Reference	Alias	Issue	v0.1.2	Status	Blood equivalent or limitation	Proof
 three#ACESFilmicToneMapping	three/webgpu#ACESFilmicToneMapping	#16	missing	experimental	SurfaceMaterial aces	materials
 three#AddEquation	three/webgpu#AddEquation	#14	missing	missing	-	-
 three#AddOperation	three/webgpu#AddOperation	#16	missing	missing	-	-
-three#AdditiveAnimationBlendMode	three/webgpu#AdditiveAnimationBlendMode	#20	missing	missing	-	-
+three#AdditiveAnimationBlendMode	three/webgpu#AdditiveAnimationBlendMode	#20	missing	experimental	ActionBlend.Additive	animation
 three#AdditiveBlending	three/webgpu#AdditiveBlending	#14	missing	missing	-	-
 three#AgXToneMapping	three/webgpu#AgXToneMapping	#16	missing	missing	-	-
 three#AlphaFormat	three/webgpu#AlphaFormat	#11	missing	missing	-	-
@@ -10,11 +10,11 @@ three#AlwaysCompare	three/webgpu#AlwaysCompare	#14	missing	missing	-	-
 three#AlwaysDepth	three/webgpu#AlwaysDepth	#14	missing	missing	-	-
 three#AlwaysStencilFunc	three/webgpu#AlwaysStencilFunc	#14	missing	experimental	StencilState.func always	passes
 three#AmbientLight	three/webgpu#AmbientLight	#15	partial	experimental	Light ambient color and intensity	lighting
-three#AnimationAction	three/webgpu#AnimationAction	#20	missing	missing	-	-
-three#AnimationClip	three/webgpu#AnimationClip	#20	missing	missing	-	-
+three#AnimationAction	three/webgpu#AnimationAction	#20	missing	experimental	AnimationAction	animation
+three#AnimationClip	three/webgpu#AnimationClip	#20	missing	experimental	AnimationClip	animation
 three#AnimationLoader	three/webgpu#AnimationLoader	#20	missing	missing	-	-
-three#AnimationMixer	three/webgpu#AnimationMixer	#20	missing	missing	-	-
-three#AnimationObjectGroup	three/webgpu#AnimationObjectGroup	#20	missing	missing	-	-
+three#AnimationMixer	three/webgpu#AnimationMixer	#20	missing	experimental	AnimationMixer	animation
+three#AnimationObjectGroup	three/webgpu#AnimationObjectGroup	#20	missing	experimental	AnimationGroup	animation
 three#AnimationUtils	three/webgpu#AnimationUtils	#20	missing	missing	-	-
 three#ArcCurve	three/webgpu#ArcCurve	#9	missing	experimental	ellipse_path with equal radii	blood
 three#ArrayCamera	three/webgpu#ArrayCamera	#4	missing	experimental	CameraTile and camera_at (view selection only)	math
@@ -53,7 +53,7 @@ three#CircleGeometry	three/webgpu#CircleGeometry	#9	missing	experimental	circle_
 three#ClampToEdgeWrapping	three/webgpu#ClampToEdgeWrapping	#11	missing	experimental	Texture wrap_s clamp	textures
 three#Clock	three/webgpu#Clock	#6	missing	experimental	Input.time and Input.dt at 60 Hz	interactive
 three#Color	three/webgpu#Color	#4	partial	experimental	rgb_channels and rgb24 (no color space conversion)	math
-three#ColorKeyframeTrack	three/webgpu#ColorKeyframeTrack	#20	missing	missing	-	-
+three#ColorKeyframeTrack	three/webgpu#ColorKeyframeTrack	#20	missing	experimental	TrackProperty.Color	animation
 three#ColorManagement	three/webgpu#ColorManagement	#11	missing	experimental	Texture.color_space and TextureMaps.output (linear and sRGB)	mapping
 three#Compatibility	three/webgpu#Compatibility	#31	missing	missing	-	-
 three#CompressedArrayTexture	three/webgpu#CompressedArrayTexture	#11	missing	missing	-	-
@@ -72,7 +72,7 @@ three#CubeTexture	three/webgpu#CubeTexture	#11	missing	experimental	Texture targ
 three#CubeTextureLoader	three/webgpu#CubeTextureLoader	#28	missing	missing	-	-
 three#CubicBezierCurve	three/webgpu#CubicBezierCurve	#9	missing	experimental	Path2.cubic_to	blood
 three#CubicBezierCurve3	three/webgpu#CubicBezierCurve3	#9	missing	experimental	cubic_bezier_path samples	procedural
-three#CubicInterpolant	three/webgpu#CubicInterpolant	#20	missing	missing	-	-
+three#CubicInterpolant	three/webgpu#CubicInterpolant	#20	missing	experimental	TrackInterpolation.Cubic	animation
 three#CullFaceBack	three/webgpu#CullFaceBack	#14	missing	experimental	DrawState.cull back	passes
 three#CullFaceFront	three/webgpu#CullFaceFront	#14	missing	experimental	DrawState.cull front	passes
 three#CullFaceFrontBack	three/webgpu#CullFaceFrontBack	#14	missing	missing	-	-
@@ -97,7 +97,7 @@ three#DepthTexture	three/webgpu#DepthTexture	#11	missing	experimental	Texture fo
 three#DetachedBindMode	three/webgpu#DetachedBindMode	#21	missing	missing	-	-
 three#DirectionalLight	three/webgpu#DirectionalLight	#15	partial	experimental	Light directional target and color	lighting
 three#DirectionalLightHelper	three/webgpu#DirectionalLightHelper	#31	missing	missing	-	-
-three#DiscreteInterpolant	three/webgpu#DiscreteInterpolant	#20	missing	missing	-	-
+three#DiscreteInterpolant	three/webgpu#DiscreteInterpolant	#20	missing	experimental	TrackInterpolation.Discrete	animation
 three#DodecahedronGeometry	three/webgpu#DodecahedronGeometry	#9	missing	experimental	platonic_geometry	blood
 three#DoubleSide	three/webgpu#DoubleSide	#14	missing	experimental	DrawState.cull none	passes
 three#DstAlphaFactor	three/webgpu#DstAlphaFactor	#14	missing	missing	-	-
@@ -159,14 +159,14 @@ three#InterleavedBuffer	three/webgpu#InterleavedBuffer	#8	missing	experimental	V
 three#InterleavedBufferAttribute	three/webgpu#InterleavedBufferAttribute	#8	missing	experimental	Attribute.offset and stride	geometry
 three#Interpolant	three/webgpu#Interpolant	#20	missing	missing	-	-
 three#InterpolateBezier	three/webgpu#InterpolateBezier	#20	missing	missing	-	-
-three#InterpolateDiscrete	three/webgpu#InterpolateDiscrete	#20	missing	missing	-	-
-three#InterpolateLinear	three/webgpu#InterpolateLinear	#20	missing	missing	-	-
-three#InterpolateSmooth	three/webgpu#InterpolateSmooth	#20	missing	missing	-	-
+three#InterpolateDiscrete	three/webgpu#InterpolateDiscrete	#20	missing	experimental	TrackInterpolation.Discrete	animation
+three#InterpolateLinear	three/webgpu#InterpolateLinear	#20	missing	experimental	TrackInterpolation.Linear	animation
+three#InterpolateSmooth	three/webgpu#InterpolateSmooth	#20	missing	experimental	TrackInterpolation.Cubic	animation
 three#InterpolationSamplingMode	three/webgpu#InterpolationSamplingMode	#20	missing	missing	-	-
 three#InterpolationSamplingType	three/webgpu#InterpolationSamplingType	#20	missing	missing	-	-
 three#InvertStencilOp	three/webgpu#InvertStencilOp	#14	missing	missing	-	-
 three#KeepStencilOp	three/webgpu#KeepStencilOp	#14	missing	experimental	StencilState.pass_op keep	passes
-three#KeyframeTrack	three/webgpu#KeyframeTrack	#20	missing	missing	-	-
+three#KeyframeTrack	three/webgpu#KeyframeTrack	#20	missing	experimental	AnimationTrack	animation
 three#LOD	three/webgpu#LOD	#22	missing	missing	-	-
 three#LatheGeometry	three/webgpu#LatheGeometry	#9	missing	experimental	lathe_geometry	blood
 three#Layers	three/webgpu#Layers	#4	missing	experimental	CameraView.includes_layers (mask test only)	math
@@ -188,7 +188,7 @@ three#LineDashedMaterial	three/webgpu#LineDashedMaterial	#16	missing	missing	-	-
 three#LineLoop	three/webgpu#LineLoop	#9	missing	missing	-	-
 three#LineSegments	three/webgpu#LineSegments	#9	missing	experimental	Drawing segments	drawing
 three#LinearFilter	three/webgpu#LinearFilter	#11	missing	experimental	Texture linear	textures
-three#LinearInterpolant	three/webgpu#LinearInterpolant	#20	missing	missing	-	-
+three#LinearInterpolant	three/webgpu#LinearInterpolant	#20	missing	experimental	TrackInterpolation.Linear	animation
 three#LinearMipMapLinearFilter	three/webgpu#LinearMipMapLinearFilter	#11	missing	missing	-	-
 three#LinearMipMapNearestFilter	three/webgpu#LinearMipMapNearestFilter	#11	missing	missing	-	-
 three#LinearMipmapLinearFilter	three/webgpu#LinearMipmapLinearFilter	#11	missing	experimental	Texture linear-mipmap-linear	textures
@@ -199,9 +199,9 @@ three#LinearTransfer	three/webgpu#LinearTransfer	#11	missing	missing	-	-
 three#Loader	three/webgpu#Loader	#10	missing	missing	-	-
 three#LoaderUtils	three/webgpu#LoaderUtils	#10	missing	missing	-	-
 three#LoadingManager	three/webgpu#LoadingManager	#10	missing	experimental	makeAssetManager and AssetPlan	assets
-three#LoopOnce	three/webgpu#LoopOnce	#20	missing	missing	-	-
-three#LoopPingPong	three/webgpu#LoopPingPong	#20	missing	missing	-	-
-three#LoopRepeat	three/webgpu#LoopRepeat	#20	missing	missing	-	-
+three#LoopOnce	three/webgpu#LoopOnce	#20	missing	experimental	ActionLoop.Once	animation
+three#LoopPingPong	three/webgpu#LoopPingPong	#20	missing	experimental	ActionLoop.PingPong	animation
+three#LoopRepeat	three/webgpu#LoopRepeat	#20	missing	experimental	ActionLoop.Repeat	animation
 three#MOUSE	three/webgpu#MOUSE	#12	missing	missing	-	-
 three#Material	three/webgpu#Material	#16	missing	missing	-	-
 three#MaterialBlending	three/webgpu#MaterialBlending	#16	missing	missing	-	-
@@ -240,14 +240,14 @@ three#NoBlending	three/webgpu#NoBlending	#14	missing	experimental	DrawState.blen
 three#NoColorSpace	three/webgpu#NoColorSpace	#11	missing	missing	-	-
 three#NoNormalPacking	three/webgpu#NoNormalPacking	#14	missing	missing	-	-
 three#NoToneMapping	three/webgpu#NoToneMapping	#16	missing	missing	-	-
-three#NormalAnimationBlendMode	three/webgpu#NormalAnimationBlendMode	#20	missing	missing	-	-
+three#NormalAnimationBlendMode	three/webgpu#NormalAnimationBlendMode	#20	missing	experimental	ActionBlend.Normal	animation
 three#NormalBlending	three/webgpu#NormalBlending	#14	missing	experimental	DrawState.blend alpha	passes
 three#NormalGAPacking	three/webgpu#NormalGAPacking	#14	missing	missing	-	-
 three#NormalRGPacking	three/webgpu#NormalRGPacking	#14	missing	missing	-	-
 three#NotEqualCompare	three/webgpu#NotEqualCompare	#14	missing	missing	-	-
 three#NotEqualDepth	three/webgpu#NotEqualDepth	#14	missing	missing	-	-
 three#NotEqualStencilFunc	three/webgpu#NotEqualStencilFunc	#14	missing	missing	-	-
-three#NumberKeyframeTrack	three/webgpu#NumberKeyframeTrack	#20	missing	missing	-	-
+three#NumberKeyframeTrack	three/webgpu#NumberKeyframeTrack	#20	missing	experimental	TrackProperty.FovY	animation
 three#Object3D	three/webgpu#Object3D	#5	partial	experimental	SceneGraph handles, local TRS, parent edits and events	conformance
 three#ObjectLoader	three/webgpu#ObjectLoader	#28	missing	missing	-	-
 three#ObjectSpaceNormalMap	three/webgpu#ObjectSpaceNormalMap	#14	missing	missing	-	-
@@ -275,13 +275,13 @@ three#PointsMaterial	three/webgpu#PointsMaterial	#16	missing	missing	-	-
 three#PolarGridHelper	three/webgpu#PolarGridHelper	#31	missing	missing	-	-
 three#PolyhedronGeometry	three/webgpu#PolyhedronGeometry	#9	missing	experimental	polyhedron_geometry	blood
 three#PositionalAudio	three/webgpu#PositionalAudio	#26	missing	missing	-	-
-three#PropertyBinding	three/webgpu#PropertyBinding	#20	missing	missing	-	-
-three#PropertyMixer	three/webgpu#PropertyMixer	#20	missing	missing	-	-
+three#PropertyBinding	three/webgpu#PropertyBinding	#20	missing	experimental	AnimationMixer.bind	animation
+three#PropertyMixer	three/webgpu#PropertyMixer	#20	missing	experimental	AnimationMixer.seek	animation
 three#QuadraticBezierCurve	three/webgpu#QuadraticBezierCurve	#9	missing	experimental	Path2.quadratic_to	blood
 three#QuadraticBezierCurve3	three/webgpu#QuadraticBezierCurve3	#9	missing	experimental	quadratic_bezier_path samples	blood
 three#Quaternion	three/webgpu#Quaternion	#4	partial	experimental	quaternion and Trs.interpolate	math
-three#QuaternionKeyframeTrack	three/webgpu#QuaternionKeyframeTrack	#20	missing	missing	-	-
-three#QuaternionLinearInterpolant	three/webgpu#QuaternionLinearInterpolant	#20	missing	missing	-	-
+three#QuaternionKeyframeTrack	three/webgpu#QuaternionKeyframeTrack	#20	missing	experimental	TrackProperty.Quaternion	animation
+three#QuaternionLinearInterpolant	three/webgpu#QuaternionLinearInterpolant	#20	missing	experimental	TrackProperty.Quaternion	animation
 three#R11_EAC_Format	three/webgpu#R11_EAC_Format	#11	missing	missing	-	-
 three#RED_GREEN_RGTC2_Format	three/webgpu#RED_GREEN_RGTC2_Format	#11	missing	missing	-	-
 three#RED_RGTC1_Format	three/webgpu#RED_RGTC1_Format	#11	missing	missing	-	-
@@ -417,7 +417,7 @@ three#VSMShadowMap	three/webgpu#VSMShadowMap	#15	missing	missing	-	-
 three#Vector2	three/webgpu#Vector2	#4	missing	missing	-	-
 three#Vector3	three/webgpu#Vector3	#4	partial	partial	math.Vec3 in Node and Camera	scene
 three#Vector4	three/webgpu#Vector4	#4	missing	missing	-	-
-three#VectorKeyframeTrack	three/webgpu#VectorKeyframeTrack	#20	missing	missing	-	-
+three#VectorKeyframeTrack	three/webgpu#VectorKeyframeTrack	#20	missing	experimental	TrackProperty.Position	animation
 three#VideoFrameTexture	three/webgpu#VideoFrameTexture	#11	missing	missing	-	-
 three#VideoTexture	three/webgpu#VideoTexture	#11	missing	experimental	acquireTexture.refresh (video)	textures
 three#WebGL3DRenderTarget	three/webgpu#WebGL3DRenderTarget	#14	missing	missing	-	-
@@ -1394,11 +1394,11 @@ three/addons/curves/NURBSUtils.js#calcSurfacePoint	three/addons#NURBSUtils.calcS
 three/addons/curves/NURBSUtils.js#calcVolumePoint	three/addons#NURBSUtils.calcVolumePoint	#9	missing	missing	-	-
 three/addons/curves/NURBSUtils.js#findSpan	three/addons#NURBSUtils.findSpan	#9	missing	missing	-	-
 three/addons/curves/NURBSVolume.js#NURBSVolume	three/addons#NURBSVolume	#9	missing	missing	-	-
-three/addons/effects/AnaglyphEffect.js#AnaglyphEffect	three/addons#AnaglyphEffect	#19	missing	missing	-	-
+three/addons/effects/AnaglyphEffect.js#AnaglyphEffect	three/addons#AnaglyphEffect	#19	missing	experimental	PostChain stereo anaglyph (red/cyan)	post
 three/addons/effects/AsciiEffect.js#AsciiEffect	three/addons#AsciiEffect	#19	missing	missing	-	-
 three/addons/effects/OutlineEffect.js#OutlineEffect	three/addons#OutlineEffect	#19	missing	missing	-	-
-three/addons/effects/ParallaxBarrierEffect.js#ParallaxBarrierEffect	three/addons#ParallaxBarrierEffect	#19	missing	missing	-	-
-three/addons/effects/StereoEffect.js#StereoEffect	three/addons#StereoEffect	#19	missing	missing	-	-
+three/addons/effects/ParallaxBarrierEffect.js#ParallaxBarrierEffect	three/addons#ParallaxBarrierEffect	#19	missing	experimental	PostChain stereo barrier	post
+three/addons/effects/StereoEffect.js#StereoEffect	three/addons#StereoEffect	#19	missing	experimental	PostChain stereo parallel	post
 three/addons/environments/ColorEnvironment.js#ColorEnvironment	three/addons#ColorEnvironment	#15	missing	missing	-	-
 three/addons/environments/DebugEnvironment.js#DebugEnvironment	three/addons#DebugEnvironment	#15	missing	missing	-	-
 three/addons/environments/RoomEnvironment.js#RoomEnvironment	three/addons#RoomEnvironment	#15	missing	missing	-	-
@@ -1834,30 +1834,30 @@ three/addons/pipelines/MeshletDrawingPipeline.js#createDrawMaterial		#32	missing
 three/addons/pipelines/MeshletDrawingPipeline.js#createOcclusion		#32	missing	missing	-	-
 three/addons/pipelines/MeshletDrawingPipeline.js#getQueueCapacity		#32	missing	missing	-	-
 three/addons/pipelines/VisibilityBufferDrawingPipeline.js#VisibilityBufferDrawingPipeline		#32	missing	missing	-	-
-three/addons/postprocessing/AfterimagePass.js#AfterimagePass	three/addons#AfterimagePass	#19	missing	missing	-	-
-three/addons/postprocessing/BloomPass.js#BloomPass	three/addons#BloomPass	#19	missing	missing	-	-
-three/addons/postprocessing/BokehPass.js#BokehPass	three/addons#BokehPass	#19	missing	missing	-	-
+three/addons/postprocessing/AfterimagePass.js#AfterimagePass	three/addons#AfterimagePass	#19	missing	experimental	PostEffect afterimage	post
+three/addons/postprocessing/BloomPass.js#BloomPass	three/addons#BloomPass	#19	missing	experimental	PostEffect bloom (threshold and separable blur)	post
+three/addons/postprocessing/BokehPass.js#BokehPass	three/addons#BokehPass	#19	missing	experimental	PostEffect dof (disc kernel)	post
 three/addons/postprocessing/ClearPass.js#ClearPass	three/addons#ClearPass	#19	missing	missing	-	-
 three/addons/postprocessing/CubeTexturePass.js#CubeTexturePass	three/addons#CubeTexturePass	#19	missing	missing	-	-
 three/addons/postprocessing/DotScreenPass.js#DotScreenPass	three/addons#DotScreenPass	#19	missing	missing	-	-
-three/addons/postprocessing/EffectComposer.js#EffectComposer	three/addons#EffectComposer	#19	missing	missing	-	-
-three/addons/postprocessing/FXAAPass.js#FXAAPass	three/addons#FXAAPass	#19	missing	missing	-	-
+three/addons/postprocessing/EffectComposer.js#EffectComposer	three/addons#EffectComposer	#19	missing	experimental	PassPlan.post and post.replace	post
+three/addons/postprocessing/FXAAPass.js#FXAAPass	three/addons#FXAAPass	#19	missing	experimental	PostEffect fxaa	post
 three/addons/postprocessing/FilmPass.js#FilmPass	three/addons#FilmPass	#19	missing	missing	-	-
 three/addons/postprocessing/GlitchPass.js#GlitchPass	three/addons#GlitchPass	#19	missing	missing	-	-
 three/addons/postprocessing/HalftonePass.js#HalftonePass	three/addons#HalftonePass	#19	missing	missing	-	-
 three/addons/postprocessing/LUTPass.js#LUTPass	three/addons#LUTPass	#19	missing	missing	-	-
-three/addons/postprocessing/MaskPass.js#ClearMaskPass	three/addons#ClearMaskPass	#19	missing	missing	-	-
-three/addons/postprocessing/MaskPass.js#MaskPass	three/addons#MaskPass	#19	missing	missing	-	-
-three/addons/postprocessing/OutlinePass.js#OutlinePass	three/addons#OutlinePass	#19	missing	missing	-	-
-three/addons/postprocessing/OutputPass.js#OutputPass	three/addons#OutputPass	#19	missing	missing	-	-
-three/addons/postprocessing/Pass.js#FullScreenQuad	three/addons#FullScreenQuad	#19	missing	missing	-	-
-three/addons/postprocessing/Pass.js#Pass	three/addons#Pass	#19	missing	missing	-	-
-three/addons/postprocessing/RenderPass.js#RenderPass	three/addons#RenderPass	#19	missing	missing	-	-
+three/addons/postprocessing/MaskPass.js#ClearMaskPass	three/addons#ClearMaskPass	#19	missing	experimental	PostEffect without a mask	post
+three/addons/postprocessing/MaskPass.js#MaskPass	three/addons#MaskPass	#19	missing	experimental	PostEffect.mask red coverage	post
+three/addons/postprocessing/OutlinePass.js#OutlinePass	three/addons#OutlinePass	#19	missing	experimental	PostEffect outline (depth differences)	post
+three/addons/postprocessing/OutputPass.js#OutputPass	three/addons#OutputPass	#19	missing	experimental	PostChain output and tone_mapping	post
+three/addons/postprocessing/Pass.js#FullScreenQuad	three/addons#FullScreenQuad	#19	missing	experimental	PostEffect fullscreen triangle	post
+three/addons/postprocessing/Pass.js#Pass	three/addons#Pass	#19	missing	experimental	PostEffect	post
+three/addons/postprocessing/RenderPass.js#RenderPass	three/addons#RenderPass	#19	missing	experimental	RenderPass with PostChain	post
 three/addons/postprocessing/RenderPixelatedPass.js#RenderPixelatedPass	three/addons#RenderPixelatedPass	#19	missing	missing	-	-
 three/addons/postprocessing/RenderTransitionPass.js#RenderTransitionPass	three/addons#RenderTransitionPass	#19	missing	missing	-	-
 three/addons/postprocessing/SMAAPass.js#SMAAPass	three/addons#SMAAPass	#19	missing	missing	-	-
 three/addons/postprocessing/SSAARenderPass.js#SSAARenderPass	three/addons#SSAARenderPass	#19	missing	missing	-	-
-three/addons/postprocessing/ShaderPass.js#ShaderPass	three/addons#ShaderPass	#19	missing	missing	-	-
+three/addons/postprocessing/ShaderPass.js#ShaderPass	three/addons#ShaderPass	#19	missing	experimental	PostEffect custom	post
 three/addons/postprocessing/TexturePass.js#TexturePass	three/addons#TexturePass	#19	missing	missing	-	-
 three/addons/postprocessing/UnrealBloomPass.js#UnrealBloomPass	three/addons#UnrealBloomPass	#19	missing	missing	-	-
 three/addons/renderers/CSS2DRenderer.js#CSS2DObject	three/addons#CSS2DObject	#30	missing	missing	-	-
@@ -1873,19 +1873,19 @@ three/addons/renderers/Projector.js#RenderableSprite	three/addons#RenderableSpri
 three/addons/renderers/Projector.js#RenderableVertex	three/addons#RenderableVertex	#30	missing	missing	-	-
 three/addons/renderers/SVGRenderer.js#SVGObject	three/addons#SVGObject	#30	missing	missing	-	-
 three/addons/renderers/SVGRenderer.js#SVGRenderer	three/addons#SVGRenderer	#30	missing	missing	-	-
-three/addons/shaders/AfterimageShader.js#AfterimageShader	three/addons#AfterimageShader	#19	missing	missing	-	-
+three/addons/shaders/AfterimageShader.js#AfterimageShader	three/addons#AfterimageShader	#19	missing	experimental	PostEffect afterimage	post
 three/addons/shaders/BleachBypassShader.js#BleachBypassShader	three/addons#BleachBypassShader	#19	missing	missing	-	-
-three/addons/shaders/BokehShader.js#BokehShader	three/addons#BokehShader	#19	missing	missing	-	-
+three/addons/shaders/BokehShader.js#BokehShader	three/addons#BokehShader	#19	missing	experimental	PostEffect dof (disc kernel)	post
 three/addons/shaders/BokehShader2.js#BokehDepthShader		#19	missing	missing	-	-
 three/addons/shaders/BokehShader2.js#BokehShader	three/addons#BokehShader2	#19	missing	missing	-	-
-three/addons/shaders/BrightnessContrastShader.js#BrightnessContrastShader	three/addons#BrightnessContrastShader	#19	missing	missing	-	-
+three/addons/shaders/BrightnessContrastShader.js#BrightnessContrastShader	three/addons#BrightnessContrastShader	#19	missing	experimental	PostEffect grade contrast	post
 three/addons/shaders/ColorCorrectionShader.js#ColorCorrectionShader	three/addons#ColorCorrectionShader	#19	missing	missing	-	-
 three/addons/shaders/ColorifyShader.js#ColorifyShader	three/addons#ColorifyShader	#19	missing	missing	-	-
 three/addons/shaders/ConvolutionShader.js#ConvolutionShader	three/addons#ConvolutionShader	#19	missing	missing	-	-
-three/addons/shaders/CopyShader.js#CopyShader	three/addons#CopyShader	#19	missing	missing	-	-
+three/addons/shaders/CopyShader.js#CopyShader	three/addons#CopyShader	#19	missing	experimental	PostChain linear output	post
 three/addons/shaders/DigitalGlitch.js#DigitalGlitch	three/addons#DigitalGlitch	#19	missing	missing	-	-
 three/addons/shaders/DotScreenShader.js#DotScreenShader	three/addons#DotScreenShader	#19	missing	missing	-	-
-three/addons/shaders/FXAAShader.js#FXAAShader	three/addons#FXAAShader	#19	missing	missing	-	-
+three/addons/shaders/FXAAShader.js#FXAAShader	three/addons#FXAAShader	#19	missing	experimental	PostEffect fxaa	post
 three/addons/shaders/FilmShader.js#FilmShader	three/addons#FilmShader	#19	missing	missing	-	-
 three/addons/shaders/FocusShader.js#FocusShader	three/addons#FocusShader	#19	missing	missing	-	-
 three/addons/shaders/HalftoneShader.js#HalftoneShader	three/addons#HalftoneShader	#19	missing	missing	-	-
@@ -1894,9 +1894,9 @@ three/addons/shaders/HorizontalTiltShiftShader.js#HorizontalTiltShiftShader	thre
 three/addons/shaders/HueSaturationShader.js#HueSaturationShader	three/addons#HueSaturationShader	#19	missing	missing	-	-
 three/addons/shaders/KaleidoShader.js#KaleidoShader	three/addons#KaleidoShader	#19	missing	missing	-	-
 three/addons/shaders/LuminosityHighPassShader.js#LuminosityHighPassShader	three/addons#LuminosityHighPassShader	#19	missing	missing	-	-
-three/addons/shaders/LuminosityShader.js#LuminosityShader	three/addons#LuminosityShader	#19	missing	missing	-	-
+three/addons/shaders/LuminosityShader.js#LuminosityShader	three/addons#LuminosityShader	#19	missing	experimental	PostEffect grade saturation 0	post
 three/addons/shaders/MirrorShader.js#MirrorShader	three/addons#MirrorShader	#19	missing	missing	-	-
-three/addons/shaders/OutputShader.js#OutputShader	three/addons#OutputShader	#19	missing	missing	-	-
+three/addons/shaders/OutputShader.js#OutputShader	three/addons#OutputShader	#19	missing	experimental	PostChain output and tone_mapping	post
 three/addons/shaders/RGBShiftShader.js#RGBShiftShader	three/addons#RGBShiftShader	#19	missing	missing	-	-
 three/addons/shaders/SMAAShader.js#SMAABlendShader	three/addons#SMAABlendShader	#19	missing	missing	-	-
 three/addons/shaders/SMAAShader.js#SMAAEdgesShader	three/addons#SMAAEdgesShader	#19	missing	missing	-	-

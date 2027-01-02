@@ -8,7 +8,7 @@ export async function checkSite(page, url) {
   page.setDefaultTimeout(60000)
   await page.goto(url)
   await page.waitForSelector('.card')
-  assert.equal(await page.locator('.card').count(),19)
+  assert.equal(await page.locator('.card').count(),21)
   await page.fill('input[type=search]','camera')
   await page.click('.card[href="?demo=gltf"]')
   await page.frameLocator('iframe').locator('body[data-frame=ready]').waitFor()

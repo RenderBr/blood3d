@@ -100,12 +100,32 @@ async function start() {
       redraw()
     }
   }
+  if (renderer.post) {
+    const post = renderer.post
+    const toggle = document.createElement('button')
+    toggle.id = 'effects'
+    toggle.textContent = 'Effects'
+    toggle.setAttribute('aria-pressed','true')
+    toggle.onclick = () => {
+      post.enabled = !post.enabled
+      pressed('effects',post.enabled)
+      redraw()
+    }
+    const select = document.createElement('select')
+    select.setAttribute('aria-label','Bypass an effect')
+    select.append(new Option('Full chain','all'))
+    post.effects.forEach((e,i)=>select.append(new Option('Skip '+e.kind,String(i))))
+    select.onchange = () => {
+      post.replace(payload.post.effects.map((e,i)=>String(i)===select.value ? {...e,enabled:false} : e))
+      redraw()
+    }
+    document.querySelector('nav').prepend(toggle,select)
+  }
   // Moving frames may use the fast path, whose sphere detail depends on
   // earlier frames. Still frames are exact, so a view always looks the same.
   let moving = false, settle = 0
   let lastAspect, yaw, pitch, zoom, cachedCamera
-  // A moving model does not change the exported camera. Keep one frame
-  // until the viewport aspect or orbit changes, including for picking.
+  // Reuse the frame for picking until orbit, viewport or camera input changes.
   function cameraFrame() {
     if (controlledFrame) return controlledFrame
     const aspect = canvas.width/canvas.height
@@ -287,6 +307,16 @@ async function start() {
     const pause = button('pause')
     player = extension.createPlayer(canvas,app,{
       count:initial.length,
+      camera(values) {
+        const c = scene.camera
+        for (let i=0;i<3;i++) {
+          c.eye[i]=values[i]
+          c.target[i]=values[i+3]
+          c.up[i]=values[i+6]
+        }
+        c.fov_y=values[9]
+        lastAspect=undefined
+      },
       reset() { initial.forEach((matrix,i) => renderer.setMatrix(i,matrix)) },
       updateFrom(i,values,offset) { renderer.setMatrix(i,values,offset) },
       pick(u,v) { return pickIndex(u,v,cameraFrame()) },

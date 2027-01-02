@@ -20,7 +20,7 @@ const manifest = read('package.blood')
 const pin = manifest.match(/toolchain: "[^"]+"/)[0]
 writeFileSync(path('blood3d/package.blood'),manifest.replace(pin,''))
 writeFileSync(path('workspace.blood'),'Workspace { '+pin+', members: ["blood3d","gallery"] }')
-const examples = ['assets','text','drawing','procedural','textures','controls','passes','gltf','lighting','materials','product','shaders']
+const examples = ['assets','text','drawing','procedural','textures','controls','passes','gltf','lighting','materials','product','shaders','post']
 cpSync('examples/browser/gltf/assets/camera.glb',path('gallery/camera.glb'))
 function compile(file) {
   cpSync(file,path('gallery/main.blood'))

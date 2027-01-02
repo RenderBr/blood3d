@@ -34,7 +34,7 @@ try {
   page.setDefaultTimeout(30000)
   await page.goto(root)
   const cards=await page.locator('.card').evaluateAll(as=>as.map(a=>a.href))
-  assert.equal(cards.length,19)
+  assert.equal(cards.length,21)
   assert(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth)))
   await page.click('button[aria-label="Next feature"]')
   assert.equal(await page.innerText('h1'),'Sunset portal')
@@ -46,7 +46,25 @@ try {
   }
   for(const href of cards) {
     assert(href.startsWith(root))
-    if(href.includes('?demo=')) await demo(href)
+    if(href.includes('?demo=')) {
+      await demo(href)
+      const key=new URL(href).searchParams.get('demo')
+      if(key==='post'||key==='animation') {
+        const frame=page.frameLocator('iframe')
+        await page.locator('iframe').evaluate(el=>el.scrollIntoView({block:'center'}))
+        await frame.locator('#pause').click()
+        assert.equal(await frame.locator('#pause').innerText(),'Resume')
+        if(key==='post') {
+          const select=frame.getByLabel('Bypass an effect')
+          await select.selectOption('0')
+          assert.equal(await select.inputValue(),'0')
+          await frame.locator('#effects').click()
+          assert.equal(await frame.locator('#effects').getAttribute('aria-pressed'),'false')
+        }
+        await frame.locator('#pause').click()
+        assert.equal(await frame.locator('#pause').innerText(),'Pause')
+      }
+    }
     else if(href===root+'beach/') {
       await page.goto(href+'?pause')
       await page.locator('body[data-frame=ready]').waitFor()
@@ -86,7 +104,7 @@ try {
     assert(await frame.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth)))
   }
   await page.setViewportSize({width:390,height:844})
-  for(const route of ['', '?demo=passes', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
+  for(const route of ['', '?demo=passes', '?demo=post', '?demo=animation', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
     await page.goto(root+route)
     if(route.startsWith('benchmarks')) await page.locator('.bar:visible').first().waitFor()
     if(route.startsWith('benchmarks')) {

@@ -38,6 +38,12 @@
     "test:lighting": "node tests/test-lighting.mjs",
     "benchmark:paired": "node bench/paired/run.mjs",
     "test:paired": "node bench/paired/test.mjs",
+    "test:post": "node tests/test-post.mjs",
+    "test:animation": "node tests/test-animation.mjs",
+    "test:queries": "node tests/test-queries.mjs",
+    "test:session": "node tests/test-session.mjs",
+    "benchmark:queries": "node bench/queries.mjs",
+    "benchmark:session": "node tests/test-session.mjs --benchmark",
     "test:product": "node tests/test-product.mjs",
     "test:shaders": "node tests/test-shaders.mjs",
     "test:assertions": "node tests/test-assertions.mjs",
@@ -63,7 +69,7 @@
     "test:depth": "cd examples/depth && blood test --db ../../out/depth-store --frozen",
     "build": "cd examples/depth && blood build --db ../../out/depth-store --target wasm32-unknown-unknown --emit cdylib --frozen -o ../../web/scene.wasm",
     "preview": "node tools/preview.mjs",
-    "test": "npm run release:check && npm run test:parity && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run test:constraints && npm run test:diagnostics && npm run test:math && npm run test:conformance && npm run test:browser && npm run test:interactive && npm run test:geometry && npm run test:procedural && npm run test:drawing && npm run test:assets && npm run test:textures && npm run test:mapping && npm run test:raycast && npm run test:controls && npm run test:gltf && npm run test:targets && npm run test:passes && npm run test:lighting && npm run test:materials && npm run test:examples && npm run test:depth && npm run build && node tests/verify.mjs && npm run test:render && npm run test:resources && npm run test:agents && npm run test:paired && npm run test:assertions && npm run test:shaders && npm run test:product"
+    "test": "npm run release:check && npm run test:parity && blood test --frozen && blood check --frozen && blood lint --frozen && npm run test:scene && npm run test:constraints && npm run test:diagnostics && npm run test:math && npm run test:conformance && npm run test:browser && npm run test:interactive && npm run test:geometry && npm run test:procedural && npm run test:drawing && npm run test:assets && npm run test:textures && npm run test:mapping && npm run test:raycast && npm run test:controls && npm run test:gltf && npm run test:targets && npm run test:passes && npm run test:lighting && npm run test:materials && npm run test:examples && npm run test:depth && npm run build && node tests/verify.mjs && npm run test:render && npm run test:resources && npm run test:agents && npm run test:paired && npm run test:assertions && npm run test:shaders && npm run test:product && npm run test:post && npm run test:animation && npm run test:queries && npm run test:session"
   },
   "devDependencies": {
     "ajv": "8.21.0",

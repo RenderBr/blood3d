@@ -9,6 +9,8 @@ const icons = {
 }
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="${name==='play'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const demos = [
+  ['post','Neon garden','Rendering','Explore a sequence of screen-space effects applied to a luminous garden.'],
+  ['animation','Kinetic study','Interaction','Follow the camera and moving objects through a sequence of blended animation clips.'],
   ['product','Camera studio','Assets','Turn the camera, pick a part and try different finishes under studio lighting.'],
   ['shaders','Tidal pearl','Rendering','Watch a custom shader displace a shimmering sphere and inspect its silhouette.'],
   ['gltf','Vintage camera','Assets','Orbit a glTF camera and inspect its textured body, lens and metal trim.'],

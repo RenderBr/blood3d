@@ -67,7 +67,7 @@ function targetClear(gl,clear,count,depth,stencil) {
   }
 }
 
-// RGBA8 outputs and optional sampleable depth. Multisample storage is kept
+// RGBA8 or RGBA16F outputs and optional sampleable depth. Multisample storage is kept
 // separately, then resolved into single-sample textures on pass completion.
 export function makeRenderTarget(gl,{
   width,height,colors=1,depth=true,stencil=false,samples=0,cube=false,levels=1,format='rgba8'
@@ -77,7 +77,8 @@ export function makeRenderTarget(gl,{
   const depthFormat = stencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24
   const depthSlot = stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT
   const units = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)
-  targetCheck(format==='rgba8','only rgba8 color outputs are supported')
+  targetCheck(format==='rgba8'||format==='rgba16f','expected rgba8 or rgba16f color outputs')
+  const hdr = format==='rgba16f'
   targetCheck([depth,stencil,cube].every(v=>typeof v==='boolean'),'depth, stencil and cube must be booleans')
   targetCheck(!stencil || depth,'stencil requires depth')
   targetCheck(Number.isInteger(colors) && colors>=0 && (colors>0 || depth) &&
@@ -87,7 +88,7 @@ export function makeRenderTarget(gl,{
     (!samples || (!cube && levels===1)),'multisampling requires a 2D target with one level and at least two samples')
   const outputs = Array.from({length:colors},(_,i)=>gl.COLOR_ATTACHMENT0+i)
   const slots = depth ? [...outputs,depthSlot] : outputs
-  const formats = slots.map(slot=>slot===depthSlot ? depthFormat : gl.RGBA8)
+  const formats = slots.map(slot=>slot===depthSlot ? depthFormat : hdr ? gl.RGBA16F : gl.RGBA8)
   const drawBuffers = colors ? outputs : [gl.NONE]
   const readBuffer = colors ? outputs[0] : gl.NONE
 
@@ -107,6 +108,7 @@ export function makeRenderTarget(gl,{
   }
   function allocate(w,h) {
     return createResources(gl,scope=>targetFramebuffers(gl,()=>{
+      if (hdr) targetCheck(gl.getExtension('EXT_color_buffer_float'),'rgba16f requires EXT_color_buffer_float')
       const limit = gl.getParameter(cube ? gl.MAX_CUBE_MAP_TEXTURE_SIZE : gl.MAX_TEXTURE_SIZE)
       targetCheck([w,h].every(n=>Number.isInteger(n)&&n>0&&n<=limit) && (!cube || w===h),
         'invalid dimensions or non-square cube')
@@ -245,7 +247,7 @@ export function makeRenderTarget(gl,{
     const [maxW,maxH] = dimensions(face,level)
     const rect = targetRect([x,y,w??maxW-x,h??maxH-y],maxW,maxH,'read region')
     const output = outputs[index(attachment)]
-    const pixels = new Uint8Array(rect[2]*rect[3]*4)
+    const pixels = new (hdr ? Float32Array : Uint8Array)(rect[2]*rect[3]*4)
     return targetFramebuffers(gl,()=>{
       select(storage,face,level)
       const buffer = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)
@@ -255,7 +257,7 @@ export function makeRenderTarget(gl,{
         gl.readBuffer(output)
         if (buffer) gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null)
         flags.forEach((flag,i)=>gl.pixelStorei(flag,i===0 ? 1 : 0))
-        gl.readPixels(...rect,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+        gl.readPixels(...rect,gl.RGBA,hdr ? gl.FLOAT : gl.UNSIGNED_BYTE,pixels)
         return pixels
       } finally {
         flags.forEach((flag,i)=>gl.pixelStorei(flag,values[i]))

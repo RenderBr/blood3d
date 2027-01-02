@@ -1,5 +1,5 @@
 // Fixed-step host for an optional, import-free Blood application. The renderer
-// owns the canvas, GPU resources and camera. Only model deltas cross this ABI.
+// owns the canvas and GPU resources. An optional state window drives the camera.
 export function createPlayer(canvas, instance, hooks) {
   const app = instance?.exports
   const view = canvas.ownerDocument.defaultView
@@ -12,6 +12,10 @@ export function createPlayer(canvas, instance, hooks) {
   if (!Number.isSafeInteger(count) || count < 0 || count > 0xffffff) throw Error('Invalid draw count')
   app.__wasm_call_ctors?.()
   const stateLength = app.app_state_size() >>> 0
+  const cameraOffset = app.app_camera_offset ? app.app_camera_offset() >>> 0 : null
+  if (cameraOffset!==null && (cameraOffset+10>stateLength || typeof hooks.camera!=='function')) {
+    throw Error('An animated camera requires ten state floats and a camera hook')
+  }
   const outputLength = count * stride
   const bytes = (stateLength + inputLength + outputLength)*4
   if (bytes > 0xffffffff) throw Error('Application state exceeds the Wasm address space')
@@ -33,7 +37,7 @@ export function createPlayer(canvas, instance, hooks) {
     live()
     return Array.from(new Float32Array(app.memory.buffer,ptr,stateLength))
   }
-  let fields, records
+  let fields, records, lens
   const empty = {}
   function send(kind, event = empty) {
     const {x=0,y=0,picked=-1,pointerId=0,code=0,buttons=0} = event
@@ -43,7 +47,7 @@ export function createPlayer(canvas, instance, hooks) {
     fields[7]=picked; fields[8]=pointerId; fields[9]=code; fields[10]=buttons
     const changed = app.app_step(ptr,stateLength,input,inputLength,output,outputLength) >>> 0
     if (changed > count) throw Error('Blood app_step returned too many changed matrices')
-    if (!changed || kind === 13) return
+    if (kind === 13 || (!changed && cameraOffset===null)) return
     // Memory growth in app_step can invalidate every previous typed array.
     if (records?.buffer !== app.memory.buffer) records = new Float32Array(app.memory.buffer,output,outputLength)
     const data = records, end = changed*stride
@@ -59,6 +63,13 @@ export function createPlayer(canvas, instance, hooks) {
                   (data[i+9] + data[i+10] + data[i+11] + data[i+12]) +
                   (data[i+13] + data[i+14] + data[i+15] + data[i+16])
       if (!Number.isFinite(sum)) throw Error('Blood app_step returned a non-finite matrix')
+    }
+    if (cameraOffset!==null) {
+      if (lens?.buffer!==app.memory.buffer) lens = new Float32Array(app.memory.buffer,ptr+cameraOffset*4,10)
+      if (!lens.every(Number.isFinite) || lens[9]<=0 || lens[9]>=Math.PI) {
+        throw Error('Invalid animated camera state')
+      }
+      hooks.camera(lens)
     }
     if (hooks.updateFrom) {
       for (let i=0;i<end;i+=stride) hooks.updateFrom(data[i],data,i+1)

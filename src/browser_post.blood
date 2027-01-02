@@ -1,0 +1,67 @@
+namespace blood3d
+
+// An ordered list of effects on the linear image from the final scene pass.
+// A mask reads red coverage from a preceding render pass.
+@derive(std.Json)
+pub struct PostEffect {
+    pub kind: str
+    pub enabled: bool = true
+    pub strength: f32 = 1.0
+    pub radius: f32 = 3.0
+    pub threshold: f32 = 0.65
+    pub color: Vec<f32> = [1.0,1.0,1.0]
+    pub focus: f32 = 4.0
+    pub contrast: f32 = 1.0
+    pub saturation: f32 = 1.0
+    pub decay: f32 = 0.92
+    @std.Json(omit_empty) pub mask: Option<u64> = .None
+    pub invert_mask: bool = false
+    pub fragment: str = ""
+    pub animate: bool = false
+}
+
+@derive(std.Json)
+pub struct PostChain {
+    pub effects: Vec<PostEffect>
+    pub format: str = "rgba8"
+    pub output: str = "srgb"
+    pub tone_mapping: str = "none"
+    pub exposure: f32 = 1.0
+    pub stereo: str = "off"
+    pub eye_separation: f32 = 0.064
+    pub convergence: f32 = 5.0
+}
+
+pub fn PostChain.validate(chain: PostChain, previous_passes: u64) fails { Diagnostic } {
+    if (chain.format != "rgba8" && chain.format != "rgba16f") ||
+       (chain.output != "srgb" && chain.output != "linear") ||
+       (chain.tone_mapping != "none" && chain.tone_mapping != "reinhard" && chain.tone_mapping != "aces") ||
+       !std.f32.is_finite(chain.exposure) || chain.exposure < 0.0 {
+        fail issue("post.output","post","Use rgba8 or rgba16f, linear or srgb output, nonnegative exposure and none, reinhard or aces tone mapping.")
+    }
+    if (chain.stereo != "off" && chain.stereo != "anaglyph" && chain.stereo != "parallel" && chain.stereo != "barrier") ||
+       !std.f32.is_finite(chain.eye_separation) || !std.f32.is_finite(chain.convergence) ||
+       chain.eye_separation < 0.0 || chain.convergence <= 0.0 {
+        fail issue("post.stereo","post","Choose off, anaglyph, parallel or barrier with nonnegative eye separation and positive convergence.")
+    }
+    for i in 0..chain.effects.len() {
+        let e = chain.effects[i]
+        let at = "post/effects/$i"
+        match e.kind {
+            "bloom" | "outline" | "fxaa" | "dof" | "grade" | "afterimage" => ()
+            "custom" => {
+                if e.fragment.trim().is_empty() { fail issue("post.fragment",at,"Supply a vec3 effect(vec2 uv, vec3 base) function.") }
+            }
+            _ => fail issue("post.kind",at,"Choose bloom, outline, fxaa, dof, grade, afterimage or custom.")
+        }
+        if e.mask is .Some(m) && m >= previous_passes {
+            fail issue("post.mask",at,"Use the index of an earlier render pass.")
+        }
+        if !pass_vector(e.color,3) || !pass_vector([e.strength,e.radius,e.threshold,e.focus,e.contrast,e.saturation,e.decay],7) ||
+           e.strength < 0.0 || e.radius < 0.0 || e.threshold < 0.0 || e.focus <= 0.0 ||
+           e.contrast < 0.0 || e.saturation < 0.0 || e.decay < 0.0 || e.decay > 1.0 {
+            fail issue("post.values",at,"Use finite nonnegative controls, three color channels, positive focus and decay in [0,1].")
+        }
+        for channel in e.color { if channel < 0.0 { fail issue("post.color",at,"Supply nonnegative linear RGB.") } }
+    }
+}

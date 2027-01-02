@@ -2,6 +2,7 @@ import { makeGeometryRenderer } from './geometry.js'
 import { pageMaps } from './mapping.js'
 import { makeRenderTarget } from './targets.js'
 import { context, rgb } from './world.js'
+import { makePostChain } from './post.js'
 import { makeLightRig } from './lighting.js'
 
 const passIdentity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]
@@ -204,16 +205,25 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
 // may be sampled by later passes. Only the final pass emits selection IDs.
 export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
   const gl=context(canvas), passes=[]
-  let disposed=false
+  let disposed=false,post,right
   function dispose() {
     if (disposed) return
     disposed=true
+    post?.dispose()
+    right?.dispose()
     for (const p of passes) { p.list?.dispose(); p.ids?.dispose(); p.target.dispose() }
   }
   try {
-    for (const p of plan.passes) {
-      const target=makeRenderTarget(gl,{width:p.width||canvas.width,height:p.height||canvas.height,
-        samples:p.samples,stencil:p.draws.some(d=>d.state?.stencil)})
+    for (const [i,p] of plan.passes.entries()) {
+      const final=plan.post && i===plan.passes.length-1
+      const options={width:p.width||canvas.width,height:p.height||canvas.height,
+        samples:p.samples,stencil:p.draws.some(d=>d.state?.stencil),format:plan.post?.format}
+      if (final) {
+        post=makePostChain(gl,plan.post,passes.map(step=>step.target))
+        passCheck(!post.stereo || !p.clip_space,'stereo requires a perspective camera')
+        if (post.stereo) right=makeRenderTarget(gl,options)
+      }
+      const target=makeRenderTarget(gl,options)
       const entry={target,p}
       passes.push(entry)
       const entries=p.draws.map(d=>{
@@ -227,6 +237,10 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
         if (d.source!=null) {
           passCheck(Number.isInteger(d.source)&&d.source>=0&&d.source<passes.length-1,'expected a previous pass')
           maps={color:{texture:{renderTarget:passes[d.source].target}},output:'linear'}
+        }
+        if (plan.post && !d.shader && !d.shaders) {
+          passCheck(!d.material?.tone_mapping || d.material.tone_mapping==='none','tone map only the final post output')
+          maps={...maps,output:'linear'}
         }
         const shader=d.shader && {...d.shader,samplers:(d.shader.samplers??[]).map(s=>({...s,
           textures:s.textures.map(texture=>texture.images ? pageMaps({color:{texture}},loaded).color.texture : texture)
@@ -242,9 +256,9 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
     passCheck(passes.length,'empty pass list')
   } catch (error) { dispose(); throw error }
   return {
-    gl,passes,dispose,time:0,
-    get animated() { return passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
-    get error() { return passes.find(e=>e.target.error)?.target.error },
+    gl,passes,post,dispose,time:0,
+    get animated() { return post?.animated || passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
+    get error() { return post?.error ?? right?.error ?? passes.find(e=>e.target.error)?.target.error },
     draw(camera,ids=false) {
       passCheck(!disposed,'disposed renderer')
       if (gl.isContextLost()) return false
@@ -253,17 +267,28 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
         const {p,list}=entry
         const pick=ids && entry===passes.at(-1)
         // Resolving MSAA would average unrelated RGB24 codes at boundaries.
-        if (pick && entry.target.samples && !entry.ids) {
+        if (pick && (entry.target.samples || post) && !entry.ids) {
           const {width,height,stencil}=entry.target
           entry.ids=makeRenderTarget(gl,{width,height,stencil})
         }
         const target=pick && entry.ids ? entry.ids : entry.target
         output=target
         if (!p.width && (target.width!==canvas.width||target.height!==canvas.height)) target.resize(canvas.width,canvas.height)
-        const clear={color:[...rgb(pick ? 0 : p.background??lighting?.background??0x151728),1],depth:1}
+        const process=post && !pick && entry===passes.at(-1)
+        const color=rgb(pick ? 0 : p.background??lighting?.background??0x151728)
+        const background=post?color.map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4):color
+        const clear={color:[...background,1],depth:1}
         if (target.stencil) clear.stencil=0
-        target.pass({clear,viewport:p.viewport?.length?p.viewport:undefined,
-          scissor:p.scissor?.length?p.scissor:undefined},()=>list.submit(p.clip_space?{view:passIdentity,projection:passIdentity}:camera,pick,this.time))
+        const options={clear,viewport:p.viewport?.length?p.viewport:undefined,
+          scissor:p.scissor?.length?p.scissor:undefined}
+        const frame=p.clip_space?{view:passIdentity,projection:passIdentity}:camera
+        if (process && right) {
+          right.resize(target.width,target.height)
+          target.pass(options,()=>list.submit(post.eye(camera,-1),false,this.time))
+          right.pass(options,()=>list.submit(post.eye(camera,1),false,this.time))
+        } else target.pass(options,()=>list.submit(frame,pick,this.time))
+        if (process) scopedDrawState(gl,()=>{output=post.run(target,right,frame,this.time)},5)
+        if (pick) post?.reset()
       }
       output.blit()
       return true

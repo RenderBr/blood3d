@@ -4,7 +4,7 @@ import {createPlayer} from '../web/interaction.js'
 
 // Exercise scheduler and ABI failures without a browser or the Blood compiler.
 // The offline example covers the corresponding real WebAssembly and DOM path.
-function fixture(breakOn = -1, hooks = {}) {
+function fixture(breakOn = -1, hooks = {}, cameraOffset = null) {
   const view = new EventTarget(), frames = new Map()
   let seq = 0, draws = 0, freed = 0, updates = 0
   view.requestAnimationFrame = fn => { frames.set(++seq,fn); return seq }
@@ -16,23 +16,28 @@ function fixture(breakOn = -1, hooks = {}) {
   })
   const events = [], errors = [], statuses = []
   const memory = new WebAssembly.Memory({initial:1})
+  const length = cameraOffset===null?3:13
   const app = {
-    memory, app_state_size:() => 3, blood_alloc:() => 16,
+    memory, app_state_size:() => length, blood_alloc:() => 16,
     blood_free(ptr,bytes) {
       assert.equal(ptr,16)
-      assert.equal(bytes,(3+11+17*2)*4)
+      assert.equal(bytes,(length+11+17*2)*4)
       freed++
     },
-    app_step(ptr,n,input,length,output,capacity) {
-      assert.equal(n,3)
-      assert.equal(length,11)
+    app_step(ptr,n,input,inputLength,output,capacity) {
+      assert.equal(n,length)
+      assert.equal(inputLength,11)
       assert.equal(capacity,34)
-      const event = Array.from(new Float32Array(memory.buffer,input,length))
+      const event = Array.from(new Float32Array(memory.buffer,input,inputLength))
       events.push(event)
       const [kind,time,dt,x,y,w,h,picked] = event
       if (kind === breakOn) return 3
       if (kind === 12) memory.grow(1)
       const state = new Float32Array(memory.buffer,ptr,n)
+      if (cameraOffset!==null) {
+        state.set([time,1,5, 0,0,0, 0,1,0, .8],3)
+        return 0
+      }
       if (kind === 0) state[0] += dt*state[1]
       if (kind === 1) state[2] = w/h
       if (kind === 2 || kind === 6) state[1] += picked+1+x+y
@@ -49,6 +54,7 @@ function fixture(breakOn = -1, hooks = {}) {
       return 0
     }
   }
+  if (cameraOffset!==null) app.app_camera_offset=()=>cameraOffset
   const player = createPlayer(canvas,{exports:app},{
     count:2, pick:() => 1, draw:() => draws++, fail:error => errors.push(error),
     status(paused,disposed) { statuses.push([paused,disposed]) },
@@ -248,4 +254,24 @@ test('replay pauses a running player and reflects the paused state in the UI', (
   assert.deepEqual(f.statuses,[[false,false],[true,false]])
   f.player.dispose()
   assert.deepEqual(f.statuses.at(-1),[true,true])
+})
+test('camera-only updates draw without model records and reject invalid state',()=>{
+  const views=[]
+  const camera=lens=>views.push(Array.from(lens))
+  assert.throws(()=>fixture(-1,{},3),/camera hook/)
+  assert.throws(()=>fixture(-1,{camera},4),/ten state floats/)
+  const f=fixture(-1,{camera},3)
+  f.player.pause()
+  f.app.memory.grow(1)
+  f.player.advance(250)
+  assert.equal(views.at(-1)[0],.25)
+  assert.deepEqual(f.counts(),{draws:2,updates:0,freed:0})
+  f.app.app_step=(ptr,n)=>{
+    new Float32Array(f.app.memory.buffer,ptr,n)[12]=NaN
+    return 0
+  }
+  assert.throws(()=>f.player.advance(250),/Invalid animated camera/)
+  assert.equal(f.counts().draws,2)
+  f.player.dispose()
+  assert.equal(f.counts().freed,1)
 })

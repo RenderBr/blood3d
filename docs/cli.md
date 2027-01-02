@@ -56,11 +56,17 @@ Use an independent [assertion file](assertions.md) to test visibility, viewport 
 
 ## Command reference
 
+Use [compact queries and revision diffs](queries.md) for large scenes. Save two snapshots under different filenames and compare protected objects across the full scene. For incremental edits, see [live sessions](session.md).
+
 | Command after `node tools/cli.mjs` | Purpose |
 | --- | --- |
 | `examples [query] --json` | Find syntax and scene paths by topic or keyword. |
 | `describe frame --json` | Look up a specific helper or command. |
 | `inspect examples/framed --json` | Inspect resolved geometry and fitted camera. Add `--id orb` for one object. |
+| `query examples/shelf --parent books --fields id,color,position --limit 2 --json` | Page through selected fields, filters and hierarchy summaries. |
+| `snapshot examples/shelf --out out/before.json --json` | Write a versioned snapshot. Add `--pixels` for a fixed view. |
+| `diff out/before.json out/after.json --protect shelf --json` | Compare two snapshots and flag changed protected IDs. |
+| `session examples/shelf` | Start a local editor with revision checks, undo and rollback. |
 | `validate examples/framed --json` | Run support and framing assertions for the authored scene. |
 | `render examples/framed --size 480x960 --pose quarter --passes color,id --require-visible orb --out out/portrait --json` | Capture a portrait view and require visible pixels. |
 | `preview examples/framed` | Start the interactive viewer. Use its renderer buttons to compare the same view. |

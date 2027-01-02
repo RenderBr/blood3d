@@ -334,7 +334,7 @@ pub fn SceneGraph.report(g: SceneGraph, camera: Camera, lighting: Lighting, laye
     }
     for i in indices {
         let slot = g.slots[i]
-        report.objects.push(object_info(slot.node, slot.state.world, slot.state.bounds, vp))
+        report.objects.push(object_info(slot.node, slot.state.world, slot.state.bounds, vp, false))
     }
     move report
 }

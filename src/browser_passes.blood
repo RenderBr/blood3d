@@ -63,6 +63,7 @@ pub struct RenderPass {
 pub struct PassPlan {
     pub geometry: Vec<Geometry>
     pub passes: Vec<RenderPass>
+    @std.Json(omit_empty) pub post: Option<PostChain> = .None
 }
 
 priv fn pass_compare(f: str) -> bool {
@@ -110,6 +111,20 @@ priv fn pass_rect(r: Vec<u32>, w: u32, h: u32) -> bool {
 
 pub fn PassPlan.validate(plan: PassPlan) fails { Diagnostic } {
     if plan.passes.is_empty() { fail issue("pass.empty","passes","Include at least one pass.") }
+    if plan.post is .Some(chain) {
+        let last = plan.passes.len()-1
+        chain.validate(last)?
+        if chain.stereo != "off" && plan.passes[last].clip_space {
+            fail issue("post.stereo","post","Use a perspective camera for stereo.")
+        }
+        for pass in plan.passes {
+            for draw in pass.draws {
+                if draw.material is .Some(m) && m.tone_mapping != "none" {
+                    fail issue("post.tone","post","Configure tone mapping only on the final post output.")
+                }
+            }
+        }
+    }
     for mesh in plan.geometry { mesh.validate()? }
     for i in 0..plan.passes.len() {
         let p = plan.passes[i]
@@ -201,6 +216,10 @@ priv fn pass_page(plan: PassPlan, camera: Camera, lighting: Lighting, move asset
     payload.push(std.json.encode(plan.geometry))
     payload.push(",\"passes\":")
     payload.push(std.json.encode(plan.passes))
+    if plan.post is .Some(chain) {
+        payload.push(",\"post\":")
+        payload.push(std.json.encode(chain))
+    }
     payload.push(",\"entries\":")
     payload.push(std.json.encode(files.entries))
     if !product.is_empty() {

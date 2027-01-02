@@ -43,7 +43,7 @@ To iterate, edit the copied files under `out/interactive` and repeat the two Blo
 
 For each changed draw, call `blood3d.write_model(mut output, record, draw, matrix)`. Start at record zero and return the number of records written. A record is 68 bytes including the draw index. Supply the complete model matrix, including parent transforms and geometry dimensions. Draw indices follow the resolved object list in ascending ID order with groups omitted. A missed pick is −1. The example updates draw 0, the box, leaving the stage untouched.
 
-The draw list, camera definition and materials stay fixed in this workflow. To author a different indexed mesh, see [custom geometry](mesh.md). For a detailed input table, the browser lifecycle and fixed-step replay, see [the player API](player.md).
+The draw list and materials stay fixed. To animate the camera and blend named tracks, see [Kinetic study](animation.md). To author a different indexed mesh, see [custom geometry](mesh.md). For a detailed input table, the browser lifecycle and fixed-step replay, see [the player API](player.md).
 
 ## Verify
 

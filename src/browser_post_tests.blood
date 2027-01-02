@@ -1,0 +1,19 @@
+namespace blood3d
+
+test "post validates masks, controls, shader functions and final conversion" {
+    let masked = PostEffect { kind:"bloom", mask:.Some(0) }
+    let chain = PostChain { effects:[move masked], format:"rgba16f", tone_mapping:"reinhard" }
+    chain.validate(1)?
+    let missing = try chain.validate(0)
+    assert missing.err() is .Some(e) && e.code == "post.mask"
+    let broken = try PostChain { effects:[PostEffect { kind:"custom" }] }.validate(0)
+    assert broken.err() is .Some(e) && e.code == "post.fragment"
+    let decay = try PostChain { effects:[PostEffect { kind:"afterimage", decay:1.1 }] }.validate(0)
+    assert decay.err() is .Some(e) && e.code == "post.values"
+    let bad = try PostChain { format:"rgb", effects:[] }.validate(0)
+    assert bad.err() is .Some(e) && e.code == "post.output"
+    let draw = PassDraw { geometry:0, code:1, material:.Some(SurfaceMaterial { tone_mapping:"aces" }) }
+    let plan = PassPlan { geometry:[], passes:[RenderPass { draws:[move draw] }], post:.Some(PostChain { effects:[] }) }
+    let result = try plan.validate()
+    assert result.err() is .Some(e) && e.code == "post.tone"
+}

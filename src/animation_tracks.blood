@@ -1,0 +1,118 @@
+namespace blood3d
+
+@derive(Copy, Eq)
+pub enum TrackProperty { Position, Scale, Quaternion, Color, Eye, Target, FovY }
+
+@derive(Copy, Eq)
+pub enum TrackInterpolation { Discrete, Linear, Cubic }
+
+pub struct AnimationTrack {
+    pub target: str
+    pub property: TrackProperty
+    pub interpolation: TrackInterpolation = .Linear
+    pub times: Vec<f32>
+    // Interleaved scalar, XYZ, RGB or XYZW keys, according to the property.
+    pub values: Vec<f32>
+}
+
+pub struct AnimationClip {
+    pub name: str
+    pub duration: f32
+    pub tracks: Vec<AnimationTrack>
+}
+
+priv fn track_width(p: TrackProperty) -> u64 {
+    match p { .FovY => 1, .Quaternion => 4, _ => 3 }
+}
+
+priv fn track_quat(v: math.Vec4) -> math.Quat {
+    math.Quat { x: v.x, y: v.y, z: v.z, w: v.w }
+}
+
+priv fn track_rotation(q: math.Quat) -> math.Vec4 {
+    math.Vec4.new(q.x,q.y,q.z,q.w)
+}
+
+priv fn AnimationTrack.key(t: AnimationTrack, i: u64) -> math.Vec4 {
+    let width = track_width(t.property)
+    let j = i * width
+    let v = math.Vec4.new(t.values[j],0.0,0.0,0.0)
+    if width >= 3 {
+        v.y = t.values[j+1]
+        v.z = t.values[j+2]
+    }
+    if width == 4 { v.w = t.values[j+3] }
+    v
+}
+
+pub fn AnimationTrack.validate(t: AnimationTrack) fails { Diagnostic } {
+    if t.times.is_empty() || t.target.is_empty() || t.values.len() != t.times.len()*track_width(t.property) {
+        fail issue("animation.track",t.target,"Provide a target and one value of the required width per time.")
+    }
+    if t.property == .Quaternion && t.interpolation == .Cubic {
+        fail issue("animation.interpolation",t.target,"Use discrete or spherical linear quaternion sampling.")
+    }
+    for i in 0..t.times.len() {
+        let at = t.times[i]
+        if !std.f32.is_finite(at) || at < 0.0 || (i > 0 && at <= t.times[i-1]) {
+            fail issue("animation.time",t.target,"Use finite, nonnegative, strictly increasing key times.")
+        }
+        let value = t.key(i)
+        if !value.is_finite() {
+            fail issue("animation.value",t.target,"Use finite key values.")
+        }
+        if t.property == .Quaternion && std.f32.abs(value.dot(value) - 1.0) > 0.00001 {
+            fail issue("animation.quaternion",t.target,"Use normalized XYZW quaternions.")
+        }
+    }
+}
+
+priv fn track_lerp(a: math.Vec4, b: math.Vec4, w: f32, p: TrackProperty) -> math.Vec4 {
+    if p == .Quaternion { return track_rotation(track_quat(a).slerp(track_quat(b),w)) }
+    a.lerp(b,w)
+}
+
+// Nonuniform cubic Hermite with the average of adjacent secants at each
+// interior key. At an endpoint reuse the one available secant.
+priv fn AnimationTrack.cubic(t: AnimationTrack, i: u64, u: f32) -> math.Vec4 {
+    let a = t.key(i)
+    let b = t.key(i+1)
+    let delta = b.sub(a)
+    let dt = t.times[i+1] - t.times[i]
+    let entry = delta
+    let exit = delta
+    if i > 0 {
+        let prev = a.sub(t.key(i-1)).scale(dt / (t.times[i] - t.times[i-1]))
+        entry = prev.add(delta).scale(0.5)
+    }
+    if i+2 < t.times.len() {
+        let next = t.key(i+2).sub(b).scale(dt / (t.times[i+2] - t.times[i+1]))
+        exit = next.add(delta).scale(0.5)
+    }
+    let v = 1.0 - u
+    a.add(delta.scale(u*u*(3.0-2.0*u))).add(entry.scale(u*v*v)).sub(exit.scale(u*u*v))
+}
+
+priv fn sample_bound_track(t: AnimationTrack, at: f32) -> math.Vec4 {
+    let lo: u64 = 0
+    let hi = t.times.len()-1
+    if at <= t.times[lo] { return t.key(lo) }
+    if at >= t.times[hi] { return t.key(hi) }
+    while lo+1 < hi {
+        let mid = lo + (hi-lo)/2
+        if t.times[mid] <= at { lo = mid } else { hi = mid }
+    }
+    if t.interpolation == .Discrete || t.times[lo] == at { return t.key(lo) }
+    let u = (at - t.times[lo]) / (t.times[hi] - t.times[lo])
+    if t.interpolation == .Cubic { return t.cubic(lo,u) }
+    track_lerp(t.key(lo),t.key(hi),u,t.property)
+}
+
+// The mixer validates once during binding and uses the fast path per sample.
+pub fn AnimationTrack.sample(t: AnimationTrack, at: f32) -> math.Vec4 fails { Diagnostic } {
+    t.validate()?
+    if !std.f32.is_finite(at) { fail issue("animation.time",t.target,"Use a finite sample time.") }
+    let value = sample_bound_track(t,at)
+    if !value.is_finite() { fail issue("animation.value",t.target,"Reduce extreme key values or time ratios.") }
+    value
+}

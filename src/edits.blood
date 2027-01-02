@@ -1,0 +1,58 @@
+namespace blood3d
+
+// Empty IDs address scene lighting. All node transforms are local, before
+// constraints. A fresh sample is consumed so an invalid batch cannot escape.
+@derive(std.Json)
+pub struct SceneEdit {
+    pub id: str
+    pub field: str
+    pub values: Vec<f32>
+}
+
+priv fn apply_edit(mut s: Scene, ids: Map<str,u64>, edit: SceneEdit) fails { Diagnostic } {
+    let key = edit.field
+    let v = edit.values
+    let vector = key == "position" || key == "rotation" || key == "scale" || key == "toward_light"
+    if v.len() != (if vector { 3 } else { 1 }) {
+        fail issue("edit.arity", edit.id, "Use three values for vectors and one for scalars.")
+    }
+    for n in v {
+        if !std.f32.is_finite(n) { fail issue("edit.value", edit.id, "Use finite numbers.") }
+    }
+    let xyz = if vector { math.Vec3.new(v[0],v[1],v[2]) } else { math.Vec3.ZERO }
+    if key == "color" || key == "background" {
+        if v[0] < 0.0 || v[0] > 16777215.0 || v[0].to_u32().to_f32() != v[0] {
+            fail issue("edit.color", edit.id, "Choose an integer RGB24 value.")
+        }
+    }
+    if edit.id.is_empty() {
+        if key == "ambient" { s.lighting.ambient = v[0] }
+        else if key == "directional" { s.lighting.directional = v[0] }
+        else if key == "toward_light" { s.lighting.toward_light = xyz }
+        else if key == "background" { s.lighting.background = v[0].to_u32() }
+        else { fail issue("edit.field", edit.id, "Unknown lighting property.") }
+        return
+    }
+    let .Some(i) = ids.lookup(edit.id) else {
+        fail issue("node.not_found", edit.id, "Choose an existing node ID.")
+    }
+    if key == "position" { s.nodes[i].position = xyz }
+    else if key == "rotation" { s.nodes[i].rotation = xyz }
+    else if key == "scale" { s.nodes[i].scale = xyz }
+    else if s.nodes[i].shape == .Group { fail issue("edit.group", edit.id, "Only meshes have materials.") }
+    else if key == "color" { s.nodes[i].color = v[0].to_u32() }
+    else if key == "material" && (v[0] == 0.0 || v[0] == 1.0) {
+        s.nodes[i].material = if v[0] == 0.0 { .Diffuse } else { .Unlit }
+    } else { fail issue("edit.field", edit.id, "Use a transform, RGB color or material (0 diffuse, 1 unlit).") }
+}
+
+pub fn resolve_edits(move s: Scene, edits: Vec<SceneEdit>) -> Report {
+    if !edits.is_empty() {
+        let ids: Map<str,u64> = Map.new()
+        for i in 0..s.nodes.len() { ids.insert(s.nodes[i].id.clone(),i) }
+        for edit in edits {
+            apply_edit(mut s,ids,edit) catch { problem => return Report { diagnostics: [move problem] } }
+        }
+    }
+    resolve(move s)
+}

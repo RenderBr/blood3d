@@ -1,0 +1,25 @@
+namespace blood3d
+
+priv fn edit_fixture() -> Scene {
+    Scene { nodes: [Node { id: "rig" }, Node { id: "lamp", parent: "rig", shape: .Box }] }
+}
+
+test "resolve_edits applies parent transforms and shading before inspection" {
+    let report = resolve_edits(edit_fixture(), [
+        SceneEdit { id: "rig", field: "position", values: [1.0,2.0,3.0] },
+        SceneEdit { id: "lamp", field: "color", values: [16777214.0] },
+        SceneEdit { id: "lamp", field: "material", values: [1.0] }
+    ])
+    assert report.objects[0].world[13] == 2.0
+    assert report.objects[0].material == "unlit"
+    assert report.objects[0].color == 0xfffffe
+}
+
+test "failed second edit returns no partial scene" {
+    let report = resolve_edits(edit_fixture(), [
+        SceneEdit { id: "rig", field: "position", values: [1.0,2.0,3.0] },
+        SceneEdit { id: "absent", field: "scale", values: [1.0,1.0,1.0] }
+    ])
+    assert report.objects.is_empty()
+    assert report.diagnostics[0].code == "node.not_found"
+}

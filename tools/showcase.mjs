@@ -28,7 +28,7 @@ export function showcaseFiles() {
   }
 
   const library = newest('src')
-  const examples = ['textures','gltf','passes','controls','drawing','procedural','text','assets','lighting','materials','product','shaders']
+  const examples = ['textures','gltf','passes','controls','drawing','procedural','text','assets','lighting','materials','product','shaders','post']
   const exported = examples.map(name => 'example-tests/'+name+'.html')
   const hosted = ['hosted.html','assets/ring.json']
   generate('test-examples', [...exported,...hosted.map(f=>'example-tests/gallery/'+f)],
@@ -36,6 +36,9 @@ export function showcaseFiles() {
   examples.forEach((name,i) => add(name+'.html','out/'+exported[i]))
   for (const file of hosted) add(file,'out/example-tests/gallery/'+file)
 
+  const animation = 'animation-test/gallery/scene.html'
+  generate('test-animation',[animation],Math.max(library,newest('examples/browser/animation'),newest('examples/browser/interactive')))
+  add('animation.html','out/'+animation)
   const starter = 'browser-test/gallery/scene.html'
   generate('test-browser', [starter], Math.max(library, modified('examples/browser/main.blood')))
   add('starter.html','out/'+starter)

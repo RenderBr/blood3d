@@ -51,7 +51,7 @@ async function exercise() {
   const clear = color=>({color:color.map(c=>c/255)})
   for (const [options,reason] of [
     [{colors:0,depth:false},'color count'], [{colors:1.5},'color count'],
-    [{format:'rgba16f'},'rgba8'],
+    [{format:'rgba32f'},'rgba8'],
     [{colors:gl.getParameter(gl.MAX_DRAW_BUFFERS)+1},'color count'],
     [{stencil:true,depth:false},'requires depth'], [{depth:'unknown'},'boolean'],
     [{samples:4,levels:2},'multisampling'], [{samples:4,cube:true},'multisampling'],

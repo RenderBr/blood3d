@@ -18,6 +18,8 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Build a product viewer](product.md) with selectable camera parts and swappable finishes.
 - [Animate a pearl](shaders.md) with a custom displacement shader and texture.
 - [Light a copper knot](lighting.md) with a spotlight, a shadow map and fog. [Compare materials](materials.md) on a board of copper, clearcoat and glass samples.
+- [Compose post-processing effects](post.md) and [animate named properties](animation.md) using a sampleable timeline.
+- [Query and compare scenes](queries.md) or [preview edits in a live session](session.md) before committing an override file.
 - [Check visibility, coverage and spatial requirements](assertions.md) across poses, screen sizes and animation times.
 - [Place objects on a shelf](constraints.md) and [measure which objects hide a subject](diagnostics.md) at a chosen time.
 - [Build a stencil portal](passes.md) with multiple render passes. The [WebGL2 target API](targets.md) also supports depth textures, multiple attachments, cube faces and readback.
@@ -27,7 +29,7 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Draw a star chart](drawing.md) with points, billboards and pixel-sized lines, or [build text from outlines](text.md).
 - [Package assets](assets.md) as embedded bytes, separate files or hosted references. The [ring example](../examples/browser/assets/main.blood) writes both embedded and hosted pages.
 
-From the checkout, run `./examples/browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `product`, `shaders`, `lighting`, `materials`, `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
+From the checkout, run `./examples/browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `post`, `animation`, `product`, `shaders`, `lighting`, `materials`, `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
 
 ## Test a scene in Blood
 

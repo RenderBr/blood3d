@@ -1,0 +1,8 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let scene = motion.sample(0.0)?
+    let wasm = std.sys.Fs.read("motion.wasm")?
+    let page = blood3d.interactive_html(move scene,wasm)?
+    std.sys.write_text("scene.html",page)?
+}

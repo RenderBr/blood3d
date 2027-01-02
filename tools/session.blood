@@ -1,0 +1,29 @@
+namespace blood3d
+
+@derive(std.Json)
+priv struct SessionSample {
+    direct: bool = false
+    report: Report
+}
+
+priv fn session_sample(input: [u8], t: f32) -> SessionSample {
+    let bytes = std.bytes.Bytes.with_capacity(input.len())
+    bytes.push_bytes(input)
+    let text = bytes.to_str() catch { _ => return SessionSample { report: invalid("edit.utf8","","Use UTF-8.") } }
+    let edits: Vec<SceneEdit> = std.json.decode(text) catch {
+        _ => return SessionSample { report: invalid("edit.json","","Expected a list of scene edits.") }
+    }
+    let scene = session_scene(t)
+    // Top-level mesh translations cannot affect any other node when the
+    // sample has no placement, support or framing dependencies.
+    let direct = scene.placements.is_empty() && scene.supports.is_empty() &&
+                 scene.in_frame.is_empty() && scene.framing is .None
+    SessionSample { direct, report: resolve_edits(move scene,edits) }
+}
+
+@export("session_report")
+pub fn session_report(input: [u8], mut output: [u8], t: f32) -> u32 {
+    let bytes = std.json.encode(session_sample(input,t))
+    if output.len() >= bytes.len() { std.slice.copy_bytes(mut output,bytes) }
+    bytes.len().to_u32()
+}

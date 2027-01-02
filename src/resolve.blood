@@ -87,12 +87,25 @@ priv fn node_matrix(n: Node) -> math.Mat4 {
     }
 }
 
-priv fn object_info(n: Node, world: math.Mat4, box: math.Aabb, vp: math.Mat4) -> ObjectInfo {
+priv fn object_info(n: Node, world: math.Mat4, box: math.Aabb, vp: math.Mat4, placed: bool) -> ObjectInfo {
+    let resolved = columns(world)
+    let local: Option<Vec<f32>> = .None
+    if !n.parent.is_empty() {
+        local = .Some(columns(node_matrix(n)))
+    } else if placed {
+        // A rule on a sibling must not change an untouched root's report.
+        let authored = columns(node_matrix(n))
+        let changed = false
+        for i in 0..16 { if authored[i] != resolved[i] { changed = true } }
+        if changed { local = .Some(move authored) }
+    }
     ObjectInfo {
         id: n.id.clone(), parent: n.parent.clone(), shape: shape_name(n.shape),
+        category: if n.category.is_empty() { .None } else { .Some(n.category.clone()) },
+        local: move local,
         material: if n.material == .Unlit { "unlit" } else { "diffuse" },
         dimensions: mesh_dimensions(n),
-        color: n.color, world: columns(world), bounds: bounds_info(box),
+        color: n.color, world: move resolved, bounds: bounds_info(box),
         frustum: classify(box, vp)
     }
 }
@@ -227,7 +240,7 @@ pub fn resolve(move scene: Scene) -> Report {
     }) }
     for i in 0..count {
         let n = nodes[i]
-        report.objects.push(object_info(n, worlds[i], boxes[i], vp))
+        report.objects.push(object_info(n, worlds[i], boxes[i], vp, !scene.placements.is_empty()))
     }
     for rule in scene.supports {
         check_support(rule, nodes, ids, worlds, boxes, mut report.diagnostics, mut report.measurements)

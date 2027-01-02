@@ -6,7 +6,11 @@ import { search } from './reference.mjs'
 const args = process.argv.slice(2)
 const json = args.includes('--json')
 const usage = `blood-web3d --version [--json]
-blood-web3d inspect <folder> [--id <id> [--visibility [--pose home] [--size 640x480] [--time 0]]] [--json]
+blood-web3d inspect <folder> [--id <id> [--visibility [--pose home] [--size 640x480]]] [--time 0] [--json]
+blood-web3d query <folder|snapshot.json> [--id ID] [--prefix TEXT] [--category NAME] [--parent ID|--roots] [--near x,y,z --radius meters] [--visibility visible|hidden|unknown] [--fields id,position] [--hierarchy] [--offset 0] [--limit 50] [--time 0] [--pose home] [--size 640x480] [--json]
+blood-web3d snapshot <folder> --out snapshot.json [--time 0] [--pixels [--pose home] [--size 640x480]] [--json]
+blood-web3d diff <before.json> <after.json> [--protect ID]... [--offset 0] [--limit 50] [--json]
+blood-web3d session <folder> [--headless] [--file path]
 blood-web3d validate <folder> [--assert checks.json] [--json]
 blood-web3d render <folder> [--size 640x480] [--pose home|front|quarter|side] [--id <mesh>] [--time 0] [--passes color,id,depth,normal,material,shadow,motion] [--previous-time seconds] [--previous-pose home] [--out out/frame] [--require-visible <id>]... [--json]
 blood-web3d preview <folder>
@@ -16,7 +20,7 @@ function emit(body, status) {
   const result = { schema_version: 1, ok: status === 0, ...body }
   if (json) console.log(JSON.stringify(result))
   else if (body.topics) for (const t of body.topics) console.log(t.name, t.syntax, '\n ', t.description, '\n ', t.example)
-  else if (body.objects || body.visibility || body.assertions) console.log(JSON.stringify(body, null, 2))
+  else if (body.objects || body.visibility || body.assertions || body.query || body.snapshot || body.diff) console.log(JSON.stringify(body, null, 2))
   else if (!status) console.log('Scene valid')
   else for (const d of body.diagnostics) console.error(d.code, d.object, d.hint)
   process.exitCode = status
@@ -33,6 +37,19 @@ async function run() {
   }
   if (args.length === 1 && args[0] === '--help') return console.log(usage)
   const [command, folder, ...options] = args
+  if (command==='session') return (await import('./session.mjs')).runSession(args.slice(1))
+  if (['query','snapshot','diff'].includes(command) ||
+      (command==='inspect' && options.includes('--time') && !options.includes('--visibility'))) {
+    if (!folder || folder.startsWith('-')) return fail('cli.usage', usage)
+    const { sceneCommand } = await import('./query-cli.mjs')
+    try {
+      const body = await sceneCommand(command, folder, options.filter(x=>x!=='--json'))
+      return emit(body, body.diagnostics.length ? 1 : 0)
+    } catch (error) {
+      if (error.code==='cli.query') return fail(error.code, error.message)
+      throw error
+    }
+  }
   if (command === 'describe' || command === 'examples') {
     const words = args.slice(1).filter(x => x !== '--json')
     if (words.length > 1 || (command === 'describe' && !words.length)) return fail('cli.usage', usage)

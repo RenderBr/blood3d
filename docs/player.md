@@ -32,7 +32,13 @@ player.resume()
 
 Keep all mutable simulation state in the supplied state slice and reset any external values on initialization. Live input is delivered immediately and recorded after the last completed tick. Inputs sharing a tick keep arrival order. Replay uses recorded hit IDs and viewport dimensions, so it does not rely on a second GPU readback. It draws on the current canvas. Resuming restores the live viewport if dimensions differ.
 
-The player executes 60 simulation ticks per simulated second. The standalone player submits changed transforms during the same browser animation callback, after all ticks for that refresh. It reuses the camera while the pose and viewport aspect stay fixed. A live display frame consumes at most 250 ms after a stall. Replay and manual stepping have no stall cap. A slow display may present several ticks together, while a fast display may have frames without a tick. Each tick sees the same simulation time and step size in all three modes.
+The player executes 60 simulation ticks per simulated second. The standalone player submits changed transforms during the same browser animation callback, after all ticks for that refresh. It reuses the camera while the pose, viewport aspect and camera inputs stay fixed. A live display frame consumes at most 250 ms after a stall. Replay and manual stepping have no stall cap. A slow display may present several ticks together, while a fast display may have frames without a tick. Each tick sees the same simulation time and step size in all three modes.
+
+## Optional animated camera
+
+A module can export `app_camera_offset() -> u32` in its [manifest](../examples/browser/animation/motion/package.blood). Return the first of ten consecutive floats in the application state. The layout is eye XYZ, target XYZ, up XYZ and vertical FOV in radians. Call `blood3d.write_camera(mut state, app_camera_offset(), camera)` during initialization and whenever the camera changes. The helper returns false for an invalid camera or insufficient state. Near and far planes stay fixed. Leave automatic framing disabled when authoring camera motion.
+
+A custom host must provide `camera(values)` when this export exists. Copy the ten values immediately because the view belongs to the application. Updates can change the camera with zero model records. Applications without the export use the original model-only ABI. See [Kinetic study](animation.md) for an example.
 
 ## Input contract
 

@@ -42,7 +42,7 @@ For another output, specify `texture:{renderTarget:feed,attachment:1}`. To displ
 | Option | Default | Rules |
 | --- | --- | --- |
 | `width`, `height` | Required | Positive pixel dimensions within the device texture limit. Cubes require equal dimensions. |
-| `colors`, `format` | `1`, `'rgba8'` | One RGBA8 texture per output. Use zero outputs for a depth-only pass. The device limits both attachments and simultaneous draw buffers. |
+| `colors`, `format` | `1`, `'rgba8'` | One RGBA8 texture per output. For HDR use `rgba16f` with `EXT_color_buffer_float`. Reading an HDR attachment returns a `Float32Array`. Use zero outputs for a depth-only pass. The device limits both attachments and simultaneous draw buffers. |
 | `depth`, `stencil` | `true`, `false` | Sampleable 24-bit depth. Enabling stencil adds 8 stencil bits and requires depth. |
 | `samples` | `0` | Use zero for single-sample storage. Multisampling accepts an exact supported count of at least two for every attachment. It requires a 2D target and one level. |
 | `cube`, `levels` | `false`, `1` | Each level halves both dimensions, rounded down to at least one. Allocate up to the full mip chain. Render each face and level explicitly. |
@@ -63,7 +63,7 @@ Each pass restores framebuffer bindings, viewport, scissor, the active texture u
 
 ## Inspect and present
 
-- `target.read({attachment,face,level,x,y,width,height})` returns tightly packed RGBA bytes from a color attachment, bottom row first. The default region covers the entire selected surface. Readback is synchronous. Sample depth in a shader and write it to a color output before reading it on the CPU.
+- `target.read({attachment,face,level,x,y,width,height})` returns tightly packed RGBA values (bytes for `rgba8`, floats for `rgba16f`) from a color attachment, bottom row first. The default region covers the entire selected surface. Readback is synchronous. Sample depth in a shader and write it to a color output before reading it on the CPU.
 - `target.blit({attachment,face,level,viewport})` copies a color attachment onto the canvas with nearest filtering. The destination defaults to the entire drawing buffer. Use a canvas created with `antialias:false` and enable multisampling on the offscreen target if needed.
 - `target.resize(width,height)` allocates a replacement before releasing existing storage. If allocation fails, the previous target remains usable. A successful size change discards the old contents. Redraw after resize or context restoration.
 - Inspect `target.state` and `target.error` for context loss and restoration failures. Call `target.dispose()` when finished. Repeated disposal is safe.

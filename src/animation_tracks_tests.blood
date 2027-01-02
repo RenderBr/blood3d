@@ -1,0 +1,129 @@
+namespace blood3d
+
+test "key times are clamped, discrete changes include the boundary and rotations take the short arc" {
+    let t = AnimationTrack { target: "orb", property: .Position, times: [0.0,1.0,3.0],
+        values: [0.0,0.0,0.0, 1.0,0.0,0.0, 5.0,0.0,0.0] }
+    assert (t.sample(-1.0) ?? math.Vec4.ONE).x == 0.0
+    assert (t.sample(4.0) ?? math.Vec4.ZERO).x == 5.0
+    assert (t.sample(2.0) ?? math.Vec4.ZERO).x == 3.0
+    t.interpolation = .Cubic
+    assert (t.sample(0.5) ?? math.Vec4.ZERO).x == 0.4375
+    t.interpolation = .Discrete
+    assert (t.sample(0.999) ?? math.Vec4.ONE).x == 0.0
+    assert (t.sample(1.0) ?? math.Vec4.ZERO).x == 1.0
+    let q = AnimationTrack { target: "orb", property: .Quaternion, times: [0.0,1.0],
+        values: [0.0,0.0,0.0,1.0, 0.0,-0.70710678,0.0,-0.70710678] }
+    let value = q.sample(0.5) ?? math.Vec4.ZERO
+    assert std.f32.abs(value.y-0.3826834) < 0.00001
+    assert std.f32.abs(value.w-0.9238795) < 0.00001
+}
+priv fn slide(name: str, id: str, distance: f32) -> AnimationClip {
+    AnimationClip { name: name.clone(), duration: 2.0, tracks: [
+        AnimationTrack { target: id.clone(), property: .Position, times: [0.0,2.0],
+            values: [0.0,0.0,0.0, distance,0.0,0.0] }
+    ] }
+}
+
+test "absolute samples, reverse playback, timed starts and finite ping-pong events" {
+    let scene = Scene { nodes: [Node { id: "a", shape: .Box, position: math.Vec3.Y }] }
+    let m = AnimationMixer.bind(scene,[slide("go","a",4.0)],[])?
+    let id = m.play(AnimationAction { clip: "go", start: 1.0, speed: -2.0, looping: .PingPong, cycles: 3 })?
+    m.seek(mut scene,0.5)?
+    assert scene.nodes[0].position == math.Vec3.Y
+    m.seek(mut scene,1.0)?
+    assert scene.nodes[0].position.x == 4.0
+    m.advance(mut scene,0.25)?
+    assert scene.nodes[0].position.x == 3.0
+    m.advance(mut scene,0.75)?
+    assert scene.nodes[0].position.x == 0.0
+    let first = m.drain_events()
+    assert first.len() == 1 && first[0].action == id && first[0].kind == .Loop && first[0].reverse
+    m.advance(mut scene,2.0)?
+    assert scene.nodes[0].position.x == 0.0
+    let events = m.drain_events()
+    assert events.len() == 2 && events[0].count == 1 && events[1].kind == .Finished
+    m.advance(mut scene,1.0)?
+    assert m.drain_events().is_empty()
+    m.stop(id)?
+    assert (try m.stop(id)).err() is .Some(_)
+    let next = m.play(AnimationAction { clip: "go" })?
+    m.seek(mut scene,2.0)?
+    assert scene.nodes[0].position.x == 0.0
+    m.advance(mut scene,-1.0)?
+    assert scene.nodes[0].position.x == 2.0 && m.time() == 1.0
+    assert m.drain_events()[0].reverse
+    m.stop(next)?
+    m.play(AnimationAction { clip: "go", looping: .Once, hold: false })?
+    m.seek(mut scene,2.0)?
+    assert scene.nodes[0].position == math.Vec3.Y
+    m.release(mut scene)?
+    assert m.binding_count() == 0
+    assert (try m.stop(id)).err() is .Some(_)
+}
+
+test "mix against rest with groups, additive deltas and reversible fades" {
+    let scene = Scene { nodes: [Node { id: "a" }, Node { id: "b",position: math.Vec3.Y }] }
+    let m = AnimationMixer.bind(scene,[slide("go","pair",4.0),slide("back","pair",-4.0),slide("push","b",2.0)],
+        [AnimationGroup { name: "pair", members: ["a","b"] }])?
+    assert m.binding_count() == 2
+    let first = m.play(AnimationAction { clip: "go" })?
+    let second = m.play(AnimationAction { clip: "back" })?
+    m.play(AnimationAction { clip: "push", weight: 0.25, blend: .Additive })?
+    m.crossfade(first,second,0.0,2.0)?
+    m.seek(mut scene,1.5)?
+    assert scene.nodes[0].position.x == -1.5
+    m.seek(mut scene,0.5)?
+    assert scene.nodes[0].position.x == 0.5
+    assert scene.nodes[1].position.x == 0.625
+    m.seek(mut scene,1.0)?
+    assert scene.nodes[0].position.x == 0.0
+    assert scene.nodes[1].position.x == 0.25
+    scene.nodes[1].color = 0x336699
+    m.release(mut scene)?
+    assert scene.nodes[1].position == math.Vec3.Y && scene.nodes[1].color == 0x336699
+}
+
+test "invalid keys, targets and stale bindings are diagnosed before publishing poses" {
+    let scene = Scene { nodes: [Node { id: "a" }, Node { id: "b" }] }
+    assert (try AnimationMixer.bind(scene,[slide("go","missing",1.0)],[])).err() is .Some(missing)
+        && missing.code == "animation.target"
+    let broken = slide("bad","a",1.0)
+    broken.tracks[0].times[1] = 0.0
+    assert (try AnimationMixer.bind(scene,[move broken],[])).err() is .Some(bad)
+        && bad.code == "animation.time"
+    let m = AnimationMixer.bind(scene,[slide("go","a",4.0),slide("t","b",1.0)],[])?
+    m.play(AnimationAction { clip: "go" })?
+    scene.nodes[1].id = "changed"
+    assert (try m.seek(mut scene,1.0)).err() is .Some(stale) && stale.code == "animation.stale"
+    assert scene.nodes[0].position.x == 0.0 && m.time() == 0.0
+}
+test "camera, additive rotation and color are committed together and restored exactly" {
+    let scene = Scene { nodes: [Node { id: "tile", color: 0x123456 }] }
+    let turn = AnimationClip { name: "turn", duration: 1.0, tracks: [
+        AnimationTrack { target: "tile", property: .Quaternion, times: [0.0],
+            values: [0.0,0.0,0.70710678,0.70710678] }
+    ] }
+    let cut = AnimationClip { name: "cut", duration: 1.0, tracks: [
+        AnimationTrack { target: "@camera", property: .FovY, times: [0.0,1.0], values: [1.25,0.0] },
+        AnimationTrack { target: "@camera", property: .Target, times: [0.0,1.0],
+            values: [0.0,0.0,0.0, 1.0,0.0,0.0] },
+        AnimationTrack { target: "tile", property: .Color, times: [0.0,1.0],
+            values: [1.0,0.0,0.0, 0.0,1.0,0.0] }
+    ] }
+    let m = AnimationMixer.bind(scene,[move turn,move cut],[])?
+    m.play(AnimationAction { clip: "turn", blend: .Additive, weight: 0.5 })?
+    m.play(AnimationAction { clip: "cut", looping: .Once })?
+    m.seek(mut scene,0.5)?
+    assert std.f32.abs(scene.nodes[0].rotation.z-std.f32.PI*0.25) < 0.00001
+    assert scene.nodes[0].color == 0x808000
+    assert scene.camera.fov_y == 0.625 && scene.camera.target.x == 0.5
+    assert (try m.seek(mut scene,1.0)).err() is .Some(error) && error.code == "animation.camera"
+    assert m.time() == 0.5 && scene.nodes[0].color == 0x808000 && scene.camera.fov_y == 0.625
+    let state: [f32;12] = [0.0;12]
+    assert !write_camera(mut state,3,scene.camera)
+    assert write_camera(mut state,2,scene.camera)
+    assert state[11] == 0.625 && state[5] == 0.5
+    m.release(mut scene)?
+    assert scene.nodes[0].color == 0x123456 && scene.nodes[0].rotation == math.Vec3.ZERO
+    assert scene.camera.fov_y == (Camera {}).fov_y && scene.camera.target == math.Vec3.Y
+}

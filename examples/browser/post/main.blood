@@ -1,0 +1,87 @@
+namespace gallery
+
+// One shared grid. Each draw unfurls a different leaf along a golden spiral.
+// The emissive tips feed the bloom pass before display tone mapping.
+fn petal(index: u64) -> blood3d.Shader {
+    blood3d.Shader {
+        animate: true
+        uniforms: [blood3d.ShaderUniform { name: "leaf", values: [index.to_f64()] }]
+        vertex: r#"
+uniform float leaf;
+out vec3 P;
+out vec3 coords;
+
+void main() {
+  float a=leaf*2.39996323 + .10*time;
+  float ring=leaf/33., x=2.*uv.x-1., t=uv.y;
+  float breath=sin(time*.8+leaf*.18);
+  float bend=sin(t*3.14159);
+  float r=.035+t*(2.0-1.48*ring)+.10*breath*t;
+  float w=pow(max(0.,bend),.68)*(.45-.24*ring);
+  float h=ring*.52+.20*bend+.16*x*x*bend+t*t*(.12+ring*.74+.15*breath);
+  a+=.31*t+.065*x+.055*breath;
+  vec2 across=vec2(cos(a),sin(a));
+  vec2 side=vec2(-across.y,across.x);
+  vec3 point=vec3(across*r+side*w*x,h);
+  P=(viewMatrix*modelMatrix*vec4(point,1.)).xyz;
+  coords=vec3(x,t,ring);
+  gl_Position=projectionMatrix*vec4(P,1.);
+  gl_Position.xy*=min(1.,1.06*projectionMatrix[1][1]/projectionMatrix[0][0]);
+}"#
+        fragment: r#"
+in vec3 P;
+in vec3 coords;
+void main() {
+  float x=coords.x, t=coords.y, ring=coords.z;
+  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 v=normalize(-P);
+  float rim=1.-abs(dot(n,v));
+  vec3 r=reflect(-v,n);
+  float gloss=pow(max(0.,dot(r,normalize(vec3(.3,.65,.7)))),22.);
+  float rimLight=smoothstep(.935,.99,abs(x));
+  float phase=40.*x+4.*sin(t*6.);
+  float vein=mix(pow(.5+.5*cos(phase),9.),.19,smoothstep(.7,2.8,fwidth(phase)));
+  float pulse=pow(.5+.5*cos(8.*t-2.*time+9.*ring),6.);
+  vec3 dye=mix(vec3(.015,.82,.8),vec3(.29,.055,1.),smoothstep(.05,.58,ring));
+  dye=mix(dye,vec3(1.,.062,.24),smoothstep(.5,.9,ring));
+  float glow=.55*vein*(.05+pulse)+.72*rim*rim+rimLight*(.7+1.7*pulse);
+  vec3 color=dye*(.025+.10*t+glow)+gloss*vec3(.4,.72,1.);
+  color+=vec3(1.,.46,.08)*3.5*smoothstep(.75,.99,ring)*(.2+rimLight+vein);
+  pixel=vec4(color,1.);
+}"#
+    }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let leaves: Vec<blood3d.PassDraw> = []
+    for i in 0..34u64 {
+        leaves.push(blood3d.PassDraw {
+            geometry: 0, code: (i.to_u32()+1)*0x073691, shader: .Some(petal(i))
+        })
+    }
+    let chain = blood3d.PostChain {
+        format: "rgba16f", tone_mapping: "aces"
+        effects: [
+            blood3d.PostEffect { kind: "bloom", threshold: 0.24, radius: 8.0, strength: 1.25 },
+            blood3d.PostEffect { kind: "grade", saturation: 1.14, color: [1.04,0.92,1.0] },
+            blood3d.PostEffect { kind: "fxaa" },
+            blood3d.PostEffect { kind: "custom", fragment: r#"
+vec3 effect(vec2 uv,vec3 base) {
+  vec2 p=(uv-.5)*vec2(texel.y/texel.x,1.);
+  float vignette=exp(-2.8*dot(p,p));
+  return base*(.58+.42*vignette)+vec3(.014,.018,.08)*vignette;
+}"# }
+        ]
+    }
+    let plan = blood3d.PassPlan {
+        geometry: [blood3d.plane_geometry(1.0,1.0,32,48)?]
+        passes: [blood3d.RenderPass { draws: move leaves, background: .Some(0x080b19) }]
+        post: .Some(move chain)
+    }
+    let camera = blood3d.Camera { fov_y: 0.78 }
+    camera.eye.y = -2.8
+    camera.eye.z = 6.1
+    camera.target.y = 0.0
+    camera.target.z = 0.1
+    std.sys.write_text("scene.html",blood3d.passes_html(plan,camera,blood3d.Lighting {})?)?
+}
