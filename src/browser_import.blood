@@ -3,9 +3,17 @@ namespace blood3d
 // Static, base-color preview. The editable model retains its full material,
 // animation, skin and camera records for callers with their own renderers.
 pub fn gltf_html(move model: GltfModel, camera: Camera, lighting: Lighting) -> str fails { Diagnostic } {
+    let (geometry,draws,assets,_) = gltf_draws(move model,false)?
+    let plan = PassPlan { geometry: move geometry, passes: [RenderPass { draws: move draws }] }
+    let page = pass_package(plan,camera,lighting,move assets)?
+    move page.html
+}
+
+priv fn gltf_draws(move model: GltfModel, product: bool) -> (Vec<Geometry>,Vec<PassDraw>,Vec<Asset>,Vec<ProductPart>) fails { Diagnostic } {
     model.refresh()?
     let geometry: Vec<Geometry> = []
     let draws: Vec<PassDraw> = []
+    let parts: Vec<ProductPart> = []
     let images: Set<str> = Set.new()
     let starts: Map<u64,u64> = Map.new()
     for i in 0..model.nodes.len() {
@@ -19,11 +27,14 @@ pub fn gltf_html(move model: GltfModel, camera: Camera, lighting: Lighting) -> s
             for p in mesh.primitives { geometry.push(p.geometry.clone()) }
         }
         let start = starts.lookup(m) ?? 0
+        let bounds = math.Aabb.EMPTY
+        let code = (((i+1)*0x9e3779) & 0xffffff).to_u32()
         for j in 0..mesh.primitives.len() {
             let primitive = mesh.primitives[j]
-            let center = primitive.geometry.bounds()?.center()
+            let box = primitive.geometry.bounds()?
+            let center = box.center()
             let draw = PassDraw {
-                geometry: start+j, code: (((i+1)*0x9e3779) & 0xffffff).to_u32()
+                geometry: start+j, code
                 model: node.world.clone()
                 state: DrawState { center: [center.x,center.y,center.z], cull: "back", ignore_alpha: true }
             }
@@ -44,13 +55,24 @@ pub fn gltf_html(move model: GltfModel, camera: Camera, lighting: Lighting) -> s
                     draw.state.blend = "alpha"
                     draw.state.depth_write = false
                 } else if mat.alpha_mode != "OPAQUE" { fail issue("gltf.alpha",mat.id,"Expected MASK, BLEND or OPAQUE.") }
-                if mat.base_color_texture.is_some() {
+                if product {
+                    bind_surface(model,mat,mut draw,mut images)?
+                } else if mat.base_color_texture.is_some() {
                     let color = model.color_map(k)?
                     images.insert(color.texture.images[0].clone())
                     draw.maps = .Some(TextureMaps { color: .Some(move color) })
                 }
+            } else if product { draw.material = .Some(SurfaceMaterial { metalness: 1.0 }) }
+            if product {
+                draw.cast_shadow = true
+                draw.receive_shadow = true
+                bounds = product_bounds(bounds,box,node.world)
             }
             draws.push(move draw)
+        }
+        if product && !bounds.is_empty() {
+            parts.push(ProductPart { id: node.id.clone(), name: node.name.clone(), code,
+                min: [bounds.min.x,bounds.min.y,bounds.min.z], max: [bounds.max.x,bounds.max.y,bounds.max.z] })
         }
     }
     let assets: Vec<Asset> = []
@@ -61,7 +83,5 @@ pub fn gltf_html(move model: GltfModel, camera: Camera, lighting: Lighting) -> s
             assets.push(Asset { id: move id, url: "assets/image-$i.bin", kind: .Image, delivery: .Embed, data: move data })
         }
     }
-    let plan = PassPlan { geometry: move geometry, passes: [RenderPass { draws: move draws }] }
-    let page = pass_package(plan,camera,lighting,move assets)?
-    move page.html
+    (move geometry,move draws,move assets,move parts)
 }

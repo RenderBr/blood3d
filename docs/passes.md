@@ -58,6 +58,6 @@ The final ID pass disables blending and multisampling to preserve exact object c
 
 ## WebGL2 host
 
-See [render targets](targets.md) for multiple color attachments, depth sampling, cube faces, mip levels, readback and resizing. `makeDrawList(canvas,entries,{lighting})` takes entries with `mesh`, optional `model`, `code`, `state`, `unlit` and [maps](textures.md). Call `list.submit(camera,ids)` inside a target pass. It inherits the active framebuffer, viewport and scissor, and restores raster state, shader program, VAO, samplers and texture bindings on return. Custom shaders own their fragment logic, including clipping and ID output. Dispose the list separately from its targets.
+See [render targets](targets.md) for multiple color attachments, depth sampling, cube faces, mip levels, readback and resizing. `makeDrawList(canvas,entries,{lighting})` takes entries with `mesh`, optional `model`, `code`, `state`, `unlit` and [maps](textures.md). Call `list.submit(camera,ids,time)` inside a target pass. It inherits the active framebuffer, viewport and scissor, and restores raster state, shader program, VAO, uniform buffer bindings, samplers and texture bindings on return. [Programmable draws](shaders.md) use `shader` for automatic ID output with custom clipping. The low-level JS `shaders` pair still owns its ID output. Dispose the list separately from its targets.
 
 Run `npm run test:passes` and `npm run test:targets` for the GPU tests. The public example also runs in `npm run test:examples`.

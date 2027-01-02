@@ -1,0 +1,75 @@
+namespace gallery
+
+// One row of deep-sea, opal and copper colors, sampled smoothly by the film.
+fn pearl() -> blood3d.Shader {
+    let palette = blood3d.Texture {
+        width: 8, height: 1, format: "rgb8", min_filter: "linear", mag_filter: "linear"
+        data: [9.0,23.0,72.0, 30.0,60.0,158.0, 37.0,167.0,196.0, 126.0,242.0,213.0,
+               243.0,241.0,212.0, 253.0,165.0,135.0, 186.0,102.0,207.0, 77.0,45.0,162.0]
+    }
+    blood3d.Shader {
+        animate: true
+        defines: [blood3d.ShaderDefine { name: "FREQUENCY", value: "6.0" }]
+        uniforms: [blood3d.ShaderUniform { name: "amplitude", values: [0.105] }]
+        samplers: [blood3d.ShaderSampler { name: "palette", textures: [move palette] }]
+        blocks: [blood3d.ShaderBlock { name: "Studio", data: [-0.5,0.8,0.6,1.0] }]
+        vertex: r#"
+uniform float amplitude;
+out vec3 N, V;
+out float film;
+
+void main() {
+  // A radial height field and its analytic gradient keep the highlights smooth.
+  vec3 t = time * vec3(0.64,-0.82,0.38);
+  vec3 phase = normal * FREQUENCY + t;
+  vec3 s = sin(phase), c = cos(phase);
+  float h = dot(s, c.yzx);
+  vec3 gradient = FREQUENCY * (c * c.yzx - s * s.zxy);
+  float swell = dot(normal,vec3(1.8,3.5,-2.1)) + time;
+  h += 0.6 * sin(swell);
+  gradient += 0.6 * cos(swell) * vec3(1.8,3.5,-2.1);
+  vec3 p = position + normal * (amplitude * h);
+  vec3 tangentGrad = gradient - normal * dot(normal,gradient);
+  mat4 modelView = viewMatrix * modelMatrix;
+  N = transpose(inverse(mat3(modelView))) * (normal - amplitude * tangentGrad / length(p));
+  V = -(modelView * vec4(p,1.)).xyz;
+  film = h + 1.3 * normal.y - 0.6 * normal.x;
+  gl_Position = projectionMatrix * vec4(-V,1.);
+  // Preserve room for the animated silhouette on narrow screens.
+  float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
+  gl_Position.xy *= min(1., 1.1 * aspect);
+}"#
+        fragment: r#"
+layout(std140) uniform Studio { vec4 key; };
+uniform sampler2D palette;
+in vec3 N, V;
+in float film;
+
+void main() {
+  vec3 n = normalize(N), v = normalize(V), light = normalize(key.xyz);
+  vec3 reflected = reflect(-v,n);
+  float rim = 1. - clamp(dot(n,v),0.,1.);
+  float u = 0.50 + 0.46 * sin(1.5 * film + 3.0 * rim + 0.6 * time);
+  vec3 opal = texture(palette,vec2(u,0.5)).rgb;
+  float sun = max(0.,dot(n,light));
+  float stripe = 1. - smoothstep(0.01,0.15,abs(reflected.y + 0.35));
+  float pearl = pow(max(0.,dot(reflected,light)),40.);
+  vec3 color = opal * (0.33 + 0.62 * sun + 0.10 * reflected.y);
+  color += vec3(0.77,0.9,1.) * (0.18 * stripe + key.w * pearl + 0.78 * rim * rim);
+  pixel = vec4(color,1.);
+}"#
+    }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let draw = blood3d.PassDraw { geometry: 0, code: 0x28d7ad, shader: .Some(pearl()) }
+    let plan = blood3d.PassPlan {
+        geometry: [blood3d.sphere_geometry(1.0,128,80)?]
+        passes: [blood3d.RenderPass { draws: [move draw], background: .Some(0x080c1c) }]
+    }
+    let camera = blood3d.Camera { fov_y: 0.78 }
+    camera.eye.y = 0.0
+    camera.eye.z = 4.3
+    camera.target.y = 0.0
+    std.sys.write_text("scene.html",blood3d.passes_html(plan,camera,blood3d.Lighting {})?)?
+}

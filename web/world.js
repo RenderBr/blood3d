@@ -246,12 +246,14 @@ export function programFor(gl, shaders = { vertexShader, fragmentShader }, scope
       try {
         gl.shaderSource(shader, '#version 300 es\n' + source)
         gl.compileShader(shader)
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw Object.assign(new Error(gl.getShaderInfoLog(shader)),{stage:type===gl.VERTEX_SHADER?'vertex':'fragment'})
+        }
         gl.attachShader(program, shader)
       } finally { gl.deleteShader(shader) }
     }
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Object.assign(new Error(gl.getProgramInfoLog(program)),{stage:'link'})
   }
   if (scope) return scope.program(key,link)
   const program = gl.createProgram()

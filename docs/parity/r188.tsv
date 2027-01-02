@@ -128,7 +128,7 @@ three#Frustum	three/webgpu#Frustum	#4	partial	partial	Bounds classification	rend
 three#FrustumArray	three/webgpu#FrustumArray	#4	missing	missing	-	-
 three#GLBufferAttribute	three/webgpu#GLBufferAttribute	#8	missing	missing	-	-
 three#GLSL1	three/webgpu#GLSL1	#18	missing	missing	-	-
-three#GLSL3	three/webgpu#GLSL3	#18	missing	missing	-	-
+three#GLSL3	three/webgpu#GLSL3	#18	missing	experimental	Shader GLSL ES 3.00	shaders
 three#GreaterCompare	three/webgpu#GreaterCompare	#14	missing	missing	-	-
 three#GreaterDepth	three/webgpu#GreaterDepth	#14	missing	missing	-	-
 three#GreaterEqualCompare	three/webgpu#GreaterEqualCompare	#14	missing	missing	-	-
@@ -324,7 +324,7 @@ three#RGB_S3TC_DXT1_Format	three/webgpu#RGB_S3TC_DXT1_Format	#11	missing	missing
 three#RGDepthPacking	three/webgpu#RGDepthPacking	#14	missing	missing	-	-
 three#RGFormat	three/webgpu#RGFormat	#11	missing	missing	-	-
 three#RGIntegerFormat	three/webgpu#RGIntegerFormat	#11	missing	missing	-	-
-three#RawShaderMaterial	three/webgpu#RawShaderMaterial	#18	missing	missing	-	-
+three#RawShaderMaterial	three/webgpu#RawShaderMaterial	#18	missing	experimental	Shader.raw	shaders
 three#Ray	three/webgpu#Ray	#4	missing	missing	-	-
 three#Raycaster	three/webgpu#Raycaster	#12	missing	experimental	screen_ray and Raycaster.graph, geometry, drawing	raycast
 three#RectAreaLight	three/webgpu#RectAreaLight	#15	missing	experimental	Light rect finite area approximation	lighting
@@ -347,7 +347,7 @@ three#SRGBTransfer	three/webgpu#SRGBTransfer	#11	missing	missing	-	-
 three#Scene	three/webgpu#Scene	#5	partial	experimental	Scene and retained SceneGraph reports	conformance
 three#ShaderChunk		#18	missing	missing	-	-
 three#ShaderLib		#18	missing	missing	-	-
-three#ShaderMaterial	three/webgpu#ShaderMaterial	#18	missing	missing	-	-
+three#ShaderMaterial	three/webgpu#ShaderMaterial	#18	missing	experimental	Shader	shaders
 three#ShadowMaterial	three/webgpu#ShadowMaterial	#16	missing	experimental	SurfaceMaterial shadow	materials
 three#Shape	three/webgpu#Shape	#9	missing	experimental	Point2 contours and holes	blood
 three#ShapeGeometry	three/webgpu#ShapeGeometry	#9	missing	experimental	shape_geometry (polygon with holes)	procedural
@@ -401,8 +401,8 @@ three#Uint16BufferAttribute	three/webgpu#Uint16BufferAttribute	#8	missing	experi
 three#Uint32BufferAttribute	three/webgpu#Uint32BufferAttribute	#8	missing	experimental	VertexBuffer u32	geometry
 three#Uint8BufferAttribute	three/webgpu#Uint8BufferAttribute	#8	missing	experimental	VertexBuffer u8	geometry
 three#Uint8ClampedBufferAttribute	three/webgpu#Uint8ClampedBufferAttribute	#8	missing	missing	-	-
-three#Uniform	three/webgpu#Uniform	#18	missing	missing	-	-
-three#UniformsGroup	three/webgpu#UniformsGroup	#18	missing	missing	-	-
+three#Uniform	three/webgpu#Uniform	#18	missing	experimental	ShaderUniform	shaders
+three#UniformsGroup	three/webgpu#UniformsGroup	#18	missing	experimental	ShaderBlock	shaders
 three#UniformsLib		#18	missing	missing	-	-
 three#UniformsUtils		#18	missing	missing	-	-
 three#UnsignedByteType	three/webgpu#UnsignedByteType	#11	missing	experimental	Texture rgba8, rgb8, rg8 and r8	textures

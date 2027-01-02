@@ -1,0 +1,33 @@
+namespace blood3d
+
+@derive(Copy, std.Json)
+pub struct BoundsRelation {
+    // Signed closest distance. Inside, this is minus the shortest translation
+    // that would make the two boxes touch, including nested boxes.
+    pub gap_m: f64
+    // Least of the six inward offsets from the reference box's faces.
+    pub clearance_m: f64
+}
+
+pub fn bounds_relation(a: Bounds, b: Bounds) -> Option<BoundsRelation> {
+    if a.min.len() != 3 || a.max.len() != 3 || b.min.len() != 3 || b.max.len() != 3 { return .None }
+    let squared = 0.0
+    let gap = 0.0
+    let clearance = 0.0
+    for i in 0..3 {
+        let lo = a.min[i].to_f64()
+        let hi = a.max[i].to_f64()
+        let left = b.min[i].to_f64()
+        let right = b.max[i].to_f64()
+        if !std.f64.is_finite(lo + hi + left + right) || lo > hi || left > right { return .None }
+        let outside = if lo - right > left - hi { lo - right } else { left - hi }
+        let inset = if lo - left < right - hi { lo - left } else { right - hi }
+        if outside > 0.0 { squared += outside * outside }
+        if i == 0 || outside > gap { gap = outside }
+        if i == 0 || inset < clearance { clearance = inset }
+    }
+    .Some(BoundsRelation {
+        gap_m: if squared > 0.0 { std.f64.sqrt(squared) } else { gap }
+        clearance_m: clearance
+    })
+}

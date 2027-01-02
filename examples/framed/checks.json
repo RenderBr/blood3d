@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "poses": ["home", "quarter"],
+  "sizes": ["640x480", "480x960"],
+  "checks": [
+    { "kind": "visibility", "object": "orb", "min": 0.95 },
+    { "kind": "coverage", "object": "orb", "min": 0.01, "max": 0.4 },
+    { "kind": "contact", "object": "orb", "reference": "base", "tolerance": 0.001 },
+    { "kind": "containment", "object": "orb", "reference": "assembly" },
+    { "kind": "no_intersection", "object": "orb", "reference": "base" }
+  ]
+}

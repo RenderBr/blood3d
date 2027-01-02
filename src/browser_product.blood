@@ -1,0 +1,106 @@
+namespace blood3d
+
+// Each finish replaces all primitives of one node. Choosing Original restores
+// the imported per-primitive materials, samplers and texture transforms.
+@derive(std.Json)
+pub struct ProductFinish {
+    pub name: str
+    pub color: Vec<f32>
+    pub material: SurfaceMaterial = SurfaceMaterial {}
+}
+
+pub struct ProductViewer {
+    pub title: str = "Product studio"
+    pub rig: LightRig
+    pub finishes: Vec<ProductFinish> = []
+    pub selected: str = ""
+    pub sensitivity: f32 = 3.14159265
+    pub margin: f32 = 0.16
+    pub background: u32 = 0x111625
+}
+
+@derive(std.Json)
+priv struct ProductPart {
+    id: str
+    name: str
+    code: u32
+    min: Vec<f32>
+    max: Vec<f32>
+}
+
+@derive(std.Json)
+priv struct ProductData {
+    title: str
+    parts: Vec<ProductPart>
+    finishes: Vec<ProductFinish>
+    selected: str
+    sensitivity: f32
+    margin: f32
+}
+
+priv fn product_bounds(previous: math.Aabb, box: math.Aabb, w: Vec<f32>) -> math.Aabb {
+    let result = previous
+    for i in 0..8 {
+        let p = corner(box,i)
+        result = result.expand(math.Vec3.new(
+            w[0]*p.x+w[4]*p.y+w[8]*p.z+w[12],
+            w[1]*p.x+w[5]*p.y+w[9]*p.z+w[13],
+            w[2]*p.x+w[6]*p.y+w[10]*p.z+w[14]))
+    }
+    result
+}
+
+priv fn product_map(model: GltfModel, binding: Option<GltfMap>, at: str,
+                    srgb: bool, mut images: Set<str>) -> Option<TextureMap> fails { Diagnostic } {
+    let .Some(map) = binding else { return .None }
+    let result = gltf_texture_map(model,map,at,srgb)?
+    images.insert(result.texture.images[0].clone())
+    .Some(move result)
+}
+
+priv fn bind_surface(model: GltfModel, mat: GltfMaterial, mut draw: PassDraw, mut images: Set<str>) fails { Diagnostic } {
+    let maps = TextureMaps { color: product_map(model,mat.base_color_texture,mat.id,true,mut images)? }
+    if !mat.unlit {
+        draw.material = .Some(SurfaceMaterial {
+            metalness: mat.metallic, roughness: mat.roughness, emissive: mat.emissive.clone()
+            normal_scale: mat.normal_scale, occlusion_strength: mat.occlusion_strength
+        })
+        maps.normal = product_map(model,mat.normal_texture,mat.id,false,mut images)?
+        maps.occlusion = product_map(model,mat.occlusion_texture,mat.id,false,mut images)?
+        maps.metallic_roughness = product_map(model,mat.metallic_roughness_texture,mat.id,false,mut images)?
+        maps.emissive = product_map(model,mat.emissive_texture,mat.id,true,mut images)?
+    }
+    if maps.color.is_some() || maps.normal.is_some() || surface_maps(maps) { draw.maps = .Some(move maps) }
+}
+
+pub fn product_html(move model: GltfModel, camera: Camera, move viewer: ProductViewer) -> str fails { Diagnostic } {
+    if !valid_camera(camera) || !valid_margin(viewer.margin) || !positive(viewer.sensitivity) {
+        fail issue("product.camera","camera","Check camera, positive sensitivity and framing margin in [0,0.5).")
+    }
+    let names: Set<str> = Set.new()
+    for f in viewer.finishes {
+        if f.name.trim().is_empty() || f.name == "Original" || !names.insert(f.name.clone()) || !light_color(f.color) {
+            fail issue("product.finish",f.name,"Use unique names other than Original and nonnegative linear RGB.")
+        }
+        f.material.validate(f.name)?
+    }
+    let (geometry,draws,assets,parts) = gltf_draws(move model,true)?
+    let selected = viewer.selected.is_empty()
+    let ids: Set<str> = Set.new()
+    for p in parts {
+        if p.id.is_empty() || !ids.insert(p.id.clone()) {
+            fail issue("product.id",p.id,"Use unique nonempty node IDs.")
+        }
+        if p.id == viewer.selected { selected = true }
+    }
+    if parts.is_empty() || !selected {
+        fail issue("product.selection",viewer.selected,"Select an active node with drawable geometry.")
+    }
+    let product = ProductData { title: move viewer.title, parts: move parts, finishes: move viewer.finishes,
+        selected: move viewer.selected, sensitivity: viewer.sensitivity, margin: viewer.margin }
+    let plan = PassPlan { geometry: move geometry, passes: [RenderPass {
+        draws: move draws, rig: .Some(move viewer.rig), background: .Some(viewer.background)
+    }] }
+    let page = pass_page(plan,camera,Lighting {},move assets,std.json.encode(product))?
+    move page.html
+}

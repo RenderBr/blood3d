@@ -1,6 +1,7 @@
 import { prepareMapping } from './mapping.js'
 import { context, programFor, rgb } from './world.js'
 import { createResources, resourceCounts } from './resources.js'
+import { shaderSource, bindShader, shaderError } from './shaders.js'
 
 // A stream contains one scalar type. Attribute offsets, strides and update
 // ranges are scalar counts, converted to bytes only at the WebGL boundary.
@@ -179,13 +180,14 @@ function geometryBindings(gl, program, layout) {
   return bindings
 }
 
-export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading}={}) {
+export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code}={}) {
   const plan = geometryPlan(mesh)
   const {streams,layout,elements,indexType,vertices,instances,batches,length} = plan
   const gl = context(canvas)
   if (maps && shaders) throw Error('Choose built-in texture maps or a custom shader')
-  const mapping = !shaders && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
-  const source = shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
+  geometryCheck(!shader || (pass && !maps && !shaders && !shading),'shader requires a dedicated pass draw')
+  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
+  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
   const background = rgb(lighting?.background ?? 0x151728)
   const clear = maps?.output==='linear'
     ? background.map(c=>c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
@@ -193,9 +195,22 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
   const identifier = rgb(0x9e3779)
   const instanced = instances>1 || [...layout.values()].some(a=>a.divisor)
   let lastCamera, lastIds
-  const resources = createResources(gl, scope => {
-    const program = programFor(gl,source,scope,pass ? JSON.stringify([source.vertexShader,source.fragmentShader]) : undefined)
-    const attributes = geometryBindings(gl,program,layout)
+  function build(descriptor) {
+    // Snapshot mutable bindings per draw. Retain the same texture source
+    // objects so the resource pool can share immutable uploads.
+    const custom=descriptor && {...structuredClone({...descriptor,samplers:undefined}),samplers:descriptor.samplers}
+    return createResources(gl,scope=>initialize(scope,custom))
+  }
+  function initialize(scope,custom) {
+    let program,attributes,bindings
+    try {
+      const source = custom ? shaderSource(custom,layout) : builtin
+      program = programFor(gl,source,scope,pass ? JSON.stringify([source.vertexShader,source.fragmentShader]) : undefined)
+      attributes = geometryBindings(gl,program,layout)
+      if (custom) bindings=bindShader(gl,scope,program,custom)
+    } catch (error) {
+      throw custom ? shaderError(error,code,custom) : error
+    }
     const mapped = mapping?.build(gl,scope,program,background)
     const vao = scope.vertexArray()
     gl.bindVertexArray(vao)
@@ -242,6 +257,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     }
     function render(camera,ids,draw) {
       mapped?.bind(camera,draw,ids)
+      bindings?.bind(draw.time,ids,draw.identifier)
       if (draw) {
         const s = draw.state
         gl.uniformMatrix4fv(material.modelMatrix,false,draw.model)
@@ -265,7 +281,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
         const start = Math.max(batch.start,range.start)
         const count = Math.min(batch.start+batch.count,range.start+range.count)-start
         if (count<=0) continue
-        gl.uniform3fv(tint,ids ? (draw?.identifier??identifier) : batch.tint)
+        gl.uniform3fv(tint,ids && !bindings ? (draw?.identifier??identifier) : batch.tint)
         if (elements) {
           const offset = start*elements.BYTES_PER_ELEMENT
           if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,instances)
@@ -277,14 +293,19 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     // Pass submissions inherit the active viewport, scissor and framebuffer.
     // The list owns state isolation and restores the previous renderer.
     function submit(camera,ids,draw) {
+      const info=(draw.beforeDraw || draw.afterDraw) && {camera,renderer,time:draw.time,code:draw.code,
+        pass:draw.shadow?'shadow':ids?'id':'color'}
+      draw.beforeDraw?.(info)
       activate()
       draw.apply(gl,ids)
       render(camera,ids,draw)
+      draw.afterDraw?.(info)
     }
-    return {activate,render,submit,buffers,vao,mapped,redraw() {
+    return {activate,render,submit,buffers,vao,mapped,bindings,animated:!!custom?.animate,redraw() {
       if (lastCamera) renderer.draw(lastCamera,lastIds)
     }}
-  })
+  }
+  let resources=build(shader)
   function update(stream,start,values,index=false) {
     const owner = resources.current
     geometryCheck(stream && geometryInt(start) && start+values.length<=stream.data.length,
@@ -306,6 +327,17 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     get state() { return resources.state },
     get error() { return resources.error },
     get resources() { return resourceCounts(gl) },
+    get animated() { return resources.current.animated },
+    get shaderUnits() { return resources.current.bindings?.units??0 },
+    get shaderBlocks() { return resources.current.bindings?.blocks??0 },
+    setUniform(name,values) { resources.current.bindings.setUniform(name,values) },
+    setBlock(name,values) { resources.current.bindings.setBlock(name,values) },
+    replaceShader(descriptor) {
+      geometryCheck(shader && descriptor && resources.state==='ready','replace requires a live shader draw')
+      const next=build(descriptor)
+      resources.dispose()
+      resources=next
+    },
     submit(camera,ids,draw) {
       geometryCheck(pass,'submit requires a render pass')
       resources.current.submit(camera,ids,draw)

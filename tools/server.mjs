@@ -19,6 +19,8 @@ const files = new Map([
   ['/pcf.js', ['pcf.js', 'text/javascript']],
   ['/diagnostics.js', ['diagnostics.js', 'text/javascript']],
   ['/lighting.js', ['lighting.js', 'text/javascript']],
+  ['/product.js', ['product.js', 'text/javascript']],
+  ['/shaders.js', ['shaders.js', 'text/javascript']],
   ['/materials.js', ['materials.js', 'text/javascript']],
   ['/visibility.js', ['visibility.js', 'text/javascript']],
   ['/vertex-packing.js', ['vertex-packing.js', 'text/javascript']],

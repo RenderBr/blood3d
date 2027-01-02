@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "sizes": ["320x240", "240x320"],
+  "checks": [
+    { "kind": "coverage", "object": "marker", "min": 0.01, "max": 0.1 }
+  ]
+}

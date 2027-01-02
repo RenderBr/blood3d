@@ -15,7 +15,10 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Run Blood in the browser](interactive.md) with `interactive_html`. Click the moving box to reverse it. Your Blood code receives time, resize, keyboard, pointer and touch events.
 - [Build a custom mesh](mesh.md) with `Geometry` and `geometry_html`. The [two-material example](../examples/browser/custom-geometry/main.blood) generates normals and tangents from indexed vertices and UVs. The [WebGL2 API](geometry.md) supports partial vertex and index updates.
 - [Import glTF and GLB](gltf.md) with `import_gltf`. Edit the hierarchy in Blood and export a static, textured preview with `gltf_html`. See the [retro camera](../examples/browser/gltf/main.blood).
+- [Build a product viewer](product.md) with selectable camera parts and swappable finishes.
+- [Animate a pearl](shaders.md) with a custom displacement shader and texture.
 - [Light a copper knot](lighting.md) with a spotlight, a shadow map and fog. [Compare materials](materials.md) on a board of copper, clearcoat and glass samples.
+- [Check visibility, coverage and spatial requirements](assertions.md) across poses, screen sizes and animation times.
 - [Place objects on a shelf](constraints.md) and [measure which objects hide a subject](diagnostics.md) at a chosen time.
 - [Build a stencil portal](passes.md) with multiple render passes. The [WebGL2 target API](targets.md) also supports depth textures, multiple attachments, cube faces and readback.
 - [Add color and normal maps](mapping.md) to geometry, as in the [glazed vase](../examples/browser/textures/main.blood). The [WebGL2 texture API](textures.md) also accepts live canvas and video frames.
@@ -24,7 +27,7 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Draw a star chart](drawing.md) with points, billboards and pixel-sized lines, or [build text from outlines](text.md).
 - [Package assets](assets.md) as embedded bytes, separate files or hosted references. The [ring example](../examples/browser/assets/main.blood) writes both embedded and hosted pages.
 
-From the checkout, run `./examples/browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `lighting`, `materials`, `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
+From the checkout, run `./examples/browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `product`, `shaders`, `lighting`, `materials`, `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
 
 ## Test a scene in Blood
 

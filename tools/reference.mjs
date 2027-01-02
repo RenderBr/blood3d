@@ -14,6 +14,7 @@ const topics = [
   ['orbit', 'preview examples/still-life', 'Drag or use arrow keys to orbit. Scroll to zoom. Switch renderers while keeping the pose and color or ID view.', 'still-life'],
   ['inspect', 'inspect examples/pedestal --id ball --json', 'Read resolved world bounds, camera and transforms. Visibility is unknown without rendering.', 'pedestal'],
   ['validate', 'validate examples/pedestal-fixed --json', 'Run the structural, support and framing checks. Use measurements to confirm the signed gap and tolerance.', 'pedestal-fixed'],
+  ['assertions', 'validate examples/framed --assert examples/framed/checks.json --json', 'Check visibility, coverage, contact, containment, separation and forbidden intersections at fixed times, poses and sizes. See docs/assertions.md.', 'framed'],
   ['render', 'render examples/framed --pose quarter --size 640x480 --out out/framed --json', 'Capture color and object IDs. Read ids.json beside the PNG files to interpret the ID pass.', 'framed'],
   ['preview', 'preview examples/nested', 'Start a loopback viewer for a trusted scene. Stop and restart it after changing Blood source.', 'nested']
 ].map(([name, syntax, description, example]) => ({ name, syntax, description, example: 'examples/' + example }))

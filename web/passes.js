@@ -76,7 +76,7 @@ function applyDrawState(gl,ids) {
 
 // Capture once per list, including asymmetric stencil state. This lets the
 // previous renderer's program cache remain valid even when a pass throws.
-function scopedDrawState(gl,draw,units=2) {
+function scopedDrawState(gl,draw,units=2,blocks=0) {
   const read = key=>gl.getParameter(gl[key])
   const caps = [gl.DITHER,gl.DEPTH_TEST,gl.STENCIL_TEST,gl.BLEND,gl.CULL_FACE,gl.POLYGON_OFFSET_FILL,
     gl.SAMPLE_ALPHA_TO_COVERAGE,gl.SAMPLE_COVERAGE,gl.RASTERIZER_DISCARD]
@@ -90,6 +90,9 @@ function scopedDrawState(gl,draw,units=2) {
   const stencil=['STENCIL_','STENCIL_BACK_'].map(prefix=>
     ['WRITEMASK','FUNC','REF','VALUE_MASK','FAIL','PASS_DEPTH_FAIL','PASS_DEPTH_PASS'].map(k=>read(prefix+k)))
   const targets=[gl.TEXTURE_2D,gl.TEXTURE_CUBE_MAP,gl.TEXTURE_3D,gl.TEXTURE_2D_ARRAY]
+  const buffer=blocks && read('UNIFORM_BUFFER_BINDING')
+  const ranges=Array.from({length:blocks},(_,i)=>['BINDING','START','SIZE'].map(k=>
+    gl.getIndexedParameter(gl['UNIFORM_BUFFER_'+k],i)))
   const bindings=Array.from({length:units},(_,i)=>{
     gl.activeTexture(gl.TEXTURE0+i)
     const textures=['2D','CUBE_MAP','3D','2D_ARRAY'].map(k=>read('TEXTURE_BINDING_'+k))
@@ -126,6 +129,11 @@ function scopedDrawState(gl,draw,units=2) {
       gl.bindSampler(i,sampler)
     })
     gl.activeTexture(unit)
+    ranges.forEach(([handle,start,size],i)=>{
+      if (handle && size) gl.bindBufferRange(gl.UNIFORM_BUFFER,i,handle,start,size)
+      else gl.bindBufferBase(gl.UNIFORM_BUFFER,i,handle)
+    })
+    if (blocks) gl.bindBuffer(gl.UNIFORM_BUFFER,buffer)
   }
 }
 
@@ -155,19 +163,29 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
       passCheck(model.length===16 && model.every(Number.isFinite) && model[3]===0 &&
         model[7]===0 && model[11]===0 && model[15]===1,'affine model matrix')
       passCheck(!e.material || !(e.unlit || e.shaders || e.source!=null),'conflicting material settings')
-      const shading=(rig||e.material)&&!e.unlit&&!e.shaders ? lights.shading(e.material) : undefined
-      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,shaders:e.shaders,pass:true,shading})
-      draws.push({state,model,renderer,identifier:rgb(code),apply:applyDrawState,index:i,
+      passCheck(!e.shader || !(e.material || e.receive_shadow || e.source!=null),'conflicting shader settings')
+      const shading=(rig||e.material)&&!e.unlit&&!e.shaders&&!e.shader ? lights.shading(e.material) : undefined
+      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,
+        shaders:e.shaders,shader:e.shader,code,pass:true,shading})
+      draws.push({state,model,renderer,code,identifier:rgb(code),apply:applyDrawState,index:i,
+        beforeDraw:e.beforeDraw,afterDraw:e.afterDraw,
         cast_shadow:e.cast_shadow??false,receive_shadow:e.receive_shadow??false})
     }
   } catch (error) { dispose(); throw error }
   return {
     gl,draws,dispose,rig:lights?.rig,
     updateShadows() { lights?.invalidate() },
-    submit(camera,ids=false) {
+    submit(camera,ids=false,time=0) {
       passCheck(!disposed,'disposed draw list')
       if (gl.isContextLost()) return false
-      for (const d of draws) d.distance=passDepth(d,camera.view)
+      passCheck(Number.isFinite(time) && Number.isFinite(Math.fround(time)),'invalid time')
+      let textureUnits=units,blocks=0
+      for (const d of draws) {
+        d.time=time
+        d.distance=passDepth(d,camera.view)
+        textureUnits=Math.max(textureUnits,d.renderer.shaderUnits)
+        blocks=Math.max(blocks,d.renderer.shaderBlocks)
+      }
       const sorted=draws.slice().sort((a,b)=>{
         const ta=a.state.blend!=='none',tb=b.state.blend!=='none'
         return a.state.order-b.state.order || Number(ta)-Number(tb) ||
@@ -176,7 +194,7 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
       scopedDrawState(gl,()=>{
         if (!ids) lights?.before(camera,draws)
         for (const d of sorted) d.renderer.submit(camera,ids,d)
-      },units)
+      },textureUnits,blocks)
       return true
     }
   }
@@ -210,7 +228,10 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
           passCheck(Number.isInteger(d.source)&&d.source>=0&&d.source<passes.length-1,'expected a previous pass')
           maps={color:{texture:{renderTarget:passes[d.source].target}},output:'linear'}
         }
-        return {...d,unlit:d.unlit||d.source!=null,mesh:plan.geometry[d.geometry],maps}
+        const shader=d.shader && {...d.shader,samplers:(d.shader.samplers??[]).map(s=>({...s,
+          textures:s.textures.map(texture=>texture.images ? pageMaps({color:{texture}},loaded).color.texture : texture)
+        }))}
+        return {...d,shader,unlit:d.unlit||d.source!=null,mesh:plan.geometry[d.geometry],maps}
       })
       const rig=p.rig
       const environment=rig?.environment
@@ -221,7 +242,8 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
     passCheck(passes.length,'empty pass list')
   } catch (error) { dispose(); throw error }
   return {
-    gl,passes,dispose,
+    gl,passes,dispose,time:0,
+    get animated() { return passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
     get error() { return passes.find(e=>e.target.error)?.target.error },
     draw(camera,ids=false) {
       passCheck(!disposed,'disposed renderer')
@@ -241,7 +263,7 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
         const clear={color:[...rgb(pick ? 0 : p.background??lighting?.background??0x151728),1],depth:1}
         if (target.stencil) clear.stencil=0
         target.pass({clear,viewport:p.viewport?.length?p.viewport:undefined,
-          scissor:p.scissor?.length?p.scissor:undefined},()=>list.submit(p.clip_space?{view:passIdentity,projection:passIdentity}:camera,pick))
+          scissor:p.scissor?.length?p.scissor:undefined},()=>list.submit(p.clip_space?{view:passIdentity,projection:passIdentity}:camera,pick,this.time))
       }
       output.blit()
       return true

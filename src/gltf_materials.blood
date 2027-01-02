@@ -25,6 +25,10 @@ pub fn GltfModel.color_map(m: GltfModel, material: u64) -> TextureMap fails { Di
     let at = "${m.path}#/materials/$material/baseColorTexture"
     if material >= m.materials.len() { fail gltf_error(at,"Unknown material.") }
     let .Some(map) = m.materials[material].base_color_texture else { fail gltf_error(at,"No base color map.") }
+    gltf_texture_map(m,map,at,true)?
+}
+
+priv fn gltf_texture_map(m: GltfModel, map: GltfMap, at: str, srgb: bool) -> TextureMap fails { Diagnostic } {
     if map.texture >= m.textures.len() { fail gltf_error(at,"Unknown texture.") }
     let t = m.textures[map.texture]
     if t.source >= m.images.len() { fail gltf_error(at,"Unknown image.") }
@@ -34,7 +38,7 @@ pub fn GltfModel.color_map(m: GltfModel, material: u64) -> TextureMap fails { Di
         sampler = m.samplers[i]
     }
     let image = Texture {
-        images: [m.images[t.source].id.clone()], color_space: "srgb"
+        images: [m.images[t.source].id.clone()], color_space: if srgb { "srgb" } else { "linear" }
         wrap_s: gltf_wrap(sampler.wrap_s,at)?, wrap_t: gltf_wrap(sampler.wrap_t,at)?
         mag_filter: gltf_filter(sampler.mag,at)?, min_filter: gltf_filter(sampler.min,at)?
         mipmaps: sampler.min >= 9984

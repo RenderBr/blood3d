@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = path => readFileSync(join(root, path), 'utf8')
+const timeline = /^\s*pub\s+fn\s+scene_at\s*\(/m
 
-function execute(cmd, args, cwd, env = process.env) {
-  const result = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 })
+function execute(cmd, args, cwd, env = process.env, input) {
+  const result = spawnSync(cmd, args, { cwd, env, input, encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024 })
   if (result.error) throw result.error
   if (result.status !== 0) {
     throw new Error((result.stderr + result.stdout).trim() || 'Runner failed with status ' + result.status)
@@ -21,8 +22,9 @@ function execute(cmd, args, cwd, env = process.env) {
 export function buildRunner(folder, target) {
   const files = { 'package.lock': read('package.lock') }
   if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
-  const timed = target === 'report' && /^\s*pub\s+fn\s+scene_at\s*\(/m.test(files['src/entry.blood'])
-  const wasm = target !== 'native'
+  const hasTimeline = timeline.test(files['src/entry.blood'])
+  const timed = target === 'report' && hasTimeline
+  const wasm = target !== 'native' && target !== 'assertions'
   const geometry = target === 'report' || target === 'geometry'
   const symbols = geometry ? ['mesh', 'camera_frame'] : [target]
   if (target === 'report') symbols.push('report')
@@ -41,6 +43,11 @@ export function buildRunner(folder, target) {
   if (geometry) files['src/geometry.blood'] = read('tools/geometry.blood')
   if (target === 'geometry') files['src/control_step.blood'] = read('tools/control_step.blood')
   if (target !== 'geometry') files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')
+  if (target === 'assertions') {
+    files['src/runner.blood'] += hasTimeline
+      ? '\npriv fn assertion_scene(time: Option<f32>) -> Scene { if time is .Some(t) { return scene_at(t) }\n scene() }\n'
+      : '\npriv fn assertion_scene(_time: Option<f32>) -> Scene { scene() }\n'
+  }
   const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 24)
   const cwd = join(root, 'out', 'runners', hash)
   const binary = join(cwd, wasm ? 'runner.wasm' : process.platform === 'win32' ? 'runner.exe' : 'runner')
@@ -63,6 +70,14 @@ export function buildRunner(folder, target) {
 export function nativeReport(folder) {
   const executable = buildRunner(folder, 'native')
   return JSON.parse(execute(executable, [], root))
+}
+
+export function assertionSampler(folder) {
+  const executable = buildRunner(folder, 'assertions')
+  return {
+    timed: timeline.test(readFileSync(resolve(folder, 'scene.blood'), 'utf8')),
+    sample: (time, pairs) => JSON.parse(execute(executable, [], root, process.env, JSON.stringify({ time, pairs })))
+  }
 }
 
 export function loadWasm(path) {

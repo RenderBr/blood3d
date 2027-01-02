@@ -46,6 +46,14 @@ node tools/cli.mjs render tests/fixtures/timeline --id panel --time 0.6 --previo
 
 At this time the shutter hides half of the panel. The first command returns the measurements without writing images. The second saves PNGs and includes the same measurements in `manifest.json`. Use [the diagnostics guide](diagnostics.md) for the pixel conventions, material table and animation sampling.
 
+## Repeat checks across views and time
+
+```powershell
+node tools/cli.mjs validate examples/framed --assert examples/framed/checks.json --json
+```
+
+Use an independent [assertion file](assertions.md) to test visibility, viewport coverage, contact, containment, separation and forbidden intersections. Read the failed rows in `assertions` for the view, timestamp, observed value and tolerance.
+
 ## Command reference
 
 | Command after `node tools/cli.mjs` | Purpose |

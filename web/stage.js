@@ -73,7 +73,7 @@ async function start() {
   let scratch
   async function capture(options) {
     const { width, height, pose: name, passes, time = 0, id } = options
-    const debug = id !== undefined || passes.some(p => p !== 'id' && p !== 'color')
+    const debug = id !== undefined || options.targets !== undefined || passes.some(p => p !== 'id' && p !== 'color')
     const diagnostics = debug ? await import('./diagnostics.js') : null
     resize(width, height)
     const active = world.sample?.(time) ?? world
@@ -148,6 +148,10 @@ async function start() {
   })
   if (headless) {
     window.captureFrame = capture
+    if (query.has('defer')) {
+      document.body.dataset.frame = 'ready'
+      return
+    }
     resize(320, 240)
     render()
     return

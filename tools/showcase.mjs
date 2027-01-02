@@ -28,7 +28,7 @@ export function showcaseFiles() {
   }
 
   const library = newest('src')
-  const examples = ['textures','gltf','passes','controls','drawing','procedural','text','assets','lighting','materials']
+  const examples = ['textures','gltf','passes','controls','drawing','procedural','text','assets','lighting','materials','product','shaders']
   const exported = examples.map(name => 'example-tests/'+name+'.html')
   const hosted = ['hosted.html','assets/ring.json']
   generate('test-examples', [...exported,...hosted.map(f=>'example-tests/gallery/'+f)],
@@ -47,7 +47,7 @@ export function showcaseFiles() {
     add(name+'.wasm',buildRunner(local('examples/'+name),'report'))
   }
 
-  for (const [dir,script] of [['gltf','gltf'],['texture','mapping'],['procedural','procedural']]) {
+  for (const [dir,script] of [['product','product'],['gltf','gltf'],['texture','mapping'],['procedural','procedural']]) {
     const folder = dir+'-comparison/'
     const entry = folder+'index.html'
     generate('test-'+script,[entry,folder+'results.json'], Math.max(library,modified('tools/'+script+'-page.mjs')))

@@ -40,6 +40,7 @@ pub struct PassDraw {
     pub cast_shadow: bool = false
     pub receive_shadow: bool = false
     @std.Json(omit_empty) pub material: Option<SurfaceMaterial> = .None
+    @std.Json(omit_empty) pub shader: Option<Shader> = .None
     @std.Json(omit_empty) pub maps: Option<TextureMaps> = .None
     @std.Json(omit_empty) pub source: Option<u64> = .None
     @std.Json(omit_empty) pub transmission_source: Option<u64> = .None
@@ -131,6 +132,12 @@ pub fn PassPlan.validate(plan: PassPlan) fails { Diagnostic } {
             let det = m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5])
             if det == 0.0 || !std.f32.is_finite(det) { fail issue("pass.model",at,"Provide an invertible model matrix.") }
             validate_draw_state(d.state,at)?
+            if d.shader is .Some(shader) {
+                if d.material.is_some() || d.maps.is_some() || d.source.is_some() || d.receive_shadow {
+                    fail issue("pass.shader",at,"Use shader samplers instead of built-in surface maps, materials, pass sources or shadow receivers.")
+                }
+                shader.validate("$at/shader")?
+            }
             if d.transmission_source is .Some(index) {
                 if index >= i || d.material.is_none() {
                     fail issue("pass.transmission",at,"Supply a material and an earlier color pass for refraction.")
@@ -158,6 +165,10 @@ pub fn PassPlan.validate(plan: PassPlan) fails { Diagnostic } {
 }
 
 pub fn pass_package(plan: PassPlan, camera: Camera, lighting: Lighting, move assets: Vec<Asset>) -> AssetPackage fails { Diagnostic } {
+    pass_page(plan,camera,lighting,move assets,"")?
+}
+
+priv fn pass_page(plan: PassPlan, camera: Camera, lighting: Lighting, move assets: Vec<Asset>, product: str) -> AssetPackage fails { Diagnostic } {
     plan.validate()?
     let files = plan_assets(move assets)?
     for p in plan.passes {
@@ -165,6 +176,11 @@ pub fn pass_package(plan: PassPlan, camera: Camera, lighting: Lighting, move ass
             if rig.environment is .Some(t) { check_image_assets(t,files.entries)? }
         }
         for draw in p.draws {
+            if draw.shader is .Some(shader) {
+                for sampler in shader.samplers {
+                    for texture in sampler.textures { check_image_assets(texture,files.entries)? }
+                }
+            }
             if draw.maps is .Some(maps) {
                 if maps.color is .Some(color) { check_map_assets(color,files.entries)? }
                 if maps.normal is .Some(normal) { check_map_assets(normal,files.entries)? }
@@ -187,6 +203,12 @@ pub fn pass_package(plan: PassPlan, camera: Camera, lighting: Lighting, move ass
     payload.push(std.json.encode(plan.passes))
     payload.push(",\"entries\":")
     payload.push(std.json.encode(files.entries))
+    if !product.is_empty() {
+        extension.push("\n")
+        extension.push(browser_product())
+        payload.push(",\"product\":")
+        payload.push(product)
+    }
     payload.push("}")
     let report = resolve(Scene { nodes: [], camera, lighting })
     let html = export_page(report,extension,payload)

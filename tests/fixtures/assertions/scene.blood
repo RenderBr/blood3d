@@ -1,0 +1,21 @@
+namespace blood3d
+
+// The sliding screen crosses the center panel at t = 1 s.
+// The blue marker remains outside the portrait view at all times.
+pub fn scene_at(time_s: f32) -> Scene {
+    Scene {
+        nodes: [
+            Node { id: "stand" },
+            Node { id: "panel", parent: "stand", shape: .Box,
+                   position: math.Vec3.new(0.0, 1.0, 0.0), color: 0xff5623 },
+            Node { id: "marker", parent: "stand", shape: .Box,
+                   position: math.Vec3.new(3.0, 1.0, 0.0), color: 0x4072ca },
+            Node { id: "floor", shape: .Plane, size: math.Vec3.new(8.0, 1.0, 2.0),
+                   position: math.Vec3.new(0.0, 0.5, 0.0) },
+            Node { id: "screen", shape: .Box,
+                   position: math.Vec3.new(5.0 * (time_s - 1.0), 1.0, 1.5) }
+        ]
+    }
+}
+
+pub fn scene() -> Scene { scene_at(0.0) }

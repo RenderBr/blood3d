@@ -1,0 +1,122 @@
+namespace blood3d
+
+@derive(std.Json)
+pub struct ShaderDefine {
+    pub name: str
+    pub value: str = "1"
+}
+
+// Reflected GLSL types determine widths and integer ranges at link time.
+// A nonempty rate binds values + rate * elapsed seconds before every draw.
+@derive(std.Json)
+pub struct ShaderUniform {
+    pub name: str
+    pub values: Vec<f64>
+    pub rate: Vec<f64> = []
+}
+
+@derive(std.Json)
+pub struct ShaderBlock {
+    pub name: str
+    pub data: Vec<f32>
+}
+
+@derive(std.Json)
+pub struct ShaderSampler {
+    pub name: str
+    pub textures: Vec<Texture>
+}
+
+@derive(std.Json)
+pub struct Shader {
+    pub vertex: str
+    pub fragment: str
+    pub raw: bool = false
+    pub output: str = "pixel"
+    pub animate: bool = false
+    pub defines: Vec<ShaderDefine> = []
+    pub uniforms: Vec<ShaderUniform> = []
+    pub blocks: Vec<ShaderBlock> = []
+    pub samplers: Vec<ShaderSampler> = []
+}
+
+priv fn shader_name(name: str, mut seen: Vec<str>, at: str) fails { Diagnostic } {
+    if name.is_empty() || name.starts_with("gl_") || name.starts_with("blood3d") || seen.contains(name) {
+        fail issue("shader.name",at,"Choose a unique GLSL name outside the gl_ and blood3d prefixes.")
+    }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if c != 95 && !(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) && !(i > 0 && c >= 48 && c <= 57) {
+            fail issue("shader.name",at,"Use letters, underscores and non-leading digits.")
+        }
+    }
+    seen.push(name.clone())
+}
+
+pub fn Shader.validate(s: Shader, at: str) fails { Diagnostic } {
+    if s.vertex.trim().is_empty() || s.fragment.trim().is_empty() {
+        fail issue("shader.source",at,"Provide both vertex and fragment GLSL ES 3.00 sources.")
+    }
+    let seen: Vec<str> = ["modelMatrix","viewMatrix","projectionMatrix","time","tint","ids",
+        "baseColor","opacity","ignoreAlpha","alphaTest","planeCount","planes","intensity","towardLight","main"]
+    shader_name(s.output,mut seen,at)?
+    for d in s.defines {
+        shader_name(d.name,mut seen,at)?
+        if d.value.trim().is_empty() || d.value.contains("\n") || d.value.contains("\r") || d.value.contains("\\") {
+            fail issue("shader.define",at,"Provide one nonempty line per define.")
+        }
+    }
+    for u in s.uniforms {
+        shader_name(u.name,mut seen,at)?
+        if u.values.is_empty() || (!u.rate.is_empty() && u.rate.len() != u.values.len()) {
+            fail issue("shader.uniform",at,"Provide values and optionally a rate per component.")
+        }
+        for v in u.values {
+            if !std.f64.is_finite(v) { fail issue("shader.uniform",at,"Use finite values.") }
+        }
+        for v in u.rate {
+            if !std.f64.is_finite(v) { fail issue("shader.uniform",at,"Use finite rates.") }
+        }
+    }
+    for b in s.blocks {
+        shader_name(b.name,mut seen,at)?
+        if b.data.is_empty() || b.data.len()%4 != 0 || !pass_vector(b.data,b.data.len()) {
+            fail issue("shader.block",at,"Provide finite std140 floats padded to whole vec4 slots.")
+        }
+    }
+    for sampler in s.samplers {
+        shader_name(sampler.name,mut seen,at)?
+        if sampler.textures.is_empty() { fail issue("shader.sampler",at,"Provide one or more textures.") }
+        for t in sampler.textures { t.validate()? }
+    }
+}
+
+test "shader descriptors validate uniforms, blocks, defines, samplers and pass conflicts" {
+    let s = Shader {
+        vertex: "void main() {gl_Position=vec4(position,1.);}"
+        fragment: "uniform float gain; void main() {pixel=vec4(gain);}"
+        uniforms: [ShaderUniform { name: "gain", values: [0.5], rate: [0.1] }]
+        blocks: [ShaderBlock { name: "Frame", data: [0.0,0.0,0.0,1.0] }]
+        defines: [ShaderDefine { name: "LEVEL" }]
+        samplers: [ShaderSampler { name: "tiles", textures: [Texture { width: 1, height: 1, data: [0.0,0.0,0.0,255.0] }] }]
+    }
+    s.validate("test")?
+    s.uniforms[0].rate = [0.1,0.2]
+    assert (try s.validate("test")).err() is .Some(e) && e.code == "shader.uniform"
+    s.uniforms[0].rate = []
+    s.blocks[0].data = [1.0]
+    assert (try s.validate("test")).err() is .Some(e) && e.code == "shader.block"
+    s.blocks = []
+    s.defines[0].value = "1\n2"
+    assert (try s.validate("test")).err() is .Some(e) && e.code == "shader.define"
+    s.defines = []
+    s.samplers[0].name = "gain"
+    assert (try s.validate("test")).err() is .Some(e) && e.code == "shader.name"
+    s.samplers[0].name = "tiles"
+    s.samplers[0].textures = []
+    assert (try s.validate("test")).err() is .Some(e) && e.code == "shader.sampler"
+    s.samplers = []
+    let draw = PassDraw { geometry: 0, code: 3, shader: .Some(move s), material: .Some(SurfaceMaterial {}) }
+    let plan = PassPlan { geometry: [plane_geometry(1.0,1.0,1,1)?], passes: [RenderPass { draws: [move draw] }] }
+    assert (try plan.validate()).err() is .Some(e) && e.code == "pass.shader"
+}

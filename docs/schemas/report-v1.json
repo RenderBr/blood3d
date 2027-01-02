@@ -24,6 +24,27 @@
         "over_support": { "type": "boolean" }, "within_tolerance": { "type": "boolean" }
       }
     }},
+    "assertions": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind","object","time","pose","size","method","units","expected","observed","tolerance","ok"],
+      "properties": {
+        "kind": { "enum": ["visibility","coverage","contact","containment","separation","no_intersection"] },
+        "object": { "type": "string" },
+        "reference": { "type": "string" },
+        "time": { "type": "number", "minimum": 0 },
+        "pose": { "enum": ["home","front","side","quarter",null] },
+        "size": { "type": ["string","null"], "pattern": "^[0-9]+x[0-9]+$" },
+        "method": { "enum": ["bounds","pixels"] },
+        "units": { "enum": ["m","fraction"] },
+        "expected": {
+          "type": "object", "required": ["min"], "additionalProperties": false,
+          "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+        },
+        "observed": { "type": ["number","null"] },
+        "tolerance": { "type": "number", "minimum": 0 },
+        "ok": { "type": "boolean" }
+      }
+    }},
     "output": { "type": "string" },
     "visibility": {
       "type": "object", "additionalProperties": false,

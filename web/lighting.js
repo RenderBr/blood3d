@@ -380,7 +380,7 @@ export function makeLightRig(gl,config,legacy) {
           for(const draw of draws) if(draw.cast_shadow) {
             // Reuse the mesh, alpha test and clipping path. Never sample the
             // active depth attachment or write an object code into the scene.
-            draw.renderer.submit(shadow,true,{...draw,apply(){
+            draw.renderer.submit(shadow,true,{...draw,shadow:true,apply(){
               gl.disable(gl.STENCIL_TEST)
               gl.disable(gl.POLYGON_OFFSET_FILL)
               gl.depthMask(true)

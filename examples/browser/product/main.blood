@@ -1,0 +1,55 @@
+namespace gallery
+
+// Linear radiance, six cube faces in +X, -X, +Y, -Y, +Z, -Z order.
+// A soft ceiling, dark floor and cool window reflect in the brushed trim.
+fn studio() -> blood3d.Texture {
+    let data: Vec<f64> = []
+    for face in 0..6u64 {
+        let color: Vec<f64> = match face {
+            0 => [94.0,128.0,181.0]
+            1 => [196.0,182.0,161.0]
+            2 => [229.0,237.0,255.0]
+            3 => [17.0,21.0,29.0]
+            4 => [63.0,71.0,89.0]
+            _ => [27.0,32.0,43.0]
+        }
+        for i in 0..64 {
+            for channel in color { data.push(channel) }
+        }
+    }
+    blood3d.Texture { target: "cube", format: "rgb8", width: 8, height: 8,
+        min_filter: "linear", mag_filter: "linear", data: move data }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let model = blood3d.import_gltf("camera.glb",std.sys.Fs.read("camera.glb")?)?
+    // Keep the whole body in view down to a square viewport, then dolly out.
+    let camera = blood3d.Camera { fov_y: 0.68, aspect: 1.0 }
+    camera.eye.x = 2.35
+    camera.eye.y = 1.65
+    camera.eye.z = 5.3
+    camera.target.y = 0.03
+    let viewer = blood3d.ProductViewer {
+        title: "Camera studio", selected: "node-1", sensitivity: 3.2, margin: 0.20
+        rig: blood3d.LightRig {
+            lights: [
+                blood3d.Light {
+                    position: [-3.0,4.0,3.5], intensity: 2.45
+                    shadow: .Some(blood3d.ShadowMap { size: 1024, span: 4.5, near: 1.0, far: 12.0,
+                        normal_bias: 0.006, auto_update: false })
+                }
+                blood3d.Light { position: [3.0,1.5,-2.0], intensity: 2.2, color: [0.58,0.75,1.0] }
+            ]
+            environment: .Some(studio()), environment_intensity: 0.85
+        }
+        finishes: [
+            blood3d.ProductFinish { name: "Lagoon", color: [0.015,0.35,0.38],
+                material: blood3d.SurfaceMaterial { model: "physical", clearcoat: 0.6, roughness: 0.32 } }
+            blood3d.ProductFinish { name: "Champagne", color: [0.96,0.64,0.34],
+                material: blood3d.SurfaceMaterial { metalness: 0.85, roughness: 0.33 } }
+            blood3d.ProductFinish { name: "Graphite", color: [0.073,0.089,0.112],
+                material: blood3d.SurfaceMaterial { metalness: 0.46, roughness: 0.64 } }
+        ]
+    }
+    std.sys.write_text("scene.html",blood3d.product_html(move model,camera,move viewer)?)?
+}

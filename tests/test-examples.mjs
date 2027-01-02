@@ -20,7 +20,7 @@ const manifest = read('package.blood')
 const pin = manifest.match(/toolchain: "[^"]+"/)[0]
 writeFileSync(path('blood3d/package.blood'),manifest.replace(pin,''))
 writeFileSync(path('workspace.blood'),'Workspace { '+pin+', members: ["blood3d","gallery"] }')
-const examples = ['assets','text','drawing','procedural','textures','controls','passes','gltf','lighting','materials']
+const examples = ['assets','text','drawing','procedural','textures','controls','passes','gltf','lighting','materials','product','shaders']
 cpSync('examples/browser/gltf/assets/camera.glb',path('gallery/camera.glb'))
 function compile(file) {
   cpSync(file,path('gallery/main.blood'))
@@ -94,14 +94,47 @@ try {
       assert.equal(await page.evaluate(async()=>new TextDecoder().decode(await window.blood3dAssets.load('info'))),
         'Shared offline and hosted example')
     }
-    if (['passes','gltf','lighting','materials'].includes(name)) {
-      const toggle=async()=>{
-        await page.click('#ids')
+    if (['passes','gltf','lighting','materials','shaders'].includes(name)) {
+      const frame=async()=>{
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
         return page.screenshot({clip:{x:0,y:0,width:720,height:460}})
       }
-      assert(!shot.equals(await toggle()),'Expected a different ID pass')
-      assert(shot.equals(await toggle()),'ID state leaked into the next frame')
+      if (name==='shaders') {
+        await page.click('#pause')
+        assert.equal(await page.innerText('#pause'),'Resume')
+      }
+      const still=name==='shaders'?await frame():shot
+      const toggle=async()=>{
+        await page.click('#ids')
+        return frame()
+      }
+      assert(!still.equals(await toggle()),'Expected a different ID pass')
+      assert(still.equals(await toggle()),'ID state leaked into the next frame')
+      if (name==='shaders') {
+        await page.setViewportSize({width:390,height:844})
+        await frame()
+        const portrait = await page.screenshot({clip:{x:0,y:260,width:390,height:324}})
+        const inset = await page.evaluate(async encoded=>{
+          const img = new Image()
+          img.src = 'data:image/png;base64,'+encoded
+          await img.decode()
+          const ctx = Object.assign(document.createElement('canvas'),{width:390,height:324}).getContext('2d')
+          ctx.drawImage(img,0,0)
+          const pixels = ctx.getImageData(0,0,390,324).data
+          let margin = 195
+          for(let i=0;i<pixels.length;i+=4) {
+            if(pixels[i]===8 && pixels[i+1]===12 && pixels[i+2]===28) continue
+            const x = i/4%390
+            margin = Math.min(margin,x,389-x)
+          }
+          return margin
+        },portrait.toString('base64'))
+        assert(inset>=8 && inset<120,'Expected the pearl to fit a portrait screen, inset '+inset)
+        await page.setViewportSize({width:720,height:540})
+        await frame()
+        await page.click('#pause')
+        assert(!still.equals(await frame()),'Expected displacement after resume')
+      }
       assert.deepEqual(errors,[])
     }
     if (name==='controls') {

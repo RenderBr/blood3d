@@ -1,0 +1,17 @@
+namespace blood3d
+
+test "AABB gap measures diagonal distance, face contact and nested penetration" {
+    let box = Bounds { min: [0.0,0.0,0.0], max: [1.0,1.0,1.0] }
+    let far = Bounds { min: [4.0,5.0,0.0], max: [5.0,6.0,1.0] }
+    let floor = Bounds { min: [-1.0,0.0,-1.0], max: [2.0,0.0,2.0] }
+    let outer = Bounds { min: [-1.0,-2.0,-2.0], max: [3.0,3.0,3.0] }
+    let .Some(distance) = bounds_relation(box, far) else { assert false; return }
+    assert distance.gap_m == 5.0
+    let .Some(contact) = bounds_relation(box, floor) else { assert false; return }
+    assert contact.gap_m == 0.0
+    let .Some(inner) = bounds_relation(box, outer) else { assert false; return }
+    assert inner.gap_m == -2.0 && inner.clearance_m == 1.0
+    let .Some(reverse) = bounds_relation(outer, box) else { assert false; return }
+    assert reverse.gap_m == -2.0 && reverse.clearance_m == -2.0
+    assert bounds_relation(box, Bounds { min: [], max: [] }) is .None
+}

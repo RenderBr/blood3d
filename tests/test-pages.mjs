@@ -34,12 +34,12 @@ try {
   page.setDefaultTimeout(30000)
   await page.goto(root)
   const cards=await page.locator('.card').evaluateAll(as=>as.map(a=>a.href))
-  assert.equal(cards.length,17)
+  assert.equal(cards.length,19)
   assert(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth)))
   await page.click('button[aria-label="Next feature"]')
   assert.equal(await page.innerText('h1'),'Sunset portal')
   await page.getByRole('button',{name:'Assets'}).click()
-  assert.equal(await page.locator('.card').count(),2)
+  assert.equal(await page.locator('.card').count(),3)
   const demo=async href=>{
     await page.goto(href)
     await page.frameLocator('iframe').locator('body[data-frame=ready]').waitFor()
@@ -72,15 +72,21 @@ try {
     await page.locator('body[data-frame=ready]').waitFor()
     assert.equal(await page.inputValue('#example'),name)
   }
-  for(const name of ['gltf','texture','procedural','lod','parity']) {
+  for(const name of ['gltf','product','texture','procedural','lod','parity']) {
     await page.goto(root+'?compare='+name)
     const frame=page.frameLocator('iframe')
     await frame.locator('body').waitFor()
+    if(name==='product'){
+      await frame.locator('select').selectOption('Lagoon')
+      assert.equal(await frame.locator('.pair:visible img.left').getAttribute('src'),'blood-lagoon.png')
+      await frame.locator('input').press('End')
+      assert.equal(await frame.locator('html').evaluate(el=>el.style.getPropertyValue('--split')),'100%')
+    }
     assert(await frame.locator('body').evaluate(el=>el.innerText.length>100))
     assert(await frame.locator('img').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth)))
   }
   await page.setViewportSize({width:390,height:844})
-  for(const route of ['', '?demo=passes', '?compare=texture', ...['math','graph','agents','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
+  for(const route of ['', '?demo=passes', '?demo=product', '?demo=shaders', '?compare=product', '?compare=texture', ...['math','graph','agents','street','lod','grid'].map(s=>'benchmarks/#'+s)]) {
     await page.goto(root+route)
     if(route.startsWith('benchmarks')) await page.locator('.bar:visible').first().waitFor()
     if(route.startsWith('benchmarks')) {

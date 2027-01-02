@@ -39,7 +39,7 @@ export function renderOptions(args) {
     id: opts.id, time, previousTime, previousPose }
 }
 
-export async function openScene(browser, folder, interactive = false) {
+export async function openScene(browser, folder, interactive = false, defer = false) {
   const path = buildRunner(folder, 'report')
   const { server, url } = await serve(0, path)
   let page
@@ -49,7 +49,7 @@ export async function openScene(browser, folder, interactive = false) {
   }
   try {
     page = await browser.newPage({ viewport: { width: 1360, height: 940 } })
-    await page.goto(url + (interactive ? '' : '?capture'))
+    await page.goto(url + (interactive ? '' : defer ? '?capture&defer' : '?capture'))
     await page.locator('body[data-frame]').waitFor({ timeout: 15000 })
     if (await page.locator('body').getAttribute('data-frame') === 'error') {
       throw new Error(await page.locator('#status').innerText())

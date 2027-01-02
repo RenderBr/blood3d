@@ -7,7 +7,7 @@ const args = process.argv.slice(2)
 const json = args.includes('--json')
 const usage = `blood-web3d --version [--json]
 blood-web3d inspect <folder> [--id <id> [--visibility [--pose home] [--size 640x480] [--time 0]]] [--json]
-blood-web3d validate <folder> [--json]
+blood-web3d validate <folder> [--assert checks.json] [--json]
 blood-web3d render <folder> [--size 640x480] [--pose home|front|quarter|side] [--id <mesh>] [--time 0] [--passes color,id,depth,normal,material,shadow,motion] [--previous-time seconds] [--previous-pose home] [--out out/frame] [--require-visible <id>]... [--json]
 blood-web3d preview <folder>
 blood-web3d describe <topic> [--json]
@@ -16,7 +16,7 @@ function emit(body, status) {
   const result = { schema_version: 1, ok: status === 0, ...body }
   if (json) console.log(JSON.stringify(result))
   else if (body.topics) for (const t of body.topics) console.log(t.name, t.syntax, '\n ', t.description, '\n ', t.example)
-  else if (body.objects || body.visibility) console.log(JSON.stringify(body, null, 2))
+  else if (body.objects || body.visibility || body.assertions) console.log(JSON.stringify(body, null, 2))
   else if (!status) console.log('Scene valid')
   else for (const d of body.diagnostics) console.error(d.code, d.object, d.hint)
   process.exitCode = status
@@ -78,6 +78,18 @@ async function run() {
   }
   if (!['inspect', 'validate'].includes(command) || !folder || folder.startsWith('-')) {
     return fail('cli.usage', usage)
+  }
+  if (command === 'validate' && options.includes('--assert')) {
+    const flags = options.filter(x => x !== '--json')
+    if (flags.length !== 2 || flags[0] !== '--assert' || flags[1].startsWith('--')) return fail('cli.usage', usage)
+    const { runAssertions } = await import('./assertions.mjs')
+    try {
+      const result = await runAssertions(folder, JSON.parse(readFileSync(flags[1], 'utf8')))
+      return emit(result, result.diagnostics.length ? 1 : 0)
+    } catch (error) {
+      if (error.code === 'cli.assertions') return fail(error.code, error.message)
+      throw error
+    }
   }
   let id
   for (let i = 0; i < options.length; i++) {

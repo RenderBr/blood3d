@@ -26,7 +26,7 @@ Both groups received Blood source and color previews. The second also received m
 | Frame a group in portrait and landscape | 1/3 | **3/3** |
 | **Total** | **13/15** | **15/15** |
 
-These [30 trials](docs/agent-benchmark.md) compare feedback within blood3d. The [Three.js agent comparison](https://github.com/RenderBr/blood3d/issues/37) is planned.
+These [30 trials](docs/agent-benchmark.md) compare feedback within blood3d. The [matched Three.js comparison](docs/paired-agents.md) has offline controls and a dry run. Cross-engine agent results are pending.
 
 ### Rendering vs. Three.js
 

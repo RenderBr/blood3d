@@ -16,7 +16,7 @@ priv fn browser_template() -> str {
   nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#131423ee;
     border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
   nav {bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:3px;white-space:nowrap}
-  output {top:16px;width:max-content;max-width:90%;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  output {top:16px;width:max-content;max-width:90%;max-height:80vh;overflow:auto;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
   select {color-scheme:dark;background:#303248;color:inherit;font:inherit;border:0;border-radius:9px;padding:0 8px;min-height:40px}
   nav {width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
   button {font:inherit;font-weight:550;background:none;color:inherit;border:0;border-radius:9px;cursor:pointer;
@@ -1524,12 +1524,14 @@ export function programFor(gl, shaders = { vertexShader, fragmentShader }, scope
       try {
         gl.shaderSource(shader, '#version 300 es\n' + source)
         gl.compileShader(shader)
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw Object.assign(new Error(gl.getShaderInfoLog(shader)),{stage:type===gl.VERTEX_SHADER?'vertex':'fragment'})
+        }
         gl.attachShader(program, shader)
       } finally { gl.deleteShader(shader) }
     }
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Object.assign(new Error(gl.getProgramInfoLog(program)),{stage:'link'})
   }
   if (scope) return scope.program(key,link)
   const program = gl.createProgram()
@@ -2289,11 +2291,22 @@ async function start() {
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
     return makeRenderer(canvas,plan,draws)
   }
-  const renderer = customRenderer
+  let renderer = customRenderer
     ? customRenderer(canvas,content,{lighting:scene.lighting,maps,loaded})
     : builtins()
   let player, controls, controlledFrame
   let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
+  let playing = !!renderer.animated, tick = 0
+  if (playing) {
+    const pause = button('pause')
+    pause.hidden = false
+    pause.onclick = () => {
+      playing = !playing
+      tick = 0
+      pause.textContent = playing ? 'Pause' : 'Resume'
+      redraw()
+    }
+  }
   // Moving frames may use the fast path, whose sphere detail depends on
   // earlier frames. Still frames are exact, so a view always looks the same.
   let moving = false, settle = 0
@@ -2320,9 +2333,13 @@ async function start() {
         if (last) pose[0] += Math.min(100,now-last)*.00045
         last = now
       }
+      if (playing) {
+        if (tick) renderer.time += Math.min(100,now-tick)/1000
+        tick = now
+      }
       if (!renderer.draw(cameraFrame(),ids,!spinning && !moving)) return
       if (document.body.dataset.frame!=='ready') document.body.dataset.frame = 'ready'
-      if (spinning) redraw()
+      if (spinning || playing) redraw()
     } catch (err) { spin(false); fail(err) }
   }
   function spin(on) {
@@ -2394,7 +2411,8 @@ async function start() {
     else return
     event.preventDefault()
   }
-  const picks = interactive || controlled ? new Map(renderer.draws.map((d,i) => [d.code,i])) : null
+  const pickables = extension.makeProductViewer ? payload.product.parts : interactive || controlled ? renderer.draws : []
+  const picks = new Map(pickables.map((d,i) => [d.code,i]))
   const pixel = new Uint8Array(4)
   function pickIndex(u,v,camera) {
     if (u<0 || v<0 || u>=1 || v>=1 || !renderer.draw(camera,true,true)) return -1
@@ -2404,7 +2422,25 @@ async function start() {
     redraw()
     return picks.get(pixel[0]*65536 + pixel[1]*256 + pixel[2]) ?? -1
   }
-  if (controlled) {
+  if (extension.makeProductViewer) {
+    canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
+    button('spin').hidden = true
+    resizeBuffer()
+    controls = extension.makeProductViewer(canvas,instance,{
+      scene,payload,fail,pickIndex,
+      draw(frame) { controlledFrame = frame; resizeBuffer(); redraw() },
+      replace(plan) {
+        const next = customRenderer(canvas,plan,{lighting:scene.lighting,loaded})
+        renderer.dispose()
+        renderer = next
+        redraw()
+      }
+    })
+    window.blood3dProduct = controls
+    button('reset').onclick = () => controls.reset()
+    button('minus').onclick = () => controls.dolly(1.2)
+    button('plus').onclick = () => controls.dolly(1/1.2)
+  } else if (controlled) {
     canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
     canvas.setAttribute('aria-label','3D scene. Select a control below, then drag or click an object.')
     button('spin').hidden = true
@@ -3543,6 +3579,194 @@ export function prepareMapping(layout,maps,pass=false,shading) {
 
 
 
+
+// A single linked program handles color, ID and depth. Running the user
+// fragment main first preserves discard, early returns and gl_FragDepth.
+const shaderInputs = {
+  modelMatrix:'FLOAT_MAT4',viewMatrix:'FLOAT_MAT4',projectionMatrix:'FLOAT_MAT4',
+  time:'FLOAT',tint:'FLOAT_VEC3',ids:'BOOL',baseColor:'FLOAT_VEC3',opacity:'FLOAT',
+  ignoreAlpha:'BOOL',alphaTest:'FLOAT',planeCount:'INT',planes:'FLOAT_VEC4',
+  intensity:'FLOAT_VEC2',towardLight:'FLOAT_VEC3',blood3dId:'FLOAT_VEC3',blood3dPick:'BOOL'
+}
+
+function shaderCheck(ok,message) {
+  if (!ok) throw Error(message)
+}
+
+export function shaderError(error,code,shader) {
+  const stage=error.stage??'binding'
+  const parts=stage==='link'?['vertex','fragment']:error.stage?[stage]:[]
+  const listing=parts.map(k=>k+'\n'+shader[k].split(/\r?\n/).map((line,i)=>(i+1)+' | '+line).join('\n'))
+  const msg=['Object '+code+' (0x'+code.toString(16).padStart(6,'0')+') · '+stage+' · '+error.message,...listing]
+  return Object.assign(new Error(msg.join('\n'),{cause:error}),{code:'shader.'+stage,object:code,stage})
+}
+
+export function shaderSource(shader,layout) {
+  const {raw,defines=[],vertex,fragment,output='pixel'}=shader
+  const names=new Set(Object.keys(shaderInputs).concat('main'))
+  for (const group of [[{name:output}],defines,shader.uniforms,shader.blocks,shader.samplers]) {
+    for (const {name} of group??[]) {
+      shaderCheck(typeof name==='string' && /^(?!blood3d|gl_)[A-Za-z_]\w*$/.test(name) && !names.has(name),
+        'Duplicate, invalid or reserved name '+name)
+      names.add(name)
+    }
+  }
+  const prefix=defines.map(({name,value='1'})=>{
+    shaderCheck(String(value).trim() && !/[\r\n\\]/.test(value),'Invalid define '+name)
+    return '#define '+name+' '+value+'\n'
+  }).sort().join('')
+  const attributes=[]
+  if (!raw) for (const [name,a] of layout) {
+    if (!['position','normal','tangent','color','offset'].includes(name) && !/^uv\d*$/.test(name)) continue
+    attributes.push('in '+(a.integer?a.type[0]:'')+'vec'+a.size+' '+name+';')
+  }
+  const common=prefix+(raw?'':'precision highp float;\nprecision highp int;\nuniform mat4 modelMatrix, viewMatrix, projectionMatrix;\nuniform float time;\n')
+  function body(text) {
+    shaderCheck(typeof text==='string' && text.trim(),'Provide both vertex and fragment GLSL')
+    return '#line 1\n'+text.replace(/^[ \t]*#version[ \t]+300[ \t]+es[ \t]*(?=\r?\n)/m,'')+'\n'
+  }
+  return {
+    vertexShader:common+attributes.join('\n')+'\n'+body(vertex),
+    fragmentShader:common+(raw?'':'uniform vec3 tint, baseColor, towardLight;\nuniform vec2 intensity;\n'+
+      'uniform float opacity, alphaTest;\nuniform bool ignoreAlpha;\nuniform int planeCount;\nuniform vec4 planes[6];\nout vec4 '+output+';\n')+
+      'uniform highp vec3 blood3dId;\nuniform bool blood3dPick;\n#define main blood3dSurface\n'+body(fragment)+
+      '#undef main\nvoid main(){blood3dSurface(); if(blood3dPick) '+output+'=vec4(blood3dId,1.);}\n'
+  }
+}
+
+function shaderType(gl,type) {
+  for (const [base,kind,Ctor] of [['FLOAT','f',Float32Array],['INT','i',Int32Array],
+    ['UNSIGNED_INT','ui',Uint32Array],['BOOL','i',Int32Array]]) {
+    for (let n=1;n<=4;n++) if (type===gl[base+(n===1?'':'_VEC'+n)]) {
+      return {Ctor,n,method:'uniform'+n+kind+'v',bool:base==='BOOL'}
+    }
+  }
+  for (let c=2;c<=4;c++) for (let r=2;r<=4;r++) {
+    const dim=c===r?String(c):c+'x'+r
+    if (type===gl['FLOAT_MAT'+dim]) return {Ctor:Float32Array,n:r*c,method:'uniformMatrix'+dim+'fv',matrix:true}
+  }
+  throw Error('Unsupported uniform type '+type)
+}
+
+function shaderValues(values,{Ctor,n,bool},name) {
+  shaderCheck(values?.length===n,name+' needs '+n+' values')
+  const data=new Ctor(values)
+  for (let i=0;i<n;i++) {
+    shaderCheck(Number.isFinite(values[i]) && Number.isFinite(data[i]) &&
+      (Ctor===Float32Array || data[i]===values[i]) && (!bool || data[i]===0 || data[i]===1),'Invalid value for '+name)
+  }
+  return data
+}
+
+export function bindShader(gl,scope,program,shader) {
+  shaderCheck(gl.getFragDataLocation(program,shader.output??'pixel')===0,'Bind the fragment output at location 0')
+  const {uniforms=[],blocks=[],samplers=[]}=shader
+  const location=name=>gl.getUniformLocation(program,name)
+  const active=new Map()
+  for (let i=0;i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);i++) {
+    const u=gl.getActiveUniform(program,i)
+    if (location(u.name)===null) continue // named block member
+    const name=u.name.replace(/\[0\]$/,'')
+    if (Object.hasOwn(shaderInputs,name)) {
+      shaderCheck(u.type===gl[shaderInputs[name]] && (name==='planes'?u.size===6:u.size===1),'Invalid built-in '+name)
+    } else active.set(name,u)
+  }
+  function take(name) {
+    const item=active.get(name)
+    shaderCheck(item,'Unknown or inactive uniform '+name)
+    active.delete(name)
+    return item
+  }
+  const bindings=new Map()
+  for (const u of uniforms) {
+    const {name,rate=[]}=u,info=take(name),format=shaderType(gl,info.type)
+    format.n*=info.size
+    const loc=location(info.name)
+    const data=shaderValues(u.values,format,name)
+    if (rate.length) {
+      shaderCheck(format.Ctor===Float32Array,'Rates require floating point values')
+      shaderValues(rate,format,name)
+    }
+    bindings.set(name,{
+      set(values) {
+        const next=shaderValues(values,format,name)
+        data.set(next)
+        u.values=Array.from(values)
+      },
+      bind(time) {
+        for (let i=0;i<rate.length;i++) {
+          data[i]=u.values[i]+time*rate[i]
+          shaderCheck(Number.isFinite(data[i]),'Rate overflow for '+name)
+        }
+        if (format.matrix) gl[format.method](loc,false,data)
+        else gl[format.method](loc,data)
+      }
+    })
+  }
+  const targets=new Map([[gl.SAMPLER_2D,'2d'],[gl.SAMPLER_3D,'3d'],[gl.SAMPLER_CUBE,'cube'],[gl.SAMPLER_2D_ARRAY,'array']])
+  const textures=[]
+  const units=gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)
+  const groups=samplers.map(({name,textures:descriptors})=>{
+    const info=take(name),target=targets.get(info.type)
+    shaderCheck(target && descriptors?.length===info.size && textures.length+info.size<=units,'Invalid sampler count or type for '+name)
+    const slots=Int32Array.from(descriptors,descriptor=>{
+      shaderCheck((descriptor.target??'2d')===target,'Wrong texture target for '+name)
+      return textures.push(acquireTexture(gl,scope,descriptor))-1
+    })
+    return {slots,loc:location(info.name)}
+  })
+  shaderCheck(!active.size,'Missing uniform '+[...active.keys()].join(', '))
+  const buffers=new Map()
+  shaderCheck(blocks.length===gl.getProgramParameter(program,gl.ACTIVE_UNIFORM_BLOCKS),'Expected a binding for each active uniform block')
+  for (const b of blocks) {
+    const index=gl.getUniformBlockIndex(program,b.name)
+    shaderCheck(index!==gl.INVALID_INDEX,'Unknown uniform block '+b.name)
+    const n=gl.getActiveUniformBlockParameter(program,index,gl.UNIFORM_BLOCK_DATA_SIZE)/4
+    const format={Ctor:Float32Array,n}
+    const data=shaderValues(b.data,format,b.name)
+    const buffer=scope.buffer()
+    gl.uniformBlockBinding(program,index,index)
+    const previous=gl.getParameter(gl.UNIFORM_BUFFER_BINDING)
+    try {
+      gl.bindBuffer(gl.UNIFORM_BUFFER,buffer)
+      gl.bufferData(gl.UNIFORM_BUFFER,data,gl.DYNAMIC_DRAW)
+    } finally { gl.bindBuffer(gl.UNIFORM_BUFFER,previous) }
+    buffers.set(b.name,{index,buffer,data,dirty:false,set(values) {
+      data.set(shaderValues(values,format,b.name))
+      b.data=Array.from(values)
+      this.dirty=true
+    }})
+  }
+  const clock=location('time'),pick=location('blood3dPick'),id=location('blood3dId')
+  return {
+    units:textures.length,blocks:blocks.length,
+    setUniform(name,values) {
+      shaderCheck(bindings.has(name),'Unknown uniform '+name)
+      bindings.get(name).set(values)
+    },
+    setBlock(name,values) {
+      shaderCheck(buffers.has(name),'Unknown uniform block '+name)
+      buffers.get(name).set(values)
+    },
+    bind(time,ids,identifier) {
+      gl.uniform1f(clock,time)
+      gl.uniform1i(pick,ids)
+      gl.uniform3fv(id,identifier)
+      for (const binding of bindings.values()) binding.bind(time)
+      for (const b of buffers.values()) {
+        gl.bindBufferBase(gl.UNIFORM_BUFFER,b.index,b.buffer)
+        if (b.dirty) {
+          gl.bufferSubData(gl.UNIFORM_BUFFER,0,b.data)
+          b.dirty=false
+        }
+      }
+      for (const {loc,slots} of groups) gl.uniform1iv(loc,slots)
+      textures.forEach((texture,i)=>texture.bind(i))
+    }
+  }
+}
+
+
 // A stream contains one scalar type. Attribute offsets, strides and update
 // ranges are scalar counts, converted to bytes only at the WebGL boundary.
 const geometryTypes = new Map([
@@ -3720,13 +3944,14 @@ function geometryBindings(gl, program, layout) {
   return bindings
 }
 
-export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading}={}) {
+export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code}={}) {
   const plan = geometryPlan(mesh)
   const {streams,layout,elements,indexType,vertices,instances,batches,length} = plan
   const gl = context(canvas)
   if (maps && shaders) throw Error('Choose built-in texture maps or a custom shader')
-  const mapping = !shaders && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
-  const source = shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
+  geometryCheck(!shader || (pass && !maps && !shaders && !shading),'shader requires a dedicated pass draw')
+  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
+  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
   const background = rgb(lighting?.background ?? 0x151728)
   const clear = maps?.output==='linear'
     ? background.map(c=>c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
@@ -3734,9 +3959,22 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
   const identifier = rgb(0x9e3779)
   const instanced = instances>1 || [...layout.values()].some(a=>a.divisor)
   let lastCamera, lastIds
-  const resources = createResources(gl, scope => {
-    const program = programFor(gl,source,scope,pass ? JSON.stringify([source.vertexShader,source.fragmentShader]) : undefined)
-    const attributes = geometryBindings(gl,program,layout)
+  function build(descriptor) {
+    // Snapshot mutable bindings per draw. Retain the same texture source
+    // objects so the resource pool can share immutable uploads.
+    const custom=descriptor && {...structuredClone({...descriptor,samplers:undefined}),samplers:descriptor.samplers}
+    return createResources(gl,scope=>initialize(scope,custom))
+  }
+  function initialize(scope,custom) {
+    let program,attributes,bindings
+    try {
+      const source = custom ? shaderSource(custom,layout) : builtin
+      program = programFor(gl,source,scope,pass ? JSON.stringify([source.vertexShader,source.fragmentShader]) : undefined)
+      attributes = geometryBindings(gl,program,layout)
+      if (custom) bindings=bindShader(gl,scope,program,custom)
+    } catch (error) {
+      throw custom ? shaderError(error,code,custom) : error
+    }
     const mapped = mapping?.build(gl,scope,program,background)
     const vao = scope.vertexArray()
     gl.bindVertexArray(vao)
@@ -3783,6 +4021,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     }
     function render(camera,ids,draw) {
       mapped?.bind(camera,draw,ids)
+      bindings?.bind(draw.time,ids,draw.identifier)
       if (draw) {
         const s = draw.state
         gl.uniformMatrix4fv(material.modelMatrix,false,draw.model)
@@ -3806,7 +4045,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
         const start = Math.max(batch.start,range.start)
         const count = Math.min(batch.start+batch.count,range.start+range.count)-start
         if (count<=0) continue
-        gl.uniform3fv(tint,ids ? (draw?.identifier??identifier) : batch.tint)
+        gl.uniform3fv(tint,ids && !bindings ? (draw?.identifier??identifier) : batch.tint)
         if (elements) {
           const offset = start*elements.BYTES_PER_ELEMENT
           if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,instances)
@@ -3818,14 +4057,19 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     // Pass submissions inherit the active viewport, scissor and framebuffer.
     // The list owns state isolation and restores the previous renderer.
     function submit(camera,ids,draw) {
+      const info=(draw.beforeDraw || draw.afterDraw) && {camera,renderer,time:draw.time,code:draw.code,
+        pass:draw.shadow?'shadow':ids?'id':'color'}
+      draw.beforeDraw?.(info)
       activate()
       draw.apply(gl,ids)
       render(camera,ids,draw)
+      draw.afterDraw?.(info)
     }
-    return {activate,render,submit,buffers,vao,mapped,redraw() {
+    return {activate,render,submit,buffers,vao,mapped,bindings,animated:!!custom?.animate,redraw() {
       if (lastCamera) renderer.draw(lastCamera,lastIds)
     }}
-  })
+  }
+  let resources=build(shader)
   function update(stream,start,values,index=false) {
     const owner = resources.current
     geometryCheck(stream && geometryInt(start) && start+values.length<=stream.data.length,
@@ -3847,6 +4091,17 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     get state() { return resources.state },
     get error() { return resources.error },
     get resources() { return resourceCounts(gl) },
+    get animated() { return resources.current.animated },
+    get shaderUnits() { return resources.current.bindings?.units??0 },
+    get shaderBlocks() { return resources.current.bindings?.blocks??0 },
+    setUniform(name,values) { resources.current.bindings.setUniform(name,values) },
+    setBlock(name,values) { resources.current.bindings.setBlock(name,values) },
+    replaceShader(descriptor) {
+      geometryCheck(shader && descriptor && resources.state==='ready','replace requires a live shader draw')
+      const next=build(descriptor)
+      resources.dispose()
+      resources=next
+    },
     submit(camera,ids,draw) {
       geometryCheck(pass,'submit requires a render pass')
       resources.current.submit(camera,ids,draw)
@@ -4820,7 +5075,7 @@ export function makeLightRig(gl,config,legacy) {
           for(const draw of draws) if(draw.cast_shadow) {
             // Reuse the mesh, alpha test and clipping path. Never sample the
             // active depth attachment or write an object code into the scene.
-            draw.renderer.submit(shadow,true,{...draw,apply(){
+            draw.renderer.submit(shadow,true,{...draw,shadow:true,apply(){
               gl.disable(gl.STENCIL_TEST)
               gl.disable(gl.POLYGON_OFFSET_FILL)
               gl.depthMask(true)
@@ -4955,7 +5210,7 @@ function applyDrawState(gl,ids) {
 
 // Capture once per list, including asymmetric stencil state. This lets the
 // previous renderer's program cache remain valid even when a pass throws.
-function scopedDrawState(gl,draw,units=2) {
+function scopedDrawState(gl,draw,units=2,blocks=0) {
   const read = key=>gl.getParameter(gl[key])
   const caps = [gl.DITHER,gl.DEPTH_TEST,gl.STENCIL_TEST,gl.BLEND,gl.CULL_FACE,gl.POLYGON_OFFSET_FILL,
     gl.SAMPLE_ALPHA_TO_COVERAGE,gl.SAMPLE_COVERAGE,gl.RASTERIZER_DISCARD]
@@ -4969,6 +5224,9 @@ function scopedDrawState(gl,draw,units=2) {
   const stencil=['STENCIL_','STENCIL_BACK_'].map(prefix=>
     ['WRITEMASK','FUNC','REF','VALUE_MASK','FAIL','PASS_DEPTH_FAIL','PASS_DEPTH_PASS'].map(k=>read(prefix+k)))
   const targets=[gl.TEXTURE_2D,gl.TEXTURE_CUBE_MAP,gl.TEXTURE_3D,gl.TEXTURE_2D_ARRAY]
+  const buffer=blocks && read('UNIFORM_BUFFER_BINDING')
+  const ranges=Array.from({length:blocks},(_,i)=>['BINDING','START','SIZE'].map(k=>
+    gl.getIndexedParameter(gl['UNIFORM_BUFFER_'+k],i)))
   const bindings=Array.from({length:units},(_,i)=>{
     gl.activeTexture(gl.TEXTURE0+i)
     const textures=['2D','CUBE_MAP','3D','2D_ARRAY'].map(k=>read('TEXTURE_BINDING_'+k))
@@ -5005,6 +5263,11 @@ function scopedDrawState(gl,draw,units=2) {
       gl.bindSampler(i,sampler)
     })
     gl.activeTexture(unit)
+    ranges.forEach(([handle,start,size],i)=>{
+      if (handle && size) gl.bindBufferRange(gl.UNIFORM_BUFFER,i,handle,start,size)
+      else gl.bindBufferBase(gl.UNIFORM_BUFFER,i,handle)
+    })
+    if (blocks) gl.bindBuffer(gl.UNIFORM_BUFFER,buffer)
   }
 }
 
@@ -5034,19 +5297,29 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
       passCheck(model.length===16 && model.every(Number.isFinite) && model[3]===0 &&
         model[7]===0 && model[11]===0 && model[15]===1,'affine model matrix')
       passCheck(!e.material || !(e.unlit || e.shaders || e.source!=null),'conflicting material settings')
-      const shading=(rig||e.material)&&!e.unlit&&!e.shaders ? lights.shading(e.material) : undefined
-      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,shaders:e.shaders,pass:true,shading})
-      draws.push({state,model,renderer,identifier:rgb(code),apply:applyDrawState,index:i,
+      passCheck(!e.shader || !(e.material || e.receive_shadow || e.source!=null),'conflicting shader settings')
+      const shading=(rig||e.material)&&!e.unlit&&!e.shaders&&!e.shader ? lights.shading(e.material) : undefined
+      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,
+        shaders:e.shaders,shader:e.shader,code,pass:true,shading})
+      draws.push({state,model,renderer,code,identifier:rgb(code),apply:applyDrawState,index:i,
+        beforeDraw:e.beforeDraw,afterDraw:e.afterDraw,
         cast_shadow:e.cast_shadow??false,receive_shadow:e.receive_shadow??false})
     }
   } catch (error) { dispose(); throw error }
   return {
     gl,draws,dispose,rig:lights?.rig,
     updateShadows() { lights?.invalidate() },
-    submit(camera,ids=false) {
+    submit(camera,ids=false,time=0) {
       passCheck(!disposed,'disposed draw list')
       if (gl.isContextLost()) return false
-      for (const d of draws) d.distance=passDepth(d,camera.view)
+      passCheck(Number.isFinite(time) && Number.isFinite(Math.fround(time)),'invalid time')
+      let textureUnits=units,blocks=0
+      for (const d of draws) {
+        d.time=time
+        d.distance=passDepth(d,camera.view)
+        textureUnits=Math.max(textureUnits,d.renderer.shaderUnits)
+        blocks=Math.max(blocks,d.renderer.shaderBlocks)
+      }
       const sorted=draws.slice().sort((a,b)=>{
         const ta=a.state.blend!=='none',tb=b.state.blend!=='none'
         return a.state.order-b.state.order || Number(ta)-Number(tb) ||
@@ -5055,7 +5328,7 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
       scopedDrawState(gl,()=>{
         if (!ids) lights?.before(camera,draws)
         for (const d of sorted) d.renderer.submit(camera,ids,d)
-      },units)
+      },textureUnits,blocks)
       return true
     }
   }
@@ -5089,7 +5362,10 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
           passCheck(Number.isInteger(d.source)&&d.source>=0&&d.source<passes.length-1,'expected a previous pass')
           maps={color:{texture:{renderTarget:passes[d.source].target}},output:'linear'}
         }
-        return {...d,unlit:d.unlit||d.source!=null,mesh:plan.geometry[d.geometry],maps}
+        const shader=d.shader && {...d.shader,samplers:(d.shader.samplers??[]).map(s=>({...s,
+          textures:s.textures.map(texture=>texture.images ? pageMaps({color:{texture}},loaded).color.texture : texture)
+        }))}
+        return {...d,shader,unlit:d.unlit||d.source!=null,mesh:plan.geometry[d.geometry],maps}
       })
       const rig=p.rig
       const environment=rig?.environment
@@ -5100,7 +5376,8 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
     passCheck(passes.length,'empty pass list')
   } catch (error) { dispose(); throw error }
   return {
-    gl,passes,dispose,
+    gl,passes,dispose,time:0,
+    get animated() { return passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
     get error() { return passes.find(e=>e.target.error)?.target.error },
     draw(camera,ids=false) {
       passCheck(!disposed,'disposed renderer')
@@ -5120,7 +5397,7 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
         const clear={color:[...rgb(pick ? 0 : p.background??lighting?.background??0x151728),1],depth:1}
         if (target.stencil) clear.stencil=0
         target.pass({clear,viewport:p.viewport?.length?p.viewport:undefined,
-          scissor:p.scissor?.length?p.scissor:undefined},()=>list.submit(p.clip_space?{view:passIdentity,projection:passIdentity}:camera,pick))
+          scissor:p.scissor?.length?p.scissor:undefined},()=>list.submit(p.clip_space?{view:passIdentity,projection:passIdentity}:camera,pick,this.time))
       }
       output.blit()
       return true
@@ -5129,6 +5406,357 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
 }
 
 extension.makePassRenderer = makePassRenderer"###
+}
+priv fn browser_product() -> str {
+    r###"// The host only collects input and manages browser resources. Camera,
+// projection, touch gestures and model edits are computed in Blood.
+export const controlModes = ['orbit','pan','dolly','map','drag','transform','first-person','fly','trackball','arcball','pointer-lock']
+const controlTransforms = ['rotate','translate','scale']
+const controlKeys = {forward:87,back:83,left:65,right:68,rise:32,fall:16,roll_left:81,roll_right:69}
+const controlIdentity = [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
+
+export function createControls(canvas,instance,options={}) {
+  const {camera,bindings={},pick,change,draw,fail,onInput} = options
+  const e = instance.exports, doc = canvas.ownerDocument, win = doc.defaultView
+  if (!e?.control_step) throw Error('Use a blood3d Wasm module with control_step')
+  function choice(name,values) {
+    const i = values.indexOf(name)
+    if (i<0) throw Error('Unknown control binding: '+name)
+    return i
+  }
+  const keys = Object.keys(controlKeys).map(key=>bindings[key]??controlKeys[key])
+  if (new Set(keys).size!==keys.length || keys.some(k=>!Number.isInteger(k)||k<1||k>65535)) {
+    throw Error('Use distinct keyboard codes from 1 to 65535')
+  }
+  const settings = [
+    choice(options.mode??'orbit',controlModes),choice(options.middle??'dolly',controlModes),
+    choice(options.secondary??'pan',controlModes),choice(options.transform??'rotate',controlTransforms),
+    options.speed??3,options.sensitivity??Math.PI,...keys
+  ]
+  const height = options.orthoHeight ?? options.ortho_height ?? 0
+  const initial = [...camera.eye,...camera.target,...camera.up,camera.fov_y,camera.near,camera.far,1,height,1,-1,...controlIdentity]
+  if (initial.length!==32 || height<0 || settings[4]<=0 || settings[5]<=0 ||
+      ![...initial,...settings].every(x=>Number.isFinite(x)&&Number.isFinite(Math.fround(x)))) {
+    throw Error('Invalid control camera or settings')
+  }
+
+  const bytes = 107*4
+  const ptr = e.blood_alloc(bytes,16)>>>0
+  if (!ptr) throw Error('Unable to allocate controls')
+  const memory = () => new Float32Array(e.memory.buffer,ptr,107)
+  const events = new AbortController(), captured = new Set()
+  const oldTouch = canvas.style.touchAction, oldTabIndex = canvas.getAttribute('tabindex')
+  if (canvas.tabIndex<0) canvas.tabIndex=0
+  canvas.style.touchAction = 'none'
+  let frame, selected = -1, disposed = false, observer, pending, last
+  let width=0,heightPx=0
+
+  function live() {
+    if (disposed) throw Error('Controls have been disposed')
+  }
+  function dimensions() {
+    return {width:Math.max(1,canvas.clientWidth),height:Math.max(1,canvas.clientHeight)}
+  }
+  // Event records match the player's Input ABI. The extra host commands
+  // represent wheel, raw relative motion and cancellation, respectively.
+  function input(event) {
+    live()
+    const {kind,x=0,y=0,pointerId=0,code=0,buttons=0,picked=-1,dt=0,time=0} = event
+    if (kind===13) { dispose(); return false }
+    const w=event.width??width, h=event.height??heightPx
+    const args=[kind,time,dt,x,y,w,h,picked,pointerId,code,buttons]
+    if (!Number.isInteger(kind)||kind<0||kind>16||!args.every(v=>Number.isFinite(v)&&Number.isFinite(Math.fround(v)))||
+        w<=0||h<=0||dt<0||!Number.isInteger(picked)||picked< -1||picked>0xffffff) throw Error('Invalid control event')
+    if (kind===2||kind===6) {
+      const model=event.matrix??controlIdentity
+      if (model.length!==16||!Array.from(model).every(v=>Number.isFinite(v)&&Number.isFinite(Math.fround(v)))) {
+        throw Error('Pick must supply a finite model matrix')
+      }
+      if (memory()[32]<0) memory().set(model,16)
+    }
+    if (kind===1) { width=w; heightPx=h }
+    memory().set(args,96)
+    const flags=e.control_step(ptr,107)
+    if (flags&4) throw Error('Invalid camera, gesture or model in control_step')
+    const s=memory()
+    if (flags&1) {
+      selected=s[15]
+      frame={view:s.slice(64,80),projection:s.slice(80,96),eye:s.slice(0,3),
+        target:s.slice(3,6),up:s.slice(6,9),zoom:s[14]}
+      if (flags&2) change?.(selected,s.slice(16,32))
+      draw?.(frame,selected)
+    }
+    onInput?.(event)
+    return !!(flags&1)
+  }
+  function stop() {
+    if (pending!==undefined) win.cancelAnimationFrame(pending)
+    pending=last=undefined
+    for (const id of captured) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+    captured.clear()
+  }
+  function cancel() { stop(); input({kind:16}) }
+  function unlock() {
+    if (doc.pointerLockElement===canvas) doc.exitPointerLock()
+  }
+  function dispose() {
+    if (disposed) return
+    disposed=true
+    events.abort()
+    observer?.disconnect()
+    stop()
+    unlock()
+    canvas.style.touchAction=oldTouch
+    if (oldTabIndex===null) canvas.removeAttribute('tabindex')
+    else canvas.setAttribute('tabindex',oldTabIndex)
+    e.blood_free(ptr,bytes)
+  }
+  function reset() {
+    live()
+    stop()
+    unlock()
+    const s=memory()
+    s.fill(0)
+    s.set(initial)
+    s.set(settings,40)
+    s[32]=s[35]=-1
+    input({kind:1,...dimensions()})
+  }
+  function setMode(mode) {
+    live()
+    const value=choice(mode,controlModes)
+    cancel()
+    unlock()
+    settings[0]=value
+    memory()[40]=value
+  }
+  function setTransform(transform) {
+    live()
+    settings[3]=choice(transform,controlTransforms)
+    memory()[43]=settings[3]
+  }
+  function dolly(factor) {
+    if (!(factor>0)) throw Error('Expected a positive dolly factor')
+    input({kind:14,x:factor})
+  }
+  function resize() {
+    const size=dimensions()
+    if (size.width!==width||size.height!==heightPx) input({kind:1,...size})
+  }
+  function error(err) {
+    dispose()
+    if (fail) fail(err)
+    else throw err
+  }
+  function guarded(fn) {
+    return event=>{
+      if (disposed) return
+      try { fn(event) } catch (err) { error(err) }
+    }
+  }
+  function listen(target,name,fn,options={}) {
+    target.addEventListener(name,guarded(fn),{...options,signal:events.signal})
+  }
+  function lockFailure(err) {
+    if (!disposed) options.lockError?.(err)
+  }
+  function pointer(event,k) {
+    const touch=event.pointerType==='touch', kind=k+(touch?4:0)
+    if (doc.pointerLockElement===canvas && !touch) return
+    const rect=canvas.getBoundingClientRect()
+    if (!rect.width||!rect.height) return
+    const x=(event.clientX-rect.left)/rect.width, y=(event.clientY-rect.top)/rect.height
+    const pointerId=event.pointerId
+    const record={kind,x,y,pointerId,code:event.button,buttons:event.buttons}
+    if (k===2) {
+      canvas.focus({preventScroll:true})
+      if (!touch&&controlModes[settings[0]]==='pointer-lock'&&event.button===0) {
+        if (!canvas.requestPointerLock) lockFailure(Error('Pointer lock unavailable'))
+        else {
+          try {
+            canvas.requestPointerLock()?.then(()=>{
+              if (disposed || controlModes[settings[0]]!=='pointer-lock') unlock()
+            },lockFailure)
+          } catch (err) { lockFailure(err) }
+        }
+      } else if (event.isTrusted&&canvas.setPointerCapture) {
+        canvas.setPointerCapture(pointerId)
+        captured.add(pointerId)
+      }
+      if (memory()[32]<0) {
+        const hit=pick?.(x,y,frame)
+        if (hit) {
+          record.picked=hit.index
+          if (hit.matrix) record.matrix=Array.from(hit.matrix)
+        }
+      }
+    } else if (k>=4) captured.delete(pointerId)
+    input(record)
+  }
+  const animate=guarded(now=>{
+    pending=undefined
+    if (last!==undefined) input({kind:0,dt:Math.min(.1,(now-last)*.001)})
+    last=now
+    if (!disposed && memory()[39]) pending=win.requestAnimationFrame(animate)
+    else last=undefined
+  })
+  function keyboard(event,kind) {
+    const code=event.keyCode
+    if (!keys.includes(code) && !(code>=37&&code<=40)) return
+    if (keys.includes(code)&&![6,7,10].includes(settings[0])) return
+    event.preventDefault()
+    input({kind,code})
+    if (memory()[39]&&pending===undefined) pending=win.requestAnimationFrame(animate)
+  }
+  try {
+    reset()
+    for (const [i,name] of ['pointerdown','pointermove','pointerup','pointercancel'].entries()) {
+      listen(canvas,name,event=>pointer(event,i+2))
+    }
+    listen(canvas,'lostpointercapture',e=>{if (captured.delete(e.pointerId)) input({kind:5,pointerId:e.pointerId})})
+    listen(canvas,'contextmenu',e=>e.preventDefault())
+    listen(canvas,'wheel',e=>{
+      e.preventDefault()
+      const unit=e.deltaMode===1?16:e.deltaMode===2?heightPx:1
+      dolly(Math.exp(Math.max(-4,Math.min(4,e.deltaY*unit*.001))))
+    },{passive:false})
+    listen(canvas,'keydown',e=>keyboard(e,10))
+    listen(canvas,'keyup',e=>keyboard(e,11))
+    listen(canvas,'blur',cancel)
+    listen(win,'blur',cancel)
+    listen(doc,'mousemove',event=>{
+      if (doc.pointerLockElement===canvas) input({kind:15,x:event.movementX/width,y:event.movementY/heightPx})
+    })
+    listen(doc,'pointerlockchange',cancel)
+    listen(doc,'pointerlockerror',()=>lockFailure(Error('Pointer lock denied')))
+    listen(win,'resize',resize)
+    if (win.ResizeObserver) {
+      observer=new win.ResizeObserver(guarded(resize))
+      observer.observe(canvas)
+    }
+  } catch (err) { dispose(); throw err }
+  return {input,setMode,setTransform,dolly,reset,dispose,
+    get selected() { return selected },
+    get frame() { return frame },
+    get disposed() { return disposed },
+    get mode() { return controlModes[settings[0]] }}
+}
+
+// Input and fitting run through the same Blood Wasm exports as standalone
+// controls and framed scenes. The browser owns the ID readback and toolbar.
+export function makeProductViewer(canvas,instance,{scene,payload,fail,pickIndex,draw,replace}) {
+  const {parts,finishes,title,selected,sensitivity,margin} = payload.product
+  const nav = document.querySelector('nav')
+  document.title = title
+  canvas.setAttribute('aria-label',title+'. Tap a part to select. Drag to orbit, scroll or pinch to zoom.')
+  const header = document.createElement('header')
+  header.style.cssText='position:fixed;left:5%;top:5%;pointer-events:none;text-shadow:0 1px 4px #0007'
+  const heading = document.createElement('strong')
+  heading.style.cssText='display:block;font-size:clamp(20px,3vw,32px);letter-spacing:-.035em;margin-bottom:4px'
+  heading.textContent = title
+  header.append(heading,'Tap a part · Drag to orbit · Pinch or scroll to zoom')
+  document.body.append(header)
+  const part = document.createElement('select'), finish = document.createElement('select')
+  part.id='part'
+  finish.id='finish'
+  part.setAttribute('aria-label','Selected part')
+  finish.setAttribute('aria-label','Material finish')
+  const focus = document.createElement('button')
+  focus.id='focus'
+  focus.textContent='Focus'
+  focus.title='Frame the selected part'
+  nav.prepend(part,finish,focus)
+  part.add(new Option('Select part',''))
+  for (const p of parts) part.add(new Option(p.name||p.id,p.id))
+  finish.add(new Option('Original',''))
+  for (const f of finishes) finish.add(new Option(f.name,f.name))
+  finish.hidden = !finishes.length
+
+  const changes = new Map()
+  let current, controls, tap
+  function select(id) {
+    current = parts.find(p=>p.id===id)
+    part.value = current?.id ?? ''
+    finish.disabled = focus.disabled = !current
+    finish.value = changes.get(current?.code)?.name ?? ''
+  }
+  function apply() {
+    const next = new Map(changes)
+    const choice = finishes.find(item=>item.name===finish.value)
+    if (choice) next.set(current.code,choice)
+    else next.delete(current.code)
+    // Always start with the imported draws. Shared geometry and the original
+    // maps survive switching either of two instances back to Original.
+    const pass = payload.passes[0]
+    const draws = pass.draws.map(d=>{
+      const f = next.get(d.code)
+      if (!f) return d
+      return {...d,unlit:false,material:f.material,maps:undefined,
+        state:{...d.state,base_color:f.color,opacity:1,ignore_alpha:true,alpha_test:0,blend:'none',depth_write:true}}
+    })
+    try {
+      replace({...payload,passes:[{...pass,draws}]})
+      changes.clear()
+      for (const [code,f] of next) changes.set(code,f)
+    } catch (error) {
+      select(current.id)
+      fail(error)
+    }
+  }
+  function onInput(e) {
+    if (e.kind===2 || e.kind===6) {
+      tap = !tap && !e.code ? e : undefined
+    } else if (tap) {
+      if (e.pointerId!==tap.pointerId || Math.hypot((e.x-tap.x)*canvas.clientWidth,(e.y-tap.y)*canvas.clientHeight)>5) {
+        tap = undefined
+      } else if (e.kind===4 || e.kind===8) {
+        select(parts[tap.picked]?.id)
+        tap = undefined
+      } else if (e.kind!==3 && e.kind!==7) tap = undefined
+    }
+  }
+  function start(camera) {
+    tap = undefined
+    controls?.dispose()
+    controls = createControls(canvas,instance,{
+      camera,sensitivity,fail,draw,onInput,
+      pick(u,v,frame) { return {index:pickIndex(u,v,frame)} }
+    })
+  }
+  function framePart() {
+    const {min,max} = current
+    const target = min.map((x,i)=>(x+max[i])/2)
+    const frame = controls.frame
+    const eye = target.map((x,i)=>x+frame.eye[i]-frame.target[i])
+    const camera = {...scene.camera,eye,target,up:frame.up,fit:{min,max,margin}}
+    const world = worldFromInstance(instance,{...scene,camera})
+    try {
+      const fitted = world.camera(canvas.width/canvas.height)
+      start({...camera,eye:fitted.eye})
+    } catch (error) { fail(error) }
+    finally { world.dispose() }
+  }
+  function reset() {
+    start(scene.camera)
+    // Preserve horizontal framing in narrow portrait viewports.
+    const aspect = canvas.width/canvas.height
+    if (aspect<scene.camera.aspect) controls.dolly(scene.camera.aspect/aspect)
+    select(selected)
+  }
+  part.onchange = () => select(part.value)
+  finish.onchange = apply
+  focus.onclick = framePart
+  reset()
+  return {
+    reset,dispose:()=>controls.dispose(),dolly:factor=>controls.dolly(factor),
+    input:event=>controls.input(event),
+    get frame() { return controls.frame },
+    get selected() { return part.value },
+    get finish() { return finish.value }
+  }
+}
+
+extension.makeProductViewer = makeProductViewer"###
 }
 priv fn browser_drawing() -> str {
     r###"// Instance attributes hold world-space positions. Strip corners expand in CSS

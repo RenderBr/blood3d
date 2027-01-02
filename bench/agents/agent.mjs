@@ -28,19 +28,24 @@ export function briefing(task, start, mode) {
 }
 
 export async function submit(dir, prompt, starter, sizes) {
+  return submitPacket(dir,prompt,sizes.map(size=>[size,join(starter,size,'color.png')]),budget,starter)
+}
+
+export async function submitPacket(dir,prompt,images,limits,starter) {
   const cwd = mkdtempSync(join(tmpdir(), 'blood-web3d-'))
   writeFileSync(join(dir,'prompt.txt'), prompt)
-  copyFileSync(join(starter,'scene.blood'), join(cwd,'scene.blood'))
+  if(starter) copyFileSync(join(starter,'scene.blood'), join(cwd,'scene.blood'))
   save(join(cwd,'reply.json'), schema)
   const args = ['exec','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--json',
-    '--model',budget.model,'-c','model_reasoning_effort="' + budget.reasoning + '"',
+    '--model',limits.model,'-c','model_reasoning_effort="' + limits.reasoning + '"',
     '-c','features.shell_tool=false','--output-schema','reply.json']
-  for (const size of sizes) {
-    copyFileSync(join(starter,size,'color.png'),join(cwd,size+'.png'))
+  if(!starter) args.push('--ignore-user-config','-c','web_search="disabled"')
+  for (const [size,file] of images) {
+    copyFileSync(file,join(cwd,size+'.png'))
     args.push('--image',size+'.png')
   }
   const before = performance.now()
-  const child = spawn('codex',[...args,'-'], { cwd, windowsHide: true, timeout: budget.seconds * 1000 })
+  const child = spawn('codex',[...args,'-'], { cwd, windowsHide: true, timeout: limits.seconds * 1000 })
   let stdout = '', stderr = ''
   child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })

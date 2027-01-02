@@ -1,6 +1,6 @@
 # Build the local development version in an isolated Blood workspace.
 param(
-    [ValidateSet('interactive', 'custom-geometry', 'assets', 'procedural', 'drawing', 'text', 'textures', 'controls', 'gltf', 'passes', 'lighting', 'materials')]
+    [ValidateSet('interactive', 'custom-geometry', 'assets', 'procedural', 'drawing', 'text', 'textures', 'controls', 'gltf', 'passes', 'lighting', 'materials', 'product', 'shaders')]
     [string]$Example = 'interactive'
 )
 $ErrorActionPreference = 'Stop'
@@ -27,7 +27,7 @@ try {
     } else {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "$Example/main.blood") -Destination . -Force
     }
-    if ($Example -eq 'gltf') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'gltf/assets/camera.glb') -Destination . -Force }
+    if ($Example -in 'gltf','product') { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'gltf/assets/camera.glb') -Destination . -Force }
     if ($Example -eq 'assets') { New-Item -ItemType Directory -Force -Path 'assets' | Out-Null }
     blood run --offline --frozen
     if ($LASTEXITCODE) { throw "Could not export $Example" }

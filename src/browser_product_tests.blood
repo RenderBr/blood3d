@@ -1,0 +1,38 @@
+namespace blood3d
+
+test "product map bindings preserve linear data, sRGB colors and UV transforms" {
+    let m = GltfModel { path: "model.gltf" }
+    let root = std.json.Value.parse(r#"{"textures":[{"source":0}],"materials":[{
+        "pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicRoughnessTexture":{"index":0}},
+        "normalTexture":{"index":0,"scale":0.7},"occlusionTexture":{"index":0,"strength":0.4},
+        "emissiveTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{"rotation":0.65}}}
+    }]}"#)?
+    m.images.push(GltfImage { id:"image", name:"", extras:"null", mime_type:"image/png", uri:"", data:[] })
+    gltf_materials(root,"model.gltf",GltfSource {},[],mut m)?
+    let draw = PassDraw { geometry:0, code:1 }
+    let images: Set<str> = Set.new()
+    bind_surface(m,m.materials[0],mut draw,mut images)?
+    assert images.len() == 1
+    let maps = draw.maps ?? TextureMaps {}
+    let surface = draw.material ?? SurfaceMaterial {}
+    assert surface.normal_scale == 0.7 && surface.occlusion_strength == 0.4
+    assert maps.normal.is_some() && maps.occlusion.is_some() && maps.metallic_roughness.is_some()
+    assert maps.color.is_some() && maps.emissive.is_some()
+    if maps.normal is .Some(t) { assert t.texture.color_space == "linear" }
+    if maps.occlusion is .Some(t) { assert t.texture.color_space == "linear" }
+    if maps.metallic_roughness is .Some(t) { assert t.texture.color_space == "linear" }
+    if maps.color is .Some(t) { assert t.texture.color_space == "srgb" }
+    if maps.emissive is .Some(t) {
+        assert t.texture.color_space == "srgb" && t.uv == "uv1" && t.rotation == 0.65 && t.gltf_transform
+    }
+}
+
+test "product rejects invalid finishes and empty models" {
+    let model = GltfModel { path: "camera.glb" }
+    let viewer = ProductViewer { rig: LightRig {}, finishes: [ProductFinish { name:"Original", color:[1.0,0.0,0.0] }] }
+    let result = try product_html(move model,Camera {},move viewer)
+    assert result.err() is .Some(e) && e.code == "product.finish"
+    let empty = GltfModel { path: "empty.glb" }
+    let missing = try product_html(move empty,Camera {},ProductViewer { rig: LightRig {} })
+    assert missing.err() is .Some(e) && e.code == "product.selection"
+}

@@ -1,0 +1,40 @@
+namespace blood3d
+
+@derive(std.Json)
+priv struct Pair {
+    object: str
+    reference: str
+}
+
+@derive(std.Json)
+priv struct Request {
+    time: Option<f32>
+    pairs: Vec<Pair>
+}
+
+@derive(std.Json)
+priv struct Sample {
+    report: Report
+    relations: Vec<Option<BoundsRelation>>
+}
+
+priv fn measure_pair(objects: Vec<ObjectInfo>, ids: Map<str,u64>, pair: Pair) -> Option<BoundsRelation> {
+    let .Some(i) = ids.lookup(pair.object) else { return .None }
+    let .Some(j) = ids.lookup(pair.reference) else { return .None }
+    let .Some(a) = objects[i].bounds else { return .None }
+    let .Some(b) = objects[j].bounds else { return .None }
+    bounds_relation(a, b)
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+    let request: Request = std.json.decode(input)?
+    let report = resolve(assertion_scene(request.time))
+    let ids: Map<str,u64> = Map.new()
+    for i in 0..report.objects.len() { ids.insert(report.objects[i].id.clone(), i) }
+    let relations: Vec<Option<BoundsRelation>> = []
+    for pair in request.pairs {
+        relations.push(measure_pair(report.objects, ids, pair))
+    }
+    std.sys.Stdio.write_out(std.json.encode(Sample { report: move report, relations: move relations }))?
+}
