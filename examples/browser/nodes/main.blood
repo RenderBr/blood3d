@@ -1,0 +1,81 @@
+namespace gallery
+
+// Compose flowing interference bands from typed expressions, without shader text.
+fn tide() -> blood3d.NodeGraph {
+    let pulse=blood3d.NodeBody {}
+    let phase=pulse.op("arg")
+    let wave=pulse.op("sin",[phase])
+    let half=pulse.number(0.5)
+    let amp=pulse.op("mul",[wave,half])
+    let _=pulse.op("add",[amp,half])
+
+    let b=blood3d.NodeBody {}
+    let uv=b.op("uv")
+    let t=b.op("time")
+    let c=b.op("control")
+    let one=b.number(1.0)
+    let two=b.number(2.0)
+    let mid=b.literal([0.5,0.5])
+    let p=b.op("sub",[uv,mid])
+    let scale=b.literal([3.0,2.0])
+    let q=b.op("mul",[p,scale])
+    let speed=b.number(0.37)
+    let clock=b.op("mul",[t,speed])
+    let amount=b.op("add",[one,c])
+    // Rotate and bend the field at four independent spatial scales.
+    for i in 0..4 {
+        let rate=b.number(i.to_f32()*0.49+0.85)
+        let k=b.number(1.7+i.to_f32()*1.45)
+        let size=b.number(0.56/(1.0+i.to_f32()*1.55))
+        let shift=b.op("mul",[clock,rate])
+        let lane=b.op("vec2",[shift])
+        let v=b.op("mul",[q,k])
+        let offset=b.op("add",[v,lane])
+        let dx=b.op("y",[offset])
+        let dy=b.op("x",[offset])
+        let sx=b.op("sin",[dx])
+        let sy=b.op("cos",[dy])
+        let warp=b.op("vec2",[sx,sy])
+        let bend=b.op("mul",[size,amount])
+        let delta=b.op("mul",[warp,bend])
+        q=b.op("add",[q,delta])
+    }
+    let x=b.op("x",[q])
+    let y=b.op("y",[q])
+    let freq=b.number(7.0)
+    let drift=b.op("add",[x,clock])
+    let base=b.op("sin",[drift])
+    let field=b.op("add",[base,y])
+    let bands=b.op("mul",[field,freq])
+    let silk=b.call(0,bands)
+    let punch=b.number(3.0)
+    let glow=b.op("pow",[silk,punch])
+    let ink=b.literal([0.022,0.03,0.098])
+    let blue=b.literal([0.025,0.32,0.77])
+    let aqua=b.literal([0.18,0.98,0.96])
+    let sunset=b.literal([1.0,0.22,0.14])
+    let rose=b.literal([1.0,0.84,0.53])
+    let horizon=b.op("mul",[x,two])
+    let tint=b.call(0,horizon)
+    let hue=b.op("mix",[blue,sunset,tint])
+    let light=b.op("mix",[aqua,rose,tint])
+    let baseColor=b.op("mix",[ink,hue,silk])
+    let vivid=b.op("mix",[baseColor,light,glow])
+    let detail=b.number(38.0)
+    let thread=b.op("mul",[field,detail])
+    let glint=b.call(0,thread)
+    let tight=b.number(6.0)
+    let line=b.op("pow",[glint,tight])
+    let edge=b.number(0.35)
+    let highlight=b.op("mul",[line,edge])
+    let depth=b.op("length",[p])
+    let level=b.op("sub",[one,depth])
+    let shaded=b.op("mul",[vivid,level])
+    let rgb=b.op("mix",[shaded,light,highlight])
+    let _=b.op("vec4",[rgb,one])
+    blood3d.NodeGraph {stage:"fragment",functions:[blood3d.NodeFunction {width:1,body:move pulse}],body:move b}
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    std.sys.write_text("scene.html",blood3d.node_html(tide())?)?
+}

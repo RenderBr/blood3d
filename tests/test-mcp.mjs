@@ -18,7 +18,7 @@ async function check(flags,test) {
   try {
     await client.connect(transport)
     const {tools}=await client.listTools()
-    assert.deepEqual(tools.map(t=>t.name),['inspect','query','validate','render','diff','profile','create','edit','repair'].map(k=>'scene.'+k))
+    assert.deepEqual(tools.map(t=>t.name),['inspect','query','validate','render','diff','profile','optimize','create','edit','repair'].map(k=>'scene.'+k))
     const call=async (key,args=base,fail=false)=>{
       const r=await client.callTool({name:'scene.'+key,arguments:args},undefined,{timeout:240000})
       const data=JSON.parse(r.content[0].text)
@@ -49,7 +49,7 @@ const edit={...base,edits:[{id:'ball',field:'color',value:0x334477}]}
 await check(['--trust'],async(call,tools)=>{
   assert(tools.every(t=>t.annotations.readOnlyHint))
   for(const [name,args] of [['repair',{...repair,apply:true}],['edit',{...edit,apply:true}],
-    ['create',{...create,apply:true}],['render',{...base,save:true}],['query',{...base,saveSnapshot:true}]]) {
+    ['create',{...create,apply:true}],['optimize',{...base,save:true,fps:30}],['render',{...base,save:true}],['query',{...base,saveSnapshot:true}]]) {
     error(await call(name,args,true),'mcp.read_only')
   }
   for(const path of ['../examples','C:/outside','/absolute','bad\\path','x:stream','prn','a/..']) {
@@ -92,7 +92,10 @@ await check(['--trust','--write'],async call=>{
   error(await call('repair',apply,true),'mcp.stale')
   after=(await call('query',{...base,saveSnapshot:true})).snapshot.path
   const render={...base,pose:'front',requireVisible:['ball','pedestal'],width:240,height:180}
-  const saved=await call('render',{...render,save:true})
+  const plan=await call('optimize',{...base,save:true,poses:['front'],sizes:['240x180'],fps:1,samples:4})
+  assert(plan.optimization.choice.met)
+  assert(!plan.optimization.candidates[0].rows)
+  const saved=await call('render',{...render,save:true,plan:plan.plan_file})
   assert(saved.pixels.every(o=>o.pixels>0))
   assert(saved.artifacts.includes(saved.artifacts[0].replace('manifest.json','color.png')))
   for(const file of saved.artifacts) assert(readFileSync(join(root,file)).length)

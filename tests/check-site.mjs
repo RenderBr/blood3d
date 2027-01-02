@@ -8,7 +8,7 @@ export async function checkSite(page, url) {
   page.setDefaultTimeout(60000)
   await page.goto(url)
   await page.waitForSelector('.card')
-  assert.equal(await page.locator('.card').count(),23)
+  assert.equal(await page.locator('.card').count(),26)
   await page.fill('input[type=search]','camera')
   await page.click('.card[href="?demo=gltf"]')
   await page.frameLocator('iframe').locator('body[data-frame=ready]').waitFor()
@@ -90,7 +90,7 @@ export async function checkSite(page, url) {
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  for(const key of ['math','graph','agents']) {
+  for(const key of ['math','graph','agents','instances']) {
     await page.click('.suite a[href="#'+key+'"]')
     await page.locator('#extra .bar').first().waitFor()
   }

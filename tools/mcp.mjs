@@ -46,11 +46,17 @@ function catalogue({trust,write}) {
     {folder,assertions:text})
   add('render','Render source with WebGL2. Return PNG content or save a new capture directory with save=true.',
     {folder,id:text,...view,passes:list(choice('color','id','normal','depth','material','shadow','motion'),7),
-      requireVisible:list(text),save:bool},['folder'],true)
+      requireVisible:list(text),plan:text,save:bool},['folder'],true)
   add('diff','Compare saved workspace snapshots by stable ID. Reads JSON only.',
     {before:text,after:text,protect:list(text),...page},['before','after'],false,false)
   add('profile','Profile repeated exact color draws at a fixed view. Timings include CPU submission and synchronous readback. GPU timers unsupported.',
     {folder,...view,samples:integer(3,120)})
+  add('optimize','Measure renderer options across fixed views. Set frame_ms or fps and/or buffer_bytes. save=true writes an optional plan for scene.render.',
+    {folder,frame_ms:{type:'number',exclusiveMinimum:0},fps:{type:'number',exclusiveMinimum:0},
+      buffer_bytes:integer(1,Number.MAX_SAFE_INTEGER),metric:choice('sync','cpu','gpu'),samples:integer(3,240),
+      max_error:integer(0,255),poses:list(pose,4),times:list({type:'number',minimum:0},16),
+      sizes:list({type:'string',pattern:'^[1-9][0-9]{0,3}x[1-9][0-9]{0,3}$'},8),
+      assertions:text,save:bool},['folder'],true)
   add('create','Preview or create a new scene directory from a bundled template. Existing directories and arbitrary code are unsupported.',
     {folder,template:choice('framed','pedestal','shelf'),apply,revision:choice('absent')},['folder','template'],true,false)
   add('edit','Preview local transforms, lighting or materials. Apply with both revisions to save a session overlay. Geometry and topology edits are unsupported.',

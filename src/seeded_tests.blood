@@ -1,0 +1,41 @@
+namespace blood3d
+
+test "seeded assets validate dimensions, colors, time and IDs" {
+    let spec = AssetSeed { id:"reef" }
+    assert (try palm_tree(spec,0.0)).err() is .Some(e) && e.code=="asset.range"
+    assert (try ocean(spec,22.0,-1.0)).err() is .Some(e) && e.object=="reef"
+    assert (try sky(AssetSeed { id:"", quality:0 })).err() is .Some(e) && e.code=="asset.id"
+    assert (try street_lamp(AssetSeed { id:"lamp", speed:-1.0 })).is_err()
+    assert (try sandbar(AssetSeed { id:"key", primary:.Some(0x1000000) })).err() is .Some(e) && e.code=="asset.color"
+    assert (try palm_tree(AssetSeed { id:"tree", quality:3 })).err() is .Some(e) && e.code=="asset.quality"
+    let sea = ocean(AssetSeed { id:"sea", quality:0, speed:0.0 },10.0,0.12)?
+    assert sea.water_y(1.0,0.0,0.0)?==sea.water_y(1.0,0.0,7.0)?
+    assert (try sea.water_y(6.0,0.0,1.0)).is_err()
+    assert (try sea.water_y(0.0,0.0,-1.0)).is_err()
+    assert (try sea.info.anchor("missing")).is_err()
+    assert (try seeded_plan([palm_tree(spec)?,palm_tree(spec)?])).err() is .Some(e) && e.code=="asset.code"
+}
+
+test "asset quality preserves anchors and part IDs while increasing geometry" {
+    let p = Point3 { x:3.0,y:0.2,z:-1.0 }
+    let key = AssetSeed { id:"tree", origin:p, seed:786, quality:0 }
+    let low = palm_tree(key)?
+    let same = palm_tree(key)?
+    assert std.json.encode(low.geometry)==std.json.encode(same.geometry)
+    assert low.info.anchor("origin")?==p
+    key.quality = 2
+    let high = palm_tree(key)?
+    assert low.info.anchor("crown")?==high.info.anchor("crown")?
+    assert low.info.triangles<high.info.triangles
+    assert high.info.bytes==high.info.vertices*32+high.info.triangles*12
+    for i in 0..high.info.parts.len() {
+        assert low.info.parts[i].id==high.info.parts[i].id
+        assert low.info.parts[i].code==high.info.parts[i].code
+        let box = high.geometry[i].bounds()?
+        assert box.max.y<=high.info.bounds.max[1] && box.min.x>=high.info.bounds.min[0]
+    }
+    key.seed = 787
+    let other = palm_tree(key)?
+    assert other.info.parts[0].code==high.info.parts[0].code
+    assert other.info.anchor("crown")?!=high.info.anchor("crown")?
+}

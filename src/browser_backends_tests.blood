@@ -1,0 +1,17 @@
+namespace blood3d
+
+test "backend export validates explicit selection, samples and inert scene JSON" {
+    let bad = try backend_html(Scene { nodes: [] },BackendOptions { backend: "vulkan" })
+    assert bad.err() is .Some(d) && d.code == "backend.name"
+    let samples = try backend_html(Scene { nodes: [] },BackendOptions { samples: 3 })
+    assert samples.err() is .Some(d) && d.code == "backend.samples"
+    let scene = Scene { nodes: [Node { id: "</script>__BACKENDS__", shape: .Box }] }
+    let .Ok(page) = try backend_html(move scene,BackendOptions { samples: 4 }) else {
+        assert false
+        return
+    }
+    assert page.contains(r"\u003c/script>__BACKENDS__")
+    assert page.contains("function createBackend")
+    assert !page.contains("__BACKEND_SCENE__")
+    assert !page.contains("__WASM__")
+}

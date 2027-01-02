@@ -458,6 +458,19 @@ export function makeRenderer(canvas, world, draws = drawsFor(world.scene)) {
     get selectRanges() { return resources.current.select },
     vertexPacking:world.vertexPackingStats,
     get stats() { return resources.current.stats },
+    // Estimate standalone scene buffer ownership, even when the context shares
+    // immutable meshes with another renderer. Lazy fast tiers count after use.
+    get bufferBytes() {
+      const data=new Set()
+      for (const mesh of world.geometry.values()) {data.add(mesh.vertices);data.add(mesh.indices)}
+      for (const d of world.commands??[]) if(d.count>1) {
+        data.add(d.instances)
+        if(d.materials) data.add(d.materials)
+      }
+      let bytes=resources.current.fastBytes
+      for(const buffer of data) bytes+=buffer.byteLength
+      return bytes
+    },
     get depthPrepass() { return resources.current.depthPrepass },
     get fast() { return resources.current.fast },
     get meshCount() { return resources.current.meshCount },
@@ -806,7 +819,7 @@ function buildRenderer(gl, world, draws, scope, edits) {
     if (culling) gl.disable(gl.CULL_FACE)
     if (active !== program) gl.useProgram(program)
   }
-  return { activate, stats, select, fast:!!fast, draw, meshCount:meshes.size, depthPrepass:depth?.info }
+  return { activate, stats, select, fast:!!fast, get fastBytes(){return fast?.allocatedBytes??0}, draw, meshCount:meshes.size, depthPrepass:depth?.info }
 }
 
 // Opt-in for opaque merged surfaces. Every candidate is an original triangle.

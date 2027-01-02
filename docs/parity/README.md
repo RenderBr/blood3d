@@ -54,6 +54,8 @@ Review the installed version, both manifests and the reference constant together
 | animation | `npm run test:animation` | Sampled tracks, blending and browser playback |
 | rigs | `npm run test:rigs` | glTF skeletons, blended animation and morph targets |
 | instances | `npm run test:instances` | Instanced geometry, culling, picking and level transitions |
+| backends | `npm run test:backends` | Renderer selection, readback, shared scene fixtures and recovery. Hardware requires `-- --chrome --require-hardware`. |
+| nodes | `npm run test:nodes` | Typed shader programs, material and filter references, compute dispatch on supported devices |
 | shaders | `npm run test:shaders` | GLSL inputs, shader variants, cache invalidation and disposal |
 | materials | `npm run test:materials` | Shading, texture channels, optical effects and paired r188 sphere renders |
 | examples | `npm run test:examples` | Public Blood demos and hosted versus embedded output |

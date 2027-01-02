@@ -9,6 +9,9 @@ const icons = {
 }
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="${name==='play'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const demos = [
+  ['island','Coral Key','Scenes','Watch the tide wash around a palm-covered sandbar built from seeded Blood assets.'],
+  ['nodes','Chromatic tide','Rendering','Adjust a procedural material built from typed shader nodes and watch the color field evolve.'],
+  ['backends','Crystal relay','Rendering','Orbit the sculpture and switch between WebGPU and WebGL2 on your device.'],
   ['rigs','Pocket puppet','Interaction','Watch two animation clips blend as a glTF puppet moves and changes expression.'],
   ['instances','Camera carousel','Assets','Pick a camera and switch detail levels across a collection of instanced glTF models.'],
   ['post','Neon garden','Rendering','Explore a sequence of screen-space effects applied to a luminous garden.'],

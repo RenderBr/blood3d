@@ -71,6 +71,8 @@ Use [compact queries and revision diffs](queries.md) for large scenes. Save two 
 | `session examples/shelf` | Start a local editor with revision checks, undo and rollback. |
 | `validate examples/framed --json` | Run support and framing assertions for the authored scene. |
 | `render examples/framed --size 480x960 --pose quarter --passes color,id --require-visible orb --out out/portrait --json` | Capture a portrait view and require visible pixels. |
+| `optimize examples/framed --fps 60 --max-error 0 --out out/plan.json --json` | Compare [renderer plans](optimizer.md) with exact colors and picking IDs. |
+| `render examples/framed --plan out/plan.json --out out/planned --json` | Recheck the plan and capture the matching view. Omit `--plan` to restore the original. |
 | `preview examples/framed` | Start the interactive viewer. Use its renderer buttons to compare the same view. |
 
 Run `--help` for flags. JSON commands write a single [versioned response](schemas/report-v1.json). Exit 0 means success, 1 means a scene or assertion failure, and 2 means input, compilation or runtime failure. Render and validate check separate conditions. A successful capture alone does not establish correct support.

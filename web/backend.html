@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>blood3d · Rendering backends</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#111023;color:#f7f8ff;font:14px system-ui,sans-serif}
+canvas {display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+canvas:active {cursor:grabbing}
+nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#131423ee;
+  border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
+nav {bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:3px;width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
+output {top:12px;width:max-content;max-width:95%;padding:10px 15px;overflow-wrap:anywhere}
+select,button {font:inherit;background:none;color:inherit;border:0;min-height:38px;border-radius:9px;padding:0 10px;cursor:pointer}
+select {color-scheme:dark;background:#303248}
+button:hover {background:#ffffff20}
+button[aria-pressed=true] {background:#ece9ff;color:#18182a}
+:focus-visible {outline:2px solid #bcafff;outline-offset:-2px}
+@media(max-width:480px){body{font-size:12px} select,button{padding:0 6px}}
+</style>
+<canvas tabindex="0" aria-label="3D scene. Drag to orbit."></canvas>
+<output>Preparing renderer…</output>
+<nav>
+  <select id="backend" aria-label="Rendering backend"><option value="auto">Automatic</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select>
+  <button id="orbit" aria-pressed="false">Orbit</button>
+  <button id="ids" aria-pressed="false">IDs</button>
+  <button id="profile">Profile</button>
+  <button id="reset">Reset</button>
+</nav>
+<script type="application/json" id="scene">__BACKEND_SCENE__</script>
+<script type="module">
+__ENGINE__
+__BACKENDS__
+async function mountBackend() {
+  const [scene,settings]=JSON.parse(document.querySelector('#scene').textContent)
+  const module=await WebAssembly.instantiate(Uint8Array.from(atob('__WASM__'),c=>c.charCodeAt(0)))
+  const world=worldFromInstance(module.instance,scene)
+  const draws=drawsFor(scene)
+  const output=document.querySelector('output')
+  const button=id=>document.getElementById(id)
+  const choices=button('backend')
+  let canvas=document.querySelector('canvas'),current,previous,last,request=0
+  let orbit=settings.orbit,ids=false,busy=false
+  const pose=[0,0,1]
+  const status=()=>current.kind==='webgpu'?'WebGPU':'WebGL2'+(current.capabilities.fallback?' · '+current.capabilities.fallback:'')
+  const pressed=(id,value)=>button(id).setAttribute('aria-pressed',String(value))
+  function size(el) {
+    const scale=Math.min(devicePixelRatio,1.5,4096/Math.max(innerWidth,innerHeight,1))
+    el.width=Math.max(1,Math.round(innerWidth*scale))
+    el.height=Math.max(1,Math.round(innerHeight*scale))
+  }
+  function lock(value) {
+    busy=value
+    for(const item of document.querySelectorAll('button,select'))item.disabled=busy
+    if(value) {cancelAnimationFrame(request);last=null}
+  }
+  function frame() {return world.camera(canvas.width/canvas.height,pose)}
+  function draw() {
+    if(busy||current?.state!=='ready')return
+    current.draw(frame(),{ids})
+  }
+  function tick(now) {
+    if(last && previous==null)pose[0]+=Math.min(.1,(now-last)/1000)*.24
+    last=now
+    draw()
+    if(orbit&&!busy&&current?.state==='ready')request=requestAnimationFrame(tick)
+  }
+  function spin() {
+    cancelAnimationFrame(request)
+    pressed('orbit',orbit)
+    if(orbit)request=requestAnimationFrame(tick)
+    last=null
+  }
+  function controls(el) {
+    el.onpointerdown=e=>{previous=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)}
+    el.onlostpointercapture=()=>previous=null
+    el.onpointermove=e=>{
+      if(!previous||!el.hasPointerCapture(e.pointerId))return
+      pose[0]-=(e.clientX-previous[0])*.009
+      pose[1]=Math.max(-1.3,Math.min(1.3,pose[1]+(e.clientY-previous[1])*.009))
+      previous=[e.clientX,e.clientY]
+      draw()
+    }
+    el.onwheel=e=>{
+      e.preventDefault()
+      pose[2]=Math.max(.3,Math.min(3,pose[2]*Math.exp(e.deltaY*.001)))
+      draw()
+    }
+    el.onkeydown=e=>{
+      const dir=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].indexOf(e.key)
+      if(dir<0)return
+      e.preventDefault()
+      pose[dir>>1]+=(dir%2?1:-1)*.1
+      draw()
+    }
+  }
+  let selected=settings.backend
+  async function activate(recover=false) {
+    lock(true)
+    document.body.dataset.frame='loading'
+    const next=canvas.cloneNode(false)
+    size(next)
+    let candidate
+    try {
+      const options={canvas:next,backend:choices.value,samples:settings.samples,onLost:reason=>{
+        if(current!==candidate)return
+        output.textContent='Recovering · '+reason
+        if(!busy)activate(true)
+      }}
+      if(recover)candidate=await current.recover(options)
+      else {
+        candidate=await createBackend(options)
+        await candidate.prepare(world,draws)
+      }
+      candidate.draw(world.camera(next.width/next.height,pose),{ids})
+      current?.dispose()
+      current=candidate
+      canvas.replaceWith(next)
+      canvas=next
+      controls(canvas)
+      selected=choices.value
+      output.textContent=status()+' · '+settings.samples+'×'
+      document.body.dataset.backend=current.kind
+      document.body.dataset.frame='ready'
+    } catch(error) {
+      candidate?.dispose()
+      const retained=current?.state==='ready'
+      if(retained)choices.value=selected
+      document.body.dataset.frame=retained?'ready':'error'
+      output.textContent=error.message+(retained?' · Kept '+status():' · Choose another backend.')
+    } finally {lock(false);spin()}
+  }
+  choices.value=selected
+  choices.onchange=()=>activate()
+  button('orbit').onclick=()=>{orbit=!orbit;spin()}
+  button('ids').onclick=()=>{ids=!ids;pressed('ids',ids);draw()}
+  button('reset').onclick=()=>{pose.splice(0,3,0,0,1);draw()}
+  button('profile').onclick=async()=>{
+    if(current?.state!=='ready')return
+    lock(true)
+    try {
+      const r=await current.profile(frame())
+      output.textContent=status()+' · Color · CPU '+r.submission_ms.toFixed(2)+' ms · GPU '+
+        (r.gpu_ms==null?'unavailable':r.gpu_ms.toFixed(2)+' ms')+' · Readback included '+r.synchronized_ms.toFixed(2)+' ms'
+    } catch(error){output.textContent=error.message}
+    finally {
+      lock(false)
+      if(current.state==='lost'||current.state==='restorable')activate(true)
+      else {draw();spin()}
+    }
+  }
+  window.addEventListener('resize',()=>{size(canvas);draw()})
+  window.addEventListener('pagehide',e=>{if(!e.persisted){lock(true);current?.dispose();world.dispose()}})
+  window.blood3dBackend={get renderer(){return current}}
+  await activate()
+}
+mountBackend().catch(error=>{
+  document.body.dataset.frame='error'
+  document.querySelector('output').textContent=error.message
+})
+</script>
+</html>

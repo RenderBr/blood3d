@@ -450,7 +450,7 @@ three/webgpu#ArrayNode		#24	missing	missing	-	-
 three/webgpu#AssignNode		#24	missing	missing	-	-
 three/webgpu#AtomicFunctionNode		#24	missing	missing	-	-
 three/webgpu#AttributeNode		#24	missing	missing	-	-
-three/webgpu#Backend		#23	missing	missing	-	-
+three/webgpu#Backend		#23	missing	experimental	Asynchronous Blood scene backend selection, explicit overrides and loss recovery	backends
 three/webgpu#BarrierNode		#24	missing	missing	-	-
 three/webgpu#BasicEnvironmentNode		#24	missing	missing	-	-
 three/webgpu#BasicLightMapNode		#24	missing	missing	-	-
@@ -470,8 +470,8 @@ three/webgpu#ClippingNode		#24	missing	missing	-	-
 three/webgpu#CodeNode		#24	missing	missing	-	-
 three/webgpu#ColorSpaceNode		#24	missing	missing	-	-
 three/webgpu#ComputeBuiltinNode		#24	missing	missing	-	-
-three/webgpu#ComputeNode		#24	missing	missing	-	-
-three/webgpu#ConditionalNode		#24	missing	missing	-	-
+three/webgpu#ComputeNode		#24	missing	experimental	WebGPU storage dispatch with readback and rendering	nodes
+three/webgpu#ConditionalNode		#24	missing	experimental	Typed functions and conditional expressions	nodes
 three/webgpu#ConstNode		#24	missing	missing	-	-
 three/webgpu#ContextNode		#24	missing	missing	-	-
 three/webgpu#ConvertNode		#24	missing	missing	-	-
@@ -488,11 +488,11 @@ three/webgpu#ExpressionNode		#24	missing	missing	-	-
 three/webgpu#FlipNode		#24	missing	missing	-	-
 three/webgpu#FrontFacingNode		#24	missing	missing	-	-
 three/webgpu#FunctionCallNode		#24	missing	missing	-	-
-three/webgpu#FunctionNode		#24	missing	missing	-	-
+three/webgpu#FunctionNode		#24	missing	experimental	Typed functions and conditional expressions	nodes
 three/webgpu#FunctionOverloadingNode		#24	missing	missing	-	-
 three/webgpu#GLSLNodeBuilder		#24	missing	missing	-	-
 three/webgpu#GLSLNodeParser		#24	missing	missing	-	-
-three/webgpu#GPUTimer		#23	missing	missing	-	-
+three/webgpu#GPUTimer		#23	missing	experimental	Optional backend timing with explicit unsupported result	backends
 three/webgpu#HemisphereLightNode		#24	missing	missing	-	-
 three/webgpu#IESSpotLight		#23	missing	missing	-	-
 three/webgpu#IESSpotLightNode		#24	missing	missing	-	-
@@ -517,7 +517,7 @@ three/webgpu#LoopNode		#24	missing	missing	-	-
 three/webgpu#MRTNode		#24	missing	missing	-	-
 three/webgpu#MaterialNode		#24	missing	missing	-	-
 three/webgpu#MaterialReferenceNode		#24	missing	missing	-	-
-three/webgpu#MathNode		#24	missing	missing	-	-
+three/webgpu#MathNode		#24	missing	experimental	Validated arithmetic and vector intrinsics	nodes
 three/webgpu#MaxMipLevelNode		#24	missing	missing	-	-
 three/webgpu#MemberNode		#24	missing	missing	-	-
 three/webgpu#MeshBasicNodeMaterial		#24	missing	missing	-	-
@@ -530,17 +530,17 @@ three/webgpu#MeshSSSNodeMaterial		#24	missing	missing	-	-
 three/webgpu#MeshStandardNodeMaterial		#24	missing	missing	-	-
 three/webgpu#MeshToonNodeMaterial		#24	missing	missing	-	-
 three/webgpu#ModelNode		#24	missing	missing	-	-
-three/webgpu#Node		#24	missing	missing	-	-
+three/webgpu#Node		#24	missing	experimental	Typed Blood graph and GLSL or WGSL generation for supported expressions	nodes
 three/webgpu#NodeAccess		#24	missing	missing	-	-
 three/webgpu#NodeAttribute		#24	missing	missing	-	-
-three/webgpu#NodeBuilder		#24	missing	missing	-	-
+three/webgpu#NodeBuilder		#24	missing	experimental	Typed Blood graph and GLSL or WGSL generation for supported expressions	nodes
 three/webgpu#NodeCache		#24	missing	missing	-	-
 three/webgpu#NodeCode		#24	missing	missing	-	-
 three/webgpu#NodeError		#24	missing	missing	-	-
 three/webgpu#NodeFrame		#24	missing	missing	-	-
 three/webgpu#NodeFunctionInput		#24	missing	missing	-	-
 three/webgpu#NodeLoader		#24	missing	missing	-	-
-three/webgpu#NodeMaterial		#24	missing	missing	-	-
+three/webgpu#NodeMaterial		#24	missing	experimental	Graph material on a pass draw with Lambert lighting	nodes
 three/webgpu#NodeMaterialInstance		#24	missing	missing	-	-
 three/webgpu#NodeMaterialLoader		#24	missing	missing	-	-
 three/webgpu#NodeMaterialObserver		#24	missing	missing	-	-
@@ -554,7 +554,7 @@ three/webgpu#NodeVar		#24	missing	missing	-	-
 three/webgpu#NodeVarying		#24	missing	missing	-	-
 three/webgpu#NormalMapNode		#24	missing	missing	-	-
 three/webgpu#Object3DNode		#24	missing	missing	-	-
-three/webgpu#OperatorNode		#24	missing	missing	-	-
+three/webgpu#OperatorNode		#24	missing	experimental	Validated arithmetic and vector intrinsics	nodes
 three/webgpu#OutputStructNode		#24	missing	missing	-	-
 three/webgpu#OverrideContextNode		#24	missing	missing	-	-
 three/webgpu#PMREMGenerator		#23	missing	missing	-	-
@@ -576,15 +576,15 @@ three/webgpu#PropertyNode		#24	missing	missing	-	-
 three/webgpu#QuadMesh		#23	missing	missing	-	-
 three/webgpu#RTTNode		#24	missing	missing	-	-
 three/webgpu#RangeNode		#24	missing	missing	-	-
-three/webgpu#ReadbackBuffer		#23	missing	missing	-	-
+three/webgpu#ReadbackBuffer		#23	missing	experimental	Aligned color and object ID readback	backends
 three/webgpu#RectAreaLightNode		#24	missing	missing	-	-
 three/webgpu#ReferenceAttributeNode		#24	missing	missing	-	-
 three/webgpu#ReferenceBaseNode		#24	missing	missing	-	-
 three/webgpu#ReferenceNode		#24	missing	missing	-	-
 three/webgpu#ReflectorNode		#24	missing	missing	-	-
 three/webgpu#RenderOutputNode		#24	missing	missing	-	-
-three/webgpu#RenderPipeline		#23	missing	missing	-	-
-three/webgpu#Renderer		#23	missing	missing	-	-
+three/webgpu#RenderPipeline		#23	missing	experimental	Built-in scene pipeline with depth, winding, texture uploads and MSAA	backends
+three/webgpu#Renderer		#23	missing	experimental	Asynchronous Blood scene backend selection, explicit overrides and loss recovery	backends
 three/webgpu#RendererReferenceNode		#24	missing	missing	-	-
 three/webgpu#RendererUtils		#23	missing	missing	-	-
 three/webgpu#RotateNode		#24	missing	missing	-	-
@@ -603,7 +603,7 @@ three/webgpu#StandardNodeLibrary		#24	missing	missing	-	-
 three/webgpu#Storage3DTexture		#24	missing	missing	-	-
 three/webgpu#StorageArrayTexture		#24	missing	missing	-	-
 three/webgpu#StorageBufferAttribute		#24	missing	missing	-	-
-three/webgpu#StorageBufferNode		#24	missing	missing	-	-
+three/webgpu#StorageBufferNode		#24	missing	experimental	WebGPU storage dispatch with readback and rendering	nodes
 three/webgpu#StorageInstancedBufferAttribute		#24	missing	missing	-	-
 three/webgpu#StorageStructNode		#24	missing	missing	-	-
 three/webgpu#StorageTexture		#24	missing	missing	-	-
@@ -616,13 +616,13 @@ three/webgpu#SubgroupFunctionNode		#24	missing	missing	-	-
 three/webgpu#TSL		#24	missing	missing	-	-
 three/webgpu#TempNode		#24	missing	missing	-	-
 three/webgpu#Texture3DNode		#24	missing	missing	-	-
-three/webgpu#TextureNode		#24	missing	missing	-	-
+three/webgpu#TextureNode		#24	missing	experimental	Typed texture and uniform inputs	nodes
 three/webgpu#TextureSizeNode		#24	missing	missing	-	-
 three/webgpu#ToneMappingNode		#24	missing	missing	-	-
 three/webgpu#ToonOutlinePassNode		#24	missing	missing	-	-
 three/webgpu#UniformArrayNode		#24	missing	missing	-	-
 three/webgpu#UniformGroupNode		#24	missing	missing	-	-
-three/webgpu#UniformNode		#24	missing	missing	-	-
+three/webgpu#UniformNode		#24	missing	experimental	Typed texture and uniform inputs	nodes
 three/webgpu#UnpackFloatNode		#24	missing	missing	-	-
 three/webgpu#UserDataNode		#24	missing	missing	-	-
 three/webgpu#VarNode		#24	missing	missing	-	-
@@ -635,10 +635,10 @@ three/webgpu#ViewportSharedTextureNode		#24	missing	missing	-	-
 three/webgpu#ViewportTextureNode		#24	missing	missing	-	-
 three/webgpu#VolumeNodeMaterial		#24	missing	missing	-	-
 three/webgpu#WGSLNodeBuilder		#24	missing	missing	-	-
-three/webgpu#WebGLBackend		#23	missing	missing	-	-
-three/webgpu#WebGLCapabilities		#23	missing	missing	-	-
-three/webgpu#WebGPUBackend		#23	missing	missing	-	-
-three/webgpu#WebGPURenderer		#23	missing	missing	-	-
+three/webgpu#WebGLBackend		#23	missing	experimental	Shared WebGL2 and WebGPU device capability and fallback reports	backends
+three/webgpu#WebGLCapabilities		#23	missing	experimental	Shared WebGL2 and WebGPU device capability and fallback reports	backends
+three/webgpu#WebGPUBackend		#23	missing	experimental	Shared WebGL2 and WebGPU device capability and fallback reports	backends
+three/webgpu#WebGPURenderer		#23	missing	experimental	Asynchronous Blood scene backend selection, explicit overrides and loss recovery	backends
 three/webgpu#WorkgroupInfoNode		#24	missing	missing	-	-
 three/webgpu#defaultBuildStages		#24	missing	missing	-	-
 three/webgpu#defaultShaderStages		#24	missing	missing	-	-
@@ -662,10 +662,10 @@ three/tsl#EPSILON		#24	missing	missing	-	-
 three/tsl#EnvironmentBRDF		#24	missing	missing	-	-
 three/tsl#EnvironmentBRDF_MultiScattering		#24	missing	missing	-	-
 three/tsl#F_Schlick		#24	missing	missing	-	-
-three/tsl#Fn		#24	missing	missing	-	-
+three/tsl#Fn		#24	missing	experimental	Graph functions and conditional expressions	nodes
 three/tsl#HALF_PI		#24	missing	missing	-	-
 three/tsl#INFINITY		#24	missing	missing	-	-
-three/tsl#If		#24	missing	missing	-	-
+three/tsl#If		#24	missing	experimental	Graph functions and conditional expressions	nodes
 three/tsl#LTC_Evaluate		#24	missing	missing	-	-
 three/tsl#LTC_Evaluate_Volume		#24	missing	missing	-	-
 three/tsl#LTC_Uv		#24	missing	missing	-	-
@@ -702,7 +702,7 @@ three/tsl#abs		#24	missing	missing	-	-
 three/tsl#acesFilmicToneMapping		#24	missing	missing	-	-
 three/tsl#acos		#24	missing	missing	-	-
 three/tsl#acosh		#24	missing	missing	-	-
-three/tsl#add		#24	missing	missing	-	-
+three/tsl#add		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#addMethodChaining		#24	missing	missing	-	-
 three/tsl#addNodeElement		#24	missing	missing	-	-
 three/tsl#agxToneMapping		#24	missing	missing	-	-
@@ -799,14 +799,14 @@ three/tsl#code		#24	missing	missing	-	-
 three/tsl#color		#24	missing	missing	-	-
 three/tsl#colorSpaceToWorking		#24	missing	missing	-	-
 three/tsl#colorToDirection		#24	missing	missing	-	-
-three/tsl#compute		#24	missing	missing	-	-
+three/tsl#compute		#24	missing	experimental	WebGPU compute graph dispatch and storage indexing	nodes
 three/tsl#computeKernel		#24	missing	missing	-	-
 three/tsl#computeSkinning		#24	missing	missing	-	-
 three/tsl#context		#24	missing	missing	-	-
 three/tsl#convert		#24	missing	missing	-	-
 three/tsl#convertColorSpace		#24	missing	missing	-	-
 three/tsl#convertToTexture		#24	missing	missing	-	-
-three/tsl#cos		#24	missing	missing	-	-
+three/tsl#cos		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#cosh		#24	missing	missing	-	-
 three/tsl#countLeadingZeros		#24	missing	missing	-	-
 three/tsl#countOneBits		#24	missing	missing	-	-
@@ -840,8 +840,8 @@ three/tsl#directionToFaceDirection		#24	missing	missing	-	-
 three/tsl#dispersion		#24	missing	missing	-	-
 three/tsl#distance		#24	missing	missing	-	-
 three/tsl#dither		#24	missing	missing	-	-
-three/tsl#div		#24	missing	missing	-	-
-three/tsl#dot		#24	missing	missing	-	-
+three/tsl#div		#24	missing	experimental	Typed scalar and vector expressions	nodes
+three/tsl#dot		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#dot4I8Packed		#24	missing	missing	-	-
 three/tsl#dot4U8Packed		#24	missing	missing	-	-
 three/tsl#drawIndex		#24	missing	missing	-	-
@@ -858,7 +858,7 @@ three/tsl#expression		#24	missing	missing	-	-
 three/tsl#faceDirection		#24	missing	missing	-	-
 three/tsl#faceForward		#24	missing	missing	-	-
 three/tsl#faceforward		#24	missing	missing	-	-
-three/tsl#float		#24	missing	missing	-	-
+three/tsl#float		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#floatBitsToInt		#24	missing	missing	-	-
 three/tsl#floatBitsToUint		#24	missing	missing	-	-
 three/tsl#floor		#24	missing	missing	-	-
@@ -882,7 +882,7 @@ three/tsl#getScreenPositionAndDepth		#24	missing	missing	-	-
 three/tsl#getScreenPositionFromClip		#24	missing	missing	-	-
 three/tsl#getShIrradianceAt		#24	missing	missing	-	-
 three/tsl#getViewPosition		#24	missing	missing	-	-
-three/tsl#globalId		#24	missing	missing	-	-
+three/tsl#globalId		#24	missing	experimental	WebGPU compute graph dispatch and storage indexing	nodes
 three/tsl#glsl		#24	missing	missing	-	-
 three/tsl#glslFn		#24	missing	missing	-	-
 three/tsl#grayscale		#24	missing	missing	-	-
@@ -923,9 +923,9 @@ three/tsl#ivec3		#24	missing	missing	-	-
 three/tsl#ivec4		#24	missing	missing	-	-
 three/tsl#js		#24	missing	missing	-	-
 three/tsl#label		#24	missing	missing	-	-
-three/tsl#length		#24	missing	missing	-	-
+three/tsl#length		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#lengthSq		#24	missing	missing	-	-
-three/tsl#lessThan		#24	missing	missing	-	-
+three/tsl#lessThan		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#lessThanEqual		#24	missing	missing	-	-
 three/tsl#lightPosition		#24	missing	missing	-	-
 three/tsl#lightProjectionUV		#24	missing	missing	-	-
@@ -993,12 +993,12 @@ three/tsl#materialSpecularIntensity		#24	missing	missing	-	-
 three/tsl#materialSpecularStrength		#24	missing	missing	-	-
 three/tsl#materialThickness		#24	missing	missing	-	-
 three/tsl#materialTransmission		#24	missing	missing	-	-
-three/tsl#max		#24	missing	missing	-	-
+three/tsl#max		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#maxMipLevel		#24	missing	missing	-	-
 three/tsl#mediumpModelViewMatrix		#24	missing	missing	-	-
 three/tsl#metalness		#24	missing	missing	-	-
 three/tsl#min		#24	missing	missing	-	-
-three/tsl#mix		#24	missing	missing	-	-
+three/tsl#mix		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#mixElement		#24	missing	missing	-	-
 three/tsl#mod		#24	missing	missing	-	-
 three/tsl#modelDirection		#24	missing	missing	-	-
@@ -1014,7 +1014,7 @@ three/tsl#modelWorldMatrixInverse		#24	missing	missing	-	-
 three/tsl#morphColor		#24	missing	missing	-	-
 three/tsl#morphReference		#24	missing	missing	-	-
 three/tsl#mrt		#24	missing	missing	-	-
-three/tsl#mul		#24	missing	missing	-	-
+three/tsl#mul		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#mx_aastep		#24	missing	missing	-	-
 three/tsl#mx_add		#24	missing	missing	-	-
 three/tsl#mx_atan2		#24	missing	missing	-	-
@@ -1079,11 +1079,11 @@ three/tsl#normalFlat		#24	missing	missing	-	-
 three/tsl#normalGeometry		#24	missing	missing	-	-
 three/tsl#normalLocal		#24	missing	missing	-	-
 three/tsl#normalMap		#24	missing	missing	-	-
-three/tsl#normalView		#24	missing	missing	-	-
+three/tsl#normalView		#24	missing	experimental	Typed shader inputs and texture reads	nodes
 three/tsl#normalViewGeometry		#24	missing	missing	-	-
 three/tsl#normalWorld		#24	missing	missing	-	-
 three/tsl#normalWorldGeometry		#24	missing	missing	-	-
-three/tsl#normalize		#24	missing	missing	-	-
+three/tsl#normalize		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#not		#24	missing	missing	-	-
 three/tsl#notEqual		#24	missing	missing	-	-
 three/tsl#numWorkgroups		#24	missing	missing	-	-
@@ -1138,7 +1138,7 @@ three/tsl#positionViewDirection		#24	missing	missing	-	-
 three/tsl#positionWorld		#24	missing	missing	-	-
 three/tsl#positionWorldDirection		#24	missing	missing	-	-
 three/tsl#posterize		#24	missing	missing	-	-
-three/tsl#pow		#24	missing	missing	-	-
+three/tsl#pow		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#pow2		#24	missing	missing	-	-
 three/tsl#pow3		#24	missing	missing	-	-
 three/tsl#pow4		#24	missing	missing	-	-
@@ -1188,7 +1188,7 @@ three/tsl#saturation		#24	missing	missing	-	-
 three/tsl#screenCoordinate		#24	missing	missing	-	-
 three/tsl#screenDPR		#24	missing	missing	-	-
 three/tsl#screenSize		#24	missing	missing	-	-
-three/tsl#screenUV		#24	missing	missing	-	-
+three/tsl#screenUV		#24	missing	experimental	Typed shader inputs and texture reads	nodes
 three/tsl#select		#24	missing	missing	-	-
 three/tsl#setCurrentStack		#24	missing	missing	-	-
 three/tsl#setName		#24	missing	missing	-	-
@@ -1203,7 +1203,7 @@ three/tsl#shiftLeft		#24	missing	missing	-	-
 three/tsl#shiftRight		#24	missing	missing	-	-
 three/tsl#shininess		#24	missing	missing	-	-
 three/tsl#sign		#24	missing	missing	-	-
-three/tsl#sin		#24	missing	missing	-	-
+three/tsl#sin		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#sinc		#24	missing	missing	-	-
 three/tsl#sinh		#24	missing	missing	-	-
 three/tsl#skinning		#24	missing	missing	-	-
@@ -1219,13 +1219,13 @@ three/tsl#sqrt		#24	missing	missing	-	-
 three/tsl#stack		#24	missing	missing	-	-
 three/tsl#step		#24	missing	missing	-	-
 three/tsl#stepElement		#24	missing	missing	-	-
-three/tsl#storage		#24	missing	missing	-	-
+three/tsl#storage		#24	missing	experimental	WebGPU compute graph dispatch and storage indexing	nodes
 three/tsl#storageBarrier		#24	missing	missing	-	-
 three/tsl#storageStruct		#24	missing	missing	-	-
 three/tsl#storageTexture		#24	missing	missing	-	-
 three/tsl#storageTexture3D		#24	missing	missing	-	-
 three/tsl#struct		#24	missing	missing	-	-
-three/tsl#sub		#24	missing	missing	-	-
+three/tsl#sub		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#subBuild		#24	missing	missing	-	-
 three/tsl#subgroupAdd		#24	missing	missing	-	-
 three/tsl#subgroupAll		#24	missing	missing	-	-
@@ -1265,12 +1265,12 @@ three/tsl#textureBarrier		#24	missing	missing	-	-
 three/tsl#textureBicubic		#24	missing	missing	-	-
 three/tsl#textureBicubicLevel		#24	missing	missing	-	-
 three/tsl#textureLevel		#24	missing	missing	-	-
-three/tsl#textureLoad		#24	missing	missing	-	-
+three/tsl#textureLoad		#24	missing	experimental	Typed shader inputs and texture reads	nodes
 three/tsl#textureMatrix		#24	missing	missing	-	-
 three/tsl#textureSize		#24	missing	missing	-	-
 three/tsl#textureStore		#24	missing	missing	-	-
 three/tsl#thickness		#24	missing	missing	-	-
-three/tsl#time		#24	missing	missing	-	-
+three/tsl#time		#24	missing	experimental	Typed shader inputs and texture reads	nodes
 three/tsl#toneMapping		#24	missing	missing	-	-
 three/tsl#toneMappingExposure		#24	missing	missing	-	-
 three/tsl#toonOutlinePass		#24	missing	missing	-	-
@@ -1287,7 +1287,7 @@ three/tsl#triplanarTextures		#24	missing	missing	-	-
 three/tsl#trunc		#24	missing	missing	-	-
 three/tsl#uint		#24	missing	missing	-	-
 three/tsl#uintBitsToFloat		#24	missing	missing	-	-
-three/tsl#uniform		#24	missing	missing	-	-
+three/tsl#uniform		#24	missing	experimental	Typed shader inputs and texture reads	nodes
 three/tsl#uniformArray		#24	missing	missing	-	-
 three/tsl#uniformCubeTexture		#24	missing	missing	-	-
 three/tsl#uniformFlow		#24	missing	missing	-	-
@@ -1311,9 +1311,9 @@ three/tsl#uvec3		#24	missing	missing	-	-
 three/tsl#uvec4		#24	missing	missing	-	-
 three/tsl#varying		#24	missing	missing	-	-
 three/tsl#varyingProperty		#24	missing	missing	-	-
-three/tsl#vec2		#24	missing	missing	-	-
-three/tsl#vec3		#24	missing	missing	-	-
-three/tsl#vec4		#24	missing	missing	-	-
+three/tsl#vec2		#24	missing	experimental	Typed scalar and vector expressions	nodes
+three/tsl#vec3		#24	missing	experimental	Typed scalar and vector expressions	nodes
+three/tsl#vec4		#24	missing	experimental	Typed scalar and vector expressions	nodes
 three/tsl#vectorComponents		#24	missing	missing	-	-
 three/tsl#velocity		#24	missing	missing	-	-
 three/tsl#velocityViewZ		#24	missing	missing	-	-

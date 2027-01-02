@@ -1,6 +1,6 @@
 # Build the local development version in an isolated Blood workspace.
 param(
-    [ValidateSet('interactive', 'custom-geometry', 'assets', 'procedural', 'drawing', 'text', 'textures', 'controls', 'gltf', 'passes', 'lighting', 'materials', 'product', 'shaders', 'post', 'animation', 'rigs', 'instances')]
+    [ValidateSet('interactive', 'custom-geometry', 'assets', 'procedural', 'drawing', 'text', 'textures', 'controls', 'gltf', 'passes', 'lighting', 'materials', 'product', 'shaders', 'post', 'animation', 'rigs', 'instances', 'backends', 'nodes', 'island')]
     [string]$Example = 'interactive'
 )
 $ErrorActionPreference = 'Stop'

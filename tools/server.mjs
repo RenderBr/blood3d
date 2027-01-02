@@ -4,6 +4,11 @@ import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 
 const files = new Map([
+  ['/backends.js',['backends.js','text/javascript']],
+  ['/nodes.js',['nodes.js','text/javascript']],
+  ['/timing.js',['timing.js','text/javascript']],
+  ['/pass-budget.js',['pass-budget.js','text/javascript']],
+  ['/optimizer.js',['optimizer.js','text/javascript']],
   ['/gallery.js',['gallery.js','text/javascript']],
   ['/gallery.css',['gallery.css','text/css']],
   ['/results.js',['results.js','text/javascript']],

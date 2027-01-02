@@ -1,0 +1,357 @@
+namespace blood3d
+
+// Local handles always point backwards. The last node is the result.
+@derive(std.Json)
+pub struct ShaderNode {
+    pub op: str
+    pub inputs: Vec<u64> = []
+    pub values: Vec<f32> = []
+    pub function: u64 = 0
+}
+@derive(std.Json)
+pub struct NodeBody {
+    pub nodes: Vec<ShaderNode> = []
+}
+@derive(std.Json)
+pub struct NodeFunction {
+    pub width: u64
+    pub body: NodeBody
+}
+@derive(std.Json)
+pub struct NodeGraph {
+    pub schema_version: u64 = 1
+    pub stage: str
+    pub functions: Vec<NodeFunction> = []
+    pub body: NodeBody
+}
+@derive(std.Json)
+pub struct NodeProgram {
+    pub schema_version: u64 = 1
+    pub stage: str
+    pub glsl: str = ""
+    pub wgsl: str = ""
+    pub bindings: Vec<str> = []
+}
+
+pub fn NodeBody.op(mut b: NodeBody, name: str, move inputs: Vec<u64> = []) -> u64 {
+    b.nodes.push(ShaderNode { op: name.clone(), inputs: move inputs })
+    b.nodes.len()-1
+}
+
+pub fn NodeBody.literal(mut b: NodeBody, move values: Vec<f32>) -> u64 {
+    b.nodes.push(ShaderNode { op: "literal", values: move values })
+    b.nodes.len()-1
+}
+
+pub fn NodeBody.number(mut b: NodeBody, v: f32) -> u64 { b.literal([v]) }
+
+pub fn NodeBody.call(mut b: NodeBody, function: u64, input: u64) -> u64 {
+    b.nodes.push(ShaderNode { op: "call", function, inputs:[input] })
+    b.nodes.len()-1
+}
+
+priv fn node_type(n: u64, wg: bool) -> str {
+    if n == 0 { return "bool" }
+    if n == 1 { return if wg { "f32" } else { "float" } }
+    if wg { "vec${n}f" } else { "vec$n" }
+}
+
+priv fn node_check(ok: bool, at: str, message: str) fails { Diagnostic } {
+    if !ok { fail issue("nodes.type",at,message) }
+}
+
+priv fn node_number(v: f32) -> str {
+    let s = std.json.encode(v)
+    if s.contains(".") || s.contains("e") || s.contains("E") { return s }
+    s.push(".0")
+    move s
+}
+
+// Width 0 is boolean. Every shared expression emits one local variable.
+priv fn node_body(body: NodeBody, stage: str, param: u64, functions: Vec<NodeFunction>,
+                  results: Vec<u64>, wg: bool, mut bindings: Vec<str>, path: str) -> (str,u64) fails { Diagnostic } {
+    let widths: Vec<u64> = []
+    let lines = ""
+    node_check(!body.nodes.is_empty() && body.nodes.len()<=512,path,"Supply 1 to 512 nodes.")?
+    for i in 0..body.nodes.len() {
+        let at = "$path/nodes/$i"
+        let node = body.nodes[i]
+        let key = node.op
+        let n = node.inputs.len()
+        node_check(n<=4 && (key=="literal" || node.values.is_empty()) && (key=="call" || node.function==0),
+            at,"Use up to four inputs, values on literals and function indices on calls.")?
+        let args: Vec<str> = []
+        let sizes: Vec<u64> = [0,0,0,0]
+        for j in 0..n {
+            let index = node.inputs[j]
+            if index>=i { fail issue("nodes.edge",at,"Each input must name an earlier node in this body.") }
+            args.push("v$index")
+            sizes[j]=widths[index]
+        }
+        let a=sizes[0]
+        let b=sizes[1]
+        let c=sizes[2]
+        let joined=std.text.join(args,",")
+        let width=a
+        let expr=""
+        match key {
+            "literal" => {
+                width=node.values.len()
+                node_check(n==0 && width>0 && width<=4,at,"A literal has one to four finite components.")?
+                for v in node.values {
+                    node_check(std.f32.is_finite(v),at,"Use finite numbers.")?
+                    args.push(node_number(v))
+                }
+                expr=std.text.join(args,",")
+                if width>1 { expr="${node_type(width,wg)}($expr)" }
+            }
+            "arg" => {
+                if param==0 || n!=0 { fail issue("nodes.stage",at,"Use arg only inside a function.") }
+                width=param
+                expr="arg"
+            }
+            "call" => {
+                let f=node.function
+                node_check(f<results.len() && n==1 && functions[f].width==a,at,"Call a previous function with one matching argument.")?
+                width=results[f]
+                expr="func$f($joined)"
+            }
+            "uv" | "normal" | "time" | "control" | "storage" | "index" => {
+                node_check(n==0,at,"Built-in inputs have no arguments.")?
+                let allowed = match key {
+                    "normal" => stage=="material"
+                    "uv" => stage=="material" || stage=="fragment"
+                    "time" => stage!="function"
+                    "control" => stage=="fragment" || stage=="compute"
+                    "storage" => stage=="fragment" || stage=="compute"
+                    _ => stage=="compute"
+                }
+                if !allowed { fail issue("nodes.stage",at,"$key is not available in $stage.") }
+                width=match key { "normal"=>3, "uv"=>2, "storage"=>4, _=>1 }
+                expr=match key {
+                    "normal"=>"normalize(graphNormal)"
+                    "uv"=>"graphUV"
+                    "time"=>if stage=="material" { "time" } else { "cfg.x" }
+                    "control"=>"cfg.w"
+                    "index"=>"f32(gid.x)"
+                    _=>if stage=="compute" { "cells[gid.x]" } else { "cells[min(u32(pos.x),arrayLength(&cells)-1u)]" }
+                }
+                if (key=="storage" || (stage=="material" && (key=="normal" || key=="uv"))) && !bindings.contains(key) {
+                    bindings.push(key.clone())
+                }
+            }
+            "image" | "history" => {
+                if stage!="fragment" { fail issue("nodes.stage",at,"Image inputs require a fragment graph.") }
+                node_check(n==1 && a==2,at,"Sample at a vec2 coordinate.")?
+                if !bindings.contains(key) { bindings.push(key.clone()) }
+                expr=if wg { "textureLoad(t$key,vec2i(clamp($joined,vec2f(0.0),vec2f(0.99999994))*vec2f(textureDimensions(t$key))),0)" }
+                    else { "texture(t$key,$joined)" }
+                width=4
+            }
+            "x" | "y" | "z" | "w" | "xy" | "zw" | "xyz" => {
+                let required = match key { "x" | "y" | "xy" => 2, "z" | "xyz" => 3, _ => 4 }
+                node_check(n==1 && a>=required,at,"Swizzle needs a vector containing all requested lanes.")?
+                expr="$joined.$key"
+                width=key.len()
+            }
+            "vec2" | "vec3" | "vec4" => {
+                width=match key { "vec2"=>2, "vec3"=>3, _=>4 }
+                let sum:u64=0
+                for k in 0..n {
+                    node_check(sizes[k]>0,at,"Vector constructors require numeric inputs.")?
+                    sum+=sizes[k]
+                }
+                node_check(sum==width || sum==1,at,"Supply every component or a scalar splat.")?
+                expr="${node_type(width,wg)}($joined)"
+            }
+            "sin" | "cos" | "abs" | "fract" | "sqrt" | "floor" | "length" | "normalize" => {
+                node_check(n==1 && a>0 && ((key!="normalize" && key!="length") || a>1),at,"Expected one numeric value, vector for normalize or length.")?
+                if key=="length" { width=1 }
+                expr="$key($joined)"
+            }
+            "add" | "sub" | "mul" | "div" | "less" | "greater" => {
+                let cmp=key=="less" || key=="greater"
+                node_check(n==2 && a>0 && (b==a || (key=="mul" && (a==1 || b==1))) && b>0 && (!cmp || a==1),
+                    at,"Use equal numeric types, a scalar factor for multiplication or two scalars for comparison.")?
+                let sign=match key {"add"=>"+","sub"=>"-","mul"=>"*","div"=>"/","less"=>"<",_=>">"}
+                expr="${args[0]} $sign ${args[1]}"
+                width=if cmp { 0 } else { std.num.max(a,b) }
+            }
+            "max" | "min" | "pow" | "step" | "dot" => {
+                node_check(n==2 && a>0 && b==a && (key!="dot" || a>1),at,"Expected two equal numeric types, vectors for dot.")?
+                if key=="dot" { width=1 }
+                expr="$key($joined)"
+            }
+            "mix" | "smoothstep" | "clamp" => {
+                node_check(n==3 && a>0 && a==b && (a==c || (key=="mix" && c==1)),at,"Use three equal types or mix with a scalar weight.")?
+                expr="$key($joined)"
+            }
+            "if" => {
+                node_check(n==3 && a==0 && b==c && b>0,at,"Use a boolean and two matching numeric results.")?
+                width=b
+                let type=node_type(width,wg)
+                lines.push(if wg { "var v$i: $type;" } else { "$type v$i;" })
+                lines.push("if (${args[0]}) { v$i = ${args[1]}; } else { v$i = ${args[2]}; }\n")
+            }
+            _ => fail issue("nodes.operation",at,"Choose a supported expression from the node inventory.")
+        }
+        if key!="if" {
+            let type=node_type(width,wg)
+            lines.push(if wg { "let v$i: $type = $expr;\n" } else { "$type v$i = $expr;\n" })
+        }
+        widths.push(width)
+    }
+    let last=widths.len()-1
+    if stage=="compute" { lines.push("cells[gid.x] = v$last;\n") }
+    else if wg || stage=="function" { lines.push("return v$last;\n") }
+    else { lines.push("pixel = v$last;\n") }
+    (move lines,widths[last])
+}
+
+priv fn node_source(graph: NodeGraph,wg: bool,mut bindings: Vec<str>) -> str fails { Diagnostic } {
+    let code=""
+    if !wg && graph.stage=="fragment" {
+        code.push("#version 300 es\nprecision highp float;\nuniform vec4 cfg;\nuniform highp sampler2D timage;\nuniform highp sampler2D thistory;\nout vec4 pixel;\n")
+    }
+    let results:Vec<u64>=[]
+    for i in 0..graph.functions.len() {
+        let f=graph.functions[i]
+        let path="graph/functions/$i"
+        node_check(f.width>=1 && f.width<=4,path,"Function arguments have width 1 to 4.")?
+        let (body,width)=node_body(f.body,"function",f.width,graph.functions,results,wg,mut bindings,path)?
+        let output=node_type(width,wg)
+        let input=node_type(f.width,wg)
+        code.push(if wg { "fn func$i(arg:$input) -> $output {\n" } else { "$output func$i($input arg) {\n" })
+        code.push(body)
+        code.push("}\n")
+        results.push(width)
+    }
+    let stage=graph.stage
+    let (body,width)=node_body(graph.body,stage,0,graph.functions,results,wg,mut bindings,"graph")?
+    node_check(width==4,"graph","End the graph with a vec4 output.")?
+    if stage=="material" {
+        code.push("in vec3 graphNormal;\nin vec2 graphUV;\nvoid main() {\n")
+    } else if wg {
+        code.push("@group(0) @binding(0) var<uniform> cfg:vec4f;\n")
+        if stage=="compute" {
+            if !bindings.contains("storage") { bindings.push("storage") }
+            code.push("@group(0) @binding(1) var<storage,read_write> cells:array<vec4f>;\n")
+            code.push("@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u) {\nif(gid.x >= arrayLength(&cells)){return;}\n")
+        } else {
+            if bindings.contains("storage") { code.push("@group(0) @binding(1) var<storage,read> cells:array<vec4f>;\n") }
+            if bindings.contains("image") { code.push("@group(0) @binding(2) var timage:texture_2d<f32>;\n") }
+            if bindings.contains("history") { code.push("@group(0) @binding(3) var thistory:texture_2d<f32>;\n") }
+            code.push("@fragment fn main(@builtin(position) pos:vec4f) -> @location(0) vec4f {\nlet graphUV=pos.xy/cfg.yz;\n")
+        }
+    } else {
+        code.push("void main() {\nvec2 graphUV=vec2(gl_FragCoord.x,cfg.z-gl_FragCoord.y)/cfg.yz;\n")
+    }
+    code.push(body)
+    code.push("}\n")
+    move code
+}
+
+pub fn NodeGraph.compile(g: NodeGraph) -> NodeProgram fails { Diagnostic } {
+    if g.schema_version!=1 || g.functions.len()>32 || (g.stage!="fragment" && g.stage!="compute" && g.stage!="material") {
+        fail issue("nodes.graph","graph","Use schema 1, up to 32 functions and stage fragment, compute or material.")
+    }
+    let p=NodeProgram { stage:g.stage.clone() }
+    if g.stage!="material" { p.wgsl=node_source(g,true,mut p.bindings)? }
+    if g.stage!="compute" && !p.bindings.contains("storage") { p.glsl=node_source(g,false,mut p.bindings)? }
+    move p
+}
+
+pub fn NodeGraph.material(g: NodeGraph) -> Shader fails { Diagnostic } {
+    if g.stage!="material" { fail issue("nodes.stage","graph","Compile a material graph for a PassDraw.") }
+    let p=g.compile()?
+    let vertex="out vec3 graphNormal;\nout vec2 graphUV;\nvoid main(){\nmat4 mv=viewMatrix*modelMatrix;\n"
+    if p.bindings.contains("normal") { vertex.push("graphNormal=transpose(inverse(mat3(mv)))*normal;\n") }
+    if p.bindings.contains("uv") { vertex.push("graphUV=uv;\n") }
+    vertex.push("gl_Position=projectionMatrix*mv*vec4(position,1.);\n}")
+    let animated=false
+    for n in g.body.nodes {
+        if n.op=="time" { animated=true }
+    }
+    Shader { animate:animated,fragment:p.glsl.clone(),vertex:move vertex }
+}
+
+pub fn node_module() -> str {
+    let source=browser_backends()
+    source.push("\n")
+    source.push(browser_nodes())
+    move source
+}
+
+// Standalone playback for a procedural fragment graph. Explicitly reject
+// programs requiring external texture or storage bindings.
+pub fn node_html(graph: NodeGraph) -> str fails { Diagnostic } {
+    let program=graph.compile()?
+    if graph.stage!="fragment" || !program.bindings.is_empty() {
+        fail issue("nodes.binding","graph","Provide a fragment graph without external inputs.")
+    }
+    let page=r###"<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood3D · Shader graph</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0f1a;color:#f6f6ff;font:14px/1.4 system-ui}
+canvas{display:block;width:100%;height:calc(100dvh - 64px)}
+footer,label{display:flex;align-items:center;gap:14px}
+footer{height:64px;padding:0 16px}
+button{background:#202436;border:1px solid #424768;border-radius:8px;min-width:84px;padding:9px 12px;color:inherit;font:inherit;cursor:pointer}
+input{width:min(30vw,210px);accent-color:#67e8e3}
+output{margin-left:auto;color:#b5bfdc;font-size:13px}
+@media(max-width:520px){footer,label{gap:8px}footer{padding:0 8px}button{min-width:76px}input{width:21vw}}
+</style>
+<body><canvas aria-label="Animated procedural fragment shader"></canvas>
+<footer><button id="pause">Pause</button><label>Control <input id="effect" type="range" min="0" max="1" step="0.01" value="0.5"></label><output></output></footer>
+<script type="module">
+"###
+    page.push(node_module())
+    page.push("\nconst graphProgram=")
+    page.push(std.json.encode(program))
+    page.push(r###"
+const screenCanvas=document.querySelector('canvas')
+const output=document.querySelector('output')
+const slider=document.querySelector('#effect')
+const pause=document.querySelector('#pause')
+let host,pass,request,elapsed=0,previous=0,playing=true
+function stop(error){
+  playing=false
+  cancelAnimationFrame(request)
+  pause.disabled=true
+  output.textContent=error.message
+  document.body.dataset.frame='error'
+}
+async function frame(now) {
+  try {
+    const ratio=Math.min(2,devicePixelRatio)
+    const w=Math.max(1,Math.round(screenCanvas.clientWidth*ratio))
+    const h=Math.max(1,Math.round(screenCanvas.clientHeight*ratio))
+    if(screenCanvas.width!==w || screenCanvas.height!==h){screenCanvas.width=w;screenCanvas.height=h}
+    if(playing && previous)elapsed+=Math.min(0.1,(now-previous)*.001)
+    previous=now
+    await pass.run({time:elapsed,control:slider.valueAsNumber})
+    document.body.dataset.frame='ready'
+    if(playing)request=requestAnimationFrame(frame)
+  }catch(e){stop(e)}
+}
+try{
+  host=await createBackend({canvas:screenCanvas,onLost:()=>stop(Error('Device lost. Reload to recover.'))})
+  pass=await createNodePass(host,graphProgram)
+  output.textContent=host.kind==='webgpu'?'WebGPU':'WebGL2'
+  output.title=host.capabilities.fallback??''
+  pause.onclick=()=>{
+    playing=!playing
+    pause.textContent=playing?'Pause':'Resume'
+    previous=0
+    if(playing) request=requestAnimationFrame(frame)
+    else cancelAnimationFrame(request)
+  }
+  slider.oninput=window.onresize=()=>{if(!playing) frame(performance.now())}
+  window.addEventListener('pagehide',e=>{if(!e.persisted){cancelAnimationFrame(request);pass.dispose();host.dispose()}})
+  await frame(performance.now())
+}catch(e){stop(e)}
+</script></body></html>"###)
+    move page
+}

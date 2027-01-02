@@ -15,6 +15,29 @@ pub fn report_html(report: Report) -> str {
     export_page(report, "const extension = {}", "null")
 }
 
+// An opt-in offline profiler for the initial authored view. It retains the
+// original scene and restores the default path on camera or viewport changes.
+@derive(std.Json)
+pub struct FrameBudget {
+    pub frame_ms: f64 = 16.667
+    pub buffer_bytes: u64 = 268435456
+    pub metric: str = "sync"
+    pub max_error: u32 = 0
+    pub samples: u32 = 20
+}
+
+pub fn budget_html(move scene: Scene, budget: FrameBudget) -> str fails { Diagnostic } {
+    if !std.f64.is_finite(budget.frame_ms) || budget.frame_ms <= 0.0 ||
+        budget.buffer_bytes < 1 || budget.buffer_bytes > 9007199254740991 ||
+        budget.max_error > 255 || budget.samples < 3 || budget.samples > 240 ||
+        (budget.metric != "sync" && budget.metric != "gpu" && budget.metric != "cpu") {
+        fail issue("optimizer.budget","","Use positive frame_ms and buffer_bytes, metric sync/cpu/gpu, max_error 0–255 and 3–240 samples.")
+    }
+    let report = resolve(move scene)
+    if !report.diagnostics.is_empty() { fail report.diagnostics[0].clone() }
+    export_page(report, browser_optimizer(), std.json.encode(budget))
+}
+
 // Pass the import-free Wasm bytes built from the application's Blood callbacks.
 pub fn interactive_html(move scene: Scene, wasm: [u8]) -> str fails { Diagnostic } {
     if wasm.len() < 8 || wasm[0] != 0 || wasm[1] != 97 || wasm[2] != 115 || wasm[3] != 109 ||

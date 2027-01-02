@@ -2,7 +2,7 @@
 
 **blood3d is a high-performance, AI-native alternative to Three.js written in [Blood](https://github.com/anomalyco/blood).** Build a 3D scene and export it as **one interactive HTML file** with `blood run`. Open it offline, share it, or host it on a static site. You don’t need Node.js, npm, or any JavaScript of your own.
 
-[Explore 15 demos](https://renderbr.github.io/blood3d/) · [Compare with Three.js](https://renderbr.github.io/blood3d/benchmarks/) · [Read the guides](docs/guide.md)
+[Explore the demos](https://renderbr.github.io/blood3d/) · [Compare with Three.js](https://renderbr.github.io/blood3d/benchmarks/) · [Read the guides](docs/guide.md)
 
 [![Trade Winds, a tropical beach with waves washing up beneath swaying palms](web/media/beach.jpg)](https://renderbr.github.io/blood3d/beach/)
 

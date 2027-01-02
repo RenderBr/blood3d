@@ -1,0 +1,38 @@
+namespace motion
+
+// Include full geometry in the oracle so native/Wasm comparisons catch even
+// small changes to procedural positions, normals, UVs and topology.
+@derive(std.Json)
+priv struct Sample {
+    info: blood3d.AssetInfo
+    geometry: Vec<blood3d.Geometry>
+    water: Vec<f32>
+}
+
+pub fn sample(seed: u32) -> str fails { blood3d.Diagnostic } {
+    let group: Vec<blood3d.SeededAsset> = [
+        blood3d.sky(blood3d.AssetSeed { id:"sky", seed, quality:0 })?,
+        blood3d.ocean(blood3d.AssetSeed { id:"sea", seed, quality:0 })?,
+        blood3d.sandbar(blood3d.AssetSeed { id:"key", seed, quality:0 })?,
+        blood3d.palm_tree(blood3d.AssetSeed { id:"tree", seed, quality:0 })?,
+        blood3d.street_lamp(blood3d.AssetSeed { id:"post", seed, quality:0 })?
+    ]
+    let samples: Vec<Sample> = []
+    for a in group {
+        let water: Vec<f32> = []
+        if a.info.id=="sea" {
+            for t in [0.0f32,0.5,1.0,4.0] {
+                water.push(a.water_y(0.0,0.0,t)?)
+            }
+        }
+        samples.push(Sample { info:a.info.clone(), geometry:a.geometry.clone(), water:move water })
+    }
+    std.json.encode(samples)
+}
+
+@export("island")
+pub fn island(seed: u32, mut bytes: [u8]) -> u32 {
+    let data = sample(seed) ?? ""
+    if bytes.len()>=data.len() { std.slice.copy_bytes(mut bytes,data) }
+    data.len().to_u32()
+}

@@ -85,7 +85,29 @@ async function start() {
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
     return makeRenderer(canvas,plan,draws)
   }
-  let renderer = customRenderer
+  let optimization, fixed
+  if (extension.optimizeViews) {
+    resizeBuffer()
+    const view={width:canvas.width,height:canvas.height,pose:'home',time:0}
+    const report=await extension.optimizeViews(canvas,world,payload,[view])
+    optimization=report.choice.path
+    if (optimization!=='original') fixed=view
+    window.blood3dOptimization={
+      report,
+      get active(){return fixed ? optimization : 'original'},
+      restore(){
+        if(!fixed) return
+        const original=builtins()
+        renderer.dispose()
+        renderer=original
+        fixed=null
+        redraw()
+      }
+    }
+  }
+  let renderer = fixed
+    ? extension.checkedRenderer(canvas,world,world.camera(canvas.width/canvas.height),optimization,payload.max_error)
+    : customRenderer
     ? customRenderer(canvas,content,{lighting:scene.lighting,maps,loaded})
     : builtins()
   let player, controls, controlledFrame
@@ -151,7 +173,9 @@ async function start() {
         if (tick) renderer.time += Math.min(100,now-tick)/1000
         tick = now
       }
-      if (!renderer.draw(cameraFrame(),ids,!spinning && !moving)) return
+      if (fixed && (fixed.width!==canvas.width || fixed.height!==canvas.height ||
+          pose.some((v,i)=>v!==poses.home[i]))) window.blood3dOptimization.restore()
+      if (!renderer.draw(cameraFrame(),ids,fixed ? optimization!=='adaptive' : !spinning && !moving)) return
       if (document.body.dataset.frame!=='ready') document.body.dataset.frame = 'ready'
       if (spinning || playing) redraw()
     } catch (err) { spin(false); fail(err) }

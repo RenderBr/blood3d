@@ -1,0 +1,7 @@
+namespace gallery.probe
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    gallery.main()?
+    std.sys.write_text("coarse.html",gallery.coral_key(0)?)?
+    std.sys.write_text("native.json",motion.sample(27)?)?
+}

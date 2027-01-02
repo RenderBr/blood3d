@@ -1,0 +1,27 @@
+namespace gallery
+
+// Change quality or one seed independently. Stable IDs survive both edits.
+pub fn coral_key(quality: u32) -> str fails { blood3d.Diagnostic } {
+    let sand = blood3d.sandbar(blood3d.AssetSeed { id:"key", seed:5, quality },4.0,0.65)?
+    let summit = sand.info.anchor("summit")?
+    let west = blood3d.Point3 { x:-0.86, y:summit.y-0.12, z:0.40 }
+    let east = blood3d.Point3 { x:0.85, y:summit.y-0.14, z:-0.53 }
+    let walk = blood3d.Point3 { x:1.73, y:summit.y-0.24, z:0.88 }
+    let plan = blood3d.seeded_plan([
+        blood3d.sky(blood3d.AssetSeed { id:"dawn", seed:93, quality, speed:1.4 })?,
+        blood3d.ocean(blood3d.AssetSeed { id:"lagoon", seed:27, quality })?,
+        move sand,
+        blood3d.palm_tree(blood3d.AssetSeed { id:"west", seed:8, quality, origin:west },3.8,-0.26,0.18)?,
+        blood3d.palm_tree(blood3d.AssetSeed { id:"east", seed:23, quality, origin:east, accent:.Some(0x42af54) },2.6,0.18,0.12)?,
+        blood3d.street_lamp(blood3d.AssetSeed { id:"pier", seed:4, quality, origin:walk },1.87)?
+    ])?
+    let camera = blood3d.Camera { fov_y:0.75 }
+    camera.eye.y = 4.4
+    camera.eye.z = 11.7
+    camera.target.y = 1.99
+    blood3d.passes_html(plan,camera,blood3d.Lighting {})?
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    std.sys.write_text("scene.html",coral_key(2)?)?
+}

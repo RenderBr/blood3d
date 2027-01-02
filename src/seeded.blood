@@ -1,0 +1,357 @@
+namespace blood3d
+
+// Recipes use public points in metres so consumers need no math dependency.
+pub struct AssetSeed {
+    pub id: str
+    pub seed: u32 = 1
+    pub quality: u32 = 1
+    pub origin: Point3 = Point3 { x: 0.0, y: 0.0, z: 0.0 }
+    pub speed: f32 = 1.0
+    pub primary: Option<u32> = .None
+    pub accent: Option<u32> = .None
+}
+
+@derive(std.Json)
+pub struct AssetAnchor {
+    pub name: str
+    pub position: Vec<f32>
+}
+
+@derive(std.Json)
+pub struct AssetPart {
+    pub id: str
+    pub code: u32
+    pub role: str
+    pub color: u32
+    pub accent: u32
+    pub bounds: Bounds
+    pub vertices: u64
+    pub triangles: u64
+    pub bytes: u64
+}
+
+@derive(std.Json)
+pub struct AssetInfo {
+    pub id: str
+    pub seed: u32
+    pub quality: u32
+    pub parts: Vec<AssetPart> = []
+    pub anchors: Vec<AssetAnchor> = []
+    pub bounds: Bounds = Bounds { min: [], max: [] }
+    pub vertices: u64 = 0
+    pub triangles: u64 = 0
+    pub bytes: u64 = 0
+}
+
+pub struct SeededAsset {
+    pub info: AssetInfo
+    pub geometry: Vec<Geometry> = []
+    spec: AssetSeed
+    phase: f32
+    amplitude: f32 = 0.0
+    radius: f32 = 0.0
+}
+
+pub fn AssetInfo.anchor(info: AssetInfo, name: str) -> Point3 fails { Diagnostic } {
+    for a in info.anchors {
+        if a.name == name {
+            return Point3 { x: a.position[0], y: a.position[1], z: a.position[2] }
+        }
+    }
+    fail issue("asset.anchor",info.id,"Choose an anchor from info.anchors.")
+}
+
+// Independent samples keep landmark placement unchanged across tessellations.
+priv fn variation(seed: u32, stream: u32) -> f32 {
+    let x = (seed.to_u64() + stream.to_u64()*982451653) % 4294967291
+    x = (x*2654435761 + 1013904223) % 4294967291
+    x = (x*x+1) % 4294967291
+    (x%16777216).to_f32()/16777216.0
+}
+
+priv fn asset_parameter(id: str, key: str, value: f32, lo: f32, hi: f32) fails { Diagnostic } {
+    if !std.f32.is_finite(value) || value < lo || value > hi {
+        fail issue("asset.range",id,"Use a finite $key in [$lo, $hi].")
+    }
+}
+
+priv fn SeededAsset.mark(mut a: SeededAsset, name: str, p: math.Vec3) {
+    a.info.anchors.push(AssetAnchor { name: name.clone(), position: [p.x,p.y,p.z] })
+}
+
+priv fn seed_asset(spec: AssetSeed) -> SeededAsset fails { Diagnostic } {
+    if spec.id.trim().is_empty() || spec.id.contains("/") {
+        fail issue("asset.id",spec.id,"Supply a nonblank stable ID without a slash.")
+    }
+    if spec.quality > 2 { fail issue("asset.quality",spec.id,"Use quality 0, 1 or 2.") }
+    if spec.primary.unwrap_or(0) > 0xffffff || spec.accent.unwrap_or(0) > 0xffffff {
+        fail issue("asset.color",spec.id,"Use RGB24 for primary and accent colors.")
+    }
+    asset_parameter(spec.id,"speed",spec.speed,0.0,8.0)?
+    for v in [spec.origin.x,spec.origin.y,spec.origin.z] {
+        asset_parameter(spec.id,"origin coordinate",v,-10000.0,10000.0)?
+    }
+    let a = SeededAsset { info: AssetInfo { id: spec.id.clone(), seed: spec.seed, quality: spec.quality },
+        spec: spec.clone(), phase: variation(spec.seed,0)*6.2831853 }
+    a.mark("origin",point3_vector(spec.origin))
+    move a
+}
+
+priv fn SeededAsset.part(mut a: SeededAsset, role: str, move g: Geometry,
+                         color: u32, accent: u32, pad: math.Vec3) fails { Diagnostic } {
+    let id = "${a.info.id}/$role"
+    let code: u64 = 193
+    for i in 0..id.len() { code = (code*257+id.byte(i).to_u64())%16777215 }
+    let box = g.bounds()?
+    let lo = box.min.sub(pad)
+    let hi = box.max.add(pad)
+    let bounds = Bounds { min: [lo.x,lo.y,lo.z], max: [hi.x,hi.y,hi.z] }
+    if a.info.parts.is_empty() { a.info.bounds = bounds.clone() }
+    else {
+        for i in 0..3 {
+            a.info.bounds.min[i] = std.num.min(a.info.bounds.min[i],bounds.min[i])
+            a.info.bounds.max[i] = std.num.max(a.info.bounds.max[i],bounds.max[i])
+        }
+    }
+    let vertices = g.buffers[0].data.len()/8
+    let triangles = g.indices.len()/3
+    let stride: u64 = if role=="sand" { 44 } else { 32 }
+    let bytes = vertices*stride + triangles*12
+    a.info.vertices += vertices
+    a.info.triangles += triangles
+    a.info.bytes += bytes
+    a.info.parts.push(AssetPart { id: move id, code: (code+1).to_u32(), role: role.clone(), color, accent,
+        bounds: move bounds, vertices, triangles, bytes })
+    a.geometry.push(move g)
+}
+
+priv fn shifted_mesh(move g: Geometry, p: math.Vec3) -> Geometry {
+    for i in 0..g.buffers[0].data.len()/8 {
+        g.buffers[0].data[i*8] += p.x.to_f64()
+        g.buffers[0].data[i*8+1] += p.y.to_f64()
+        g.buffers[0].data[i*8+2] += p.z.to_f64()
+    }
+    move g
+}
+
+pub fn sky(spec: AssetSeed, radius: f32 = 60.0) -> SeededAsset fails { Diagnostic } {
+    let a = seed_asset(spec)?
+    asset_parameter(spec.id,"sky radius",radius,5.0,1000.0)?
+    let n = 12+spec.quality*8
+    let p = point3_vector(spec.origin)
+    a.mark("zenith",p.add(math.Vec3.Y.scale(radius)))
+    let mesh = shifted_mesh(sphere_geometry(radius,n*2,n)?,p)
+    a.part("dome",move mesh,spec.primary.unwrap_or(0x167fdc),spec.accent.unwrap_or(0xffd8aa),math.Vec3.ZERO)?
+    move a
+}
+
+pub fn ocean(spec: AssetSeed, width: f32 = 124.0, amplitude: f32 = 0.10) -> SeededAsset fails { Diagnostic } {
+    let a = seed_asset(spec)?
+    asset_parameter(spec.id,"ocean width",width,2.0,2000.0)?
+    asset_parameter(spec.id,"wave amplitude",amplitude,0.0,1.0)?
+    a.amplitude = amplitude
+    a.radius = width*0.5
+    let center = point3_vector(spec.origin)
+    a.mark("crest_limit",center.add(math.Vec3.Y.scale(amplitude)))
+    let s = Surface {}
+    let n = 32*(1+spec.quality.to_u64())
+    // Concentrate vertices near the focus while keeping a distant horizon.
+    for j in 0..=n {
+        let z = unit(j,n)*2.0-1.0
+        for i in 0..=n {
+            let x = unit(i,n)*2.0-1.0
+            let p = math.Vec3.new(x*(0.09+0.91*x*x),0.0,z*(0.09+0.91*z*z)).scale(width*0.5)
+            seed_vertex(mut s,center.add(p),math.Vec3.Y,unit(i,n),unit(j,n))
+            if i < n && j < n {
+                let b = j*(n+1)+i
+                seed_quad(mut s,b,b+n+1,b+n+2,b+1)
+            }
+        }
+    }
+    a.part("waves",finish_surface(move s.data,move s.indices)?,spec.primary.unwrap_or(0x09589d),spec.accent.unwrap_or(0x38d9c1),math.Vec3.Y.scale(amplitude))?
+    move a
+}
+
+// The GLSL vertex path evaluates these same waves at mesh samples. Between
+// vertices the rasterized height is interpolated and can vary with quality.
+pub fn SeededAsset.water_y(a: SeededAsset, x: f32, z: f32, time: f32) -> f32 fails { Diagnostic } {
+    if a.info.parts.is_empty() || a.info.parts[0].role != "waves" { fail issue("asset.water",a.info.id,"Sample an ocean asset.") }
+    asset_parameter(a.info.id,"time",time,0.0,86400.0)?
+    let u = x-a.spec.origin.x
+    let v = z-a.spec.origin.z
+    asset_parameter(a.info.id,"x from center",u,-a.radius,a.radius)?
+    asset_parameter(a.info.id,"z from center",v,-a.radius,a.radius)?
+    let t = time*a.spec.speed+a.phase
+    a.spec.origin.y+a.amplitude*(0.55*std.f32.sin(u*0.88+v*1.8+t*1.65)
+        +0.28*std.f32.sin(u*2.3-v*0.7+t*2.0)+0.17*std.f32.sin(v*4.1+u*0.96-t*2.9))
+}
+
+// Cluster smooth shoreline stones into a single draw. Cluster locations,
+// sizes and the picking code remain independent of the radial resolution.
+priv fn shoreline_stones(spec: AssetSeed, radius: f32, height: f32) -> Geometry fails { Diagnostic } {
+    let s = Surface {}
+    let center = point3_vector(spec.origin)
+    let sides = 5+spec.quality.to_u64()*3
+    let rings = 3+spec.quality.to_u64()*2
+    for i in 0..34 {
+        let k = i.to_u32()*7+103
+        let spread = if i<16 { 0.42 } else { 2.0 }
+        let azimuth = if i<10 { -0.06 } else if i<16 { 0.91 } else { 0.23 }
+        let (z,x) = std.f32.sin_cos(std.f32.PI*(azimuth+spread*(variation(spec.seed,k)-0.5)))
+        let r = 0.69+0.22*variation(spec.seed,k+1)
+        let origin = center.add(math.Vec3.new(x*r*radius,height*(1.0-r*r),z*r*radius))
+        let scale = if i<16 { 0.054 } else { 0.014 }
+        let width = radius*(0.009+scale*variation(spec.seed,k+2))
+        let rise = width*(0.41+0.39*variation(spec.seed,k+3))
+        for j in 0..=rings {
+            let (axis,y) = std.f32.sin_cos(unit(j,rings)*std.f32.PI)
+            for m in 0..=sides {
+                let (u,v) = circle_sample(m,sides)
+                let p = math.Vec3.new(u*axis*width*1.2,y*rise,v*axis*width*0.8)
+                let n = math.Vec3.new(u*axis*0.8,y*width/rise,v*axis*1.2).normalize_or_zero()
+                let b = s.data.len()/8
+                seed_vertex(mut s,origin.add(p),n,unit(m,sides),unit(j,rings))
+                if j>0 && m>0 {
+                    if j>1 { seed_tri(mut s,b-sides-2,b,b-sides-1) }
+                    if j<rings { seed_tri(mut s,b-sides-2,b-1,b) }
+                }
+            }
+        }
+    }
+    finish_surface(move s.data,move s.indices)?
+}
+
+pub fn sandbar(spec: AssetSeed, radius: f32 = 4.0, height: f32 = 0.6, stones: bool = true) -> SeededAsset fails { Diagnostic } {
+    let a = seed_asset(spec)?
+    asset_parameter(spec.id,"shore radius",radius,0.5,100.0)?
+    asset_parameter(spec.id,"sand height",height,0.05,10.0)?
+    a.radius = radius
+    a.amplitude = height
+    let s = Surface {}
+    let center = point3_vector(spec.origin)
+    let n = 24*(1+spec.quality.to_u64())
+    let rings = n/4
+    a.mark("summit",center.add(math.Vec3.Y.scale(height)))
+    a.mark("shore",center.add(math.Vec3.X.scale(radius)))
+    seed_vertex(mut s,center.add(math.Vec3.Y.scale(height)),math.Vec3.Y,0.5,0.5)
+    for j in 1..=rings {
+        let r = unit(j,rings)*1.24
+        for i in 0..=n {
+            let (z,x) = circle_sample(i,n)
+            let k = 1.0 + 0.035*std.f32.sin(4.0*std.f32.PI*unit(i,n))*std.f32.sin(a.phase+10.0*std.f32.PI*unit(i,n))
+            let p = math.Vec3.new(x*radius*r*k,height*(1.0-r*r),z*radius*r*k)
+            let normal = math.Vec3.new(2.0*height*r*x,radius,2.0*height*r*z).normalize_or_zero()
+            let b = s.data.len()/8
+            seed_vertex(mut s,center.add(p),normal,x*r*0.4+0.5,z*r*0.4+0.5)
+            if i>0 {
+                if j==1 { seed_tri(mut s,0,b,b-1) }
+                else { seed_quad(mut s,b-n-2,b-n-1,b,b-1) }
+            }
+        }
+    }
+    let sand = spec.primary.unwrap_or(0xffdf9e)
+    a.part("sand",finish_surface(move s.data,move s.indices)?,sand,spec.accent.unwrap_or(0xc78252),math.Vec3.ZERO)?
+    if stones { a.part("stones",shoreline_stones(spec,radius,height)?,0x886456,0xf7c999,math.Vec3.ZERO)? }
+    move a
+}
+priv fn palm_crown(spec: AssetSeed, crown: math.Vec3, h: f32) -> Geometry fails { Diagnostic } {
+    let s = Surface {}
+    let steps = 10+spec.quality.to_u64()*10
+    // Two tiers of fronds. Paired blades fold along a central rib. Alternating
+    // cuts and the seeded flutter phase stay separate from the topology.
+    for leaf in 0..14 {
+        let key = leaf.to_u32()*5+1
+        let tier = if leaf<8 { 0.0 } else { 1.0 }
+        let angle = 2.3999632*leaf.to_f32()+0.32*variation(spec.seed,key)
+        let (z,x) = std.f32.sin_cos(angle)
+        let axis = math.Vec3.new(x,0.0,z)
+        let side = math.Vec3.new(-z,0.0,x)
+        let length = h*(0.50+0.16*variation(spec.seed,key+1)-tier*0.18)
+        let drop = 0.83+0.22*variation(spec.seed,key+2)-tier*0.21
+        let lift = 0.63+tier*0.38
+        let bend = 0.31*(variation(spec.seed,key+3)-0.5)
+        let broad = 0.085+0.022*variation(spec.seed,key+4)
+        for i in 0..=steps {
+            let t = unit(i,steps)
+            let y = lift*t-drop*t*t
+            let center = crown.add(axis.scale(length*t)).add(math.Vec3.Y.scale(length*y))
+                .add(side.scale(bend*length*t*t))
+            let wide = h*(0.003+broad*std.f32.sqrt(std.num.max(0.0,std.f32.sin(t*std.f32.PI))))
+            let cuts = if i%2 == 0 || spec.quality == 0 { 1.0 } else { 0.38+0.50*variation(spec.seed,key+100+i.to_u32()) }
+            let normal = math.Vec3.Y.sub(axis.scale(lift-2.0*drop*t))
+            let b = s.data.len()/8
+            for j in 0..3 {
+                let sign = j.to_f32()-1.0
+                let out = std.f32.abs(sign)*wide*cuts
+                let p = center.add(side.scale(sign*out)).add(axis.scale(out*0.35)).sub(math.Vec3.Y.scale(out*0.43))
+                let n = normal.add(side.scale(sign*0.53)).normalize_or_zero()
+                seed_vertex(mut s,p,n,sign,t)
+            }
+            if i>0 {
+                seed_quad(mut s,b-3,b-2,b+1,b)
+                seed_quad(mut s,b-2,b-1,b+2,b+1)
+            }
+        }
+    }
+    finish_surface(move s.data,move s.indices)?
+}
+
+pub fn palm_tree(spec: AssetSeed, height: f32 = 4.0, lean: f32 = -0.20, sway: f32 = 0.10) -> SeededAsset fails { Diagnostic } {
+    let a = seed_asset(spec)?
+    asset_parameter(spec.id,"trunk height",height,0.5,25.0)?
+    asset_parameter(spec.id,"lean",lean,-0.75,0.75)?
+    asset_parameter(spec.id,"sway",sway,0.0,height*0.25)?
+    a.amplitude = sway
+    let base = point3_vector(spec.origin)
+    let end = math.Vec3.new(lean*height,height,height*(variation(spec.seed,81)-0.5)*0.24)
+    let crown = base.add(end)
+    a.mark("crown",crown)
+    let s = Surface {}
+    let n = 6+spec.quality.to_u64()*4
+    let m = 8+spec.quality.to_u64()*6
+    for j in 0..=m {
+        let t = unit(j,m)
+        let drift = 1.65*t-0.65*t*t
+        let center = base.add(math.Vec3.new(end.x*drift,end.y*t,end.z*drift))
+        let radius = height*(0.033+0.024*std.f32.exp(-t*14.0)-0.009*t+0.0015*(j%2).to_f32())
+        for i in 0..=n {
+            let (x,z) = circle_sample(i,n)
+            let p = center.add(math.Vec3.new(x*radius,0.0,z*radius))
+            let normal = math.Vec3.new(x,-(end.x*x+end.z*z)*(1.65-1.3*t)/height,z).normalize_or_zero()
+            let k = s.data.len()/8
+            seed_vertex(mut s,p,normal,unit(i,n),t)
+            if i>0 && j>0 { seed_quad(mut s,k-n-2,k-n-1,k,k-1) }
+        }
+    }
+    a.part("trunk",finish_surface(move s.data,move s.indices)?,spec.primary.unwrap_or(0xad6141),0xffca89,math.Vec3.ZERO)?
+    a.part("fronds",palm_crown(spec,crown,height)?,spec.accent.unwrap_or(0x209766),0xc2df44,math.Vec3.new(sway,sway,sway))?
+    move a
+}
+
+pub fn street_lamp(spec: AssetSeed, height: f32 = 2.4) -> SeededAsset fails { Diagnostic } {
+    let a = seed_asset(spec)?
+    asset_parameter(spec.id,"lamp height",height,0.4,12.0)?
+    let p = point3_vector(spec.origin)
+    let n = 8+4*spec.quality
+    let tint = spec.primary.unwrap_or(0x163550)
+    let light = spec.accent.unwrap_or(0xffde83)
+    let r = height*(0.059+variation(spec.seed,2)*0.017)
+    a.mark("light",p.add(math.Vec3.Y.scale(0.838*height)))
+    a.mark("top",p.add(math.Vec3.Y.scale(height)))
+    let pole = lathe_geometry([
+        Point2 { x: r*0.81,y: 0.0 }, Point2 { x: r*0.81,y: height*0.05 },
+        Point2 { x: r*0.54,y: height*0.071 }, Point2 { x: r*0.49,y: height*0.21 },
+        Point2 { x: r*0.31,y: height*0.24 }, Point2 { x: r*0.24,y: height*0.71 },
+        Point2 { x: r*0.81,y: height*0.75 }, Point2 { x: r*0.81,y: height*0.77 }
+    ],n)?
+    let glass = cylinder_geometry(r,r*0.75,height*0.14,n,1,false)?
+    let cap = lathe_geometry([
+        Point2 { x: 0.0,y: height*0.91 }, Point2 { x: r*1.34,y: height*0.91 },
+        Point2 { x: r*1.34,y: height*0.92 }, Point2 { x: r*0.26,y: height*0.97 },
+        Point2 { x: r*0.20,y: height*0.99 }, Point2 { x: 0.0,y: height }
+    ],n)?
+    a.part("post",shifted_mesh(move pole,p),tint,light,math.Vec3.ZERO)?
+    a.part("lantern",shifted_mesh(move glass,p.add(math.Vec3.Y.scale(height*0.84))),light,tint,math.Vec3.ZERO)?
+    a.part("cap",shifted_mesh(move cap,p),tint,light,math.Vec3.ZERO)?
+    move a
+}

@@ -1,6 +1,6 @@
 # Use Blood3D from an MCP client
 
-The local stdio server exposes nine tools through the Model Context Protocol. It uses the same scene compiler, reports, snapshots and WebGL2 renderer as the [CLI](cli.md). It is an optional development tool. The Blood package and exported browser scenes have no MCP or Node dependency.
+The local stdio server exposes ten tools through the Model Context Protocol. It uses the same scene compiler, reports, snapshots and WebGL2 renderer as the [CLI](cli.md). It is an optional development tool. The Blood package and exported browser scenes have no MCP or Node dependency.
 
 ## Connect a client
 
@@ -50,6 +50,7 @@ A [repair](repairs.md) edits the source. The returned patch records the original
 - `scene.create` accepts `{"folder":"sample","template":"framed"}`. Use `framed`, `shelf` or the intentionally broken `pedestal`. To create the directory repeat with `"apply":true,"revision":"absent"`. The parent must exist. Arbitrary code and overwrites are unsupported.
 - `scene.edit` accepts `{"folder":"practice","edits":[{"id":"ball","field":"color","value":3367031}]}`. A preview returns pixel feedback. To save, repeat with `apply` set to true and both `revision` and `sessionRevision` from inspection. This writes `practice/blood3d-edits.json`, a [session overlay](session.md). Reopen with `node tools/cli.mjs session practice --file practice/blood3d-edits.json` from the workspace, substituting the absolute path to the CLI.
 - `scene.query` with `{"folder":"practice","edited":true,"id":"ball","fields":["color","pixels"]}` reads the overlay. Source inspection, validation, rendering, profiling and snapshots use the original scene. To query a snapshot offline use `{"snapshot":"snapshot-A/scene.json","fields":["id","position"]}` with the returned path.
+- [`scene.optimize`](optimizer.md) accepts `{"folder":"practice","fps":60,"max_error":0,"save":true}`. Review `optimization.choice.met` and the candidate rejection reasons. Pass the returned `plan_file` as `plan` to `scene.render` for a measured view. Omit it to restore the original.
 - `scene.profile` accepts `{"folder":"practice","width":640,"height":480,"samples":30}`. It warms three frames and measures exact color draws at a fixed pose and time. CPU submission excludes readback. Synchronized time includes one pixel of blocking readback. Both report median and p95 milliseconds. No GPU timer is sampled, so `gpu_ms` is null.
 
 Run `npm run test:mcp` to launch an SDK client against isolated workspaces and exercise discovery, permissions, CLI consistency, repair, rendering, editing and offline comparison.

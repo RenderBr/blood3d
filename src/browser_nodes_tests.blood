@@ -1,0 +1,54 @@
+namespace blood3d
+
+test "node graphs serialize, infer widths, lower functions and guard edges" {
+    let f=NodeBody {}
+    let a=f.op("arg")
+    let _=f.op("sin",[a])
+    let b=NodeBody {}
+    let t=b.op("time")
+    let w=b.call(0,t)
+    let _=b.op("vec4",[w])
+    let graph=NodeGraph {stage:"fragment",functions:[NodeFunction {width:1,body:move f}],body:move b}
+    let json=std.json.encode(graph)
+    let copy=std.json.decode<NodeGraph>(json)?
+    let p=copy.compile()?
+    assert p.wgsl.contains("fn func0(arg:f32)") && p.glsl.contains("float func0(float arg)")
+    assert p.wgsl.contains("sin(v0)")
+    assert std.json.encode(graph.compile()?)==std.json.encode(p)
+    graph.body.nodes[1].function=1
+    assert (try graph.compile()).err() is .Some(e) && e.code=="nodes.type"
+    graph.body.nodes[1].function=0
+    graph.body.nodes[1].inputs=[2]
+    assert (try graph.compile()).err() is .Some(e) && e.code=="nodes.edge"
+}
+
+test "node graphs reject invalid types, stages, injected operations and recursive calls" {
+    let b=NodeBody {}
+    let u=b.op("uv")
+    let half=b.number(0.5)
+    let _=b.op("add",[half,u])
+    let g=NodeGraph {stage:"fragment",body:move b}
+    assert (try g.compile()).err() is .Some(e) && e.code=="nodes.type"
+    g.stage="compute"
+    assert (try g.compile()).err() is .Some(e) && e.code=="nodes.stage"
+    g.body.nodes[0].op="injected code"
+    assert (try g.compile()).err() is .Some(e) && e.code=="nodes.operation"
+    let b2=NodeBody {}
+    let x=b2.op("arg")
+    let _=b2.call(0,x)
+    g.functions.push(NodeFunction {width:1,body:move b2})
+    assert (try g.compile()).err() is .Some(e) && e.code=="nodes.type"
+    g.schema_version=2
+    assert (try g.compile()).err() is .Some(e) && e.code=="nodes.graph"
+}
+
+test "storage graphs explicitly omit GLSL" {
+    let b=NodeBody {}
+    let _=b.op("storage")
+    let g=NodeGraph {stage:"compute",body:move b}
+    let p=g.compile()?
+    assert p.glsl.is_empty() && p.wgsl.contains("read_write")
+    g.stage="fragment"
+    let r=g.compile()?
+    assert r.glsl.is_empty() && r.wgsl.contains("var<storage,read>")
+}

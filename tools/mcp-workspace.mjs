@@ -113,6 +113,20 @@ export function workspaceTools({root,write,trust}) {
       }
       return sessionAction(folder,overlay,args,edited?filters:null,revision)
     }
+    if(tool==='optimize') {
+      const {optimize}=await import('./optimize.mjs')
+      const {poses,times,sizes,assertions,...budget}=params
+      const full=await optimize(folder,{poses,times,sizes,budget,checks:assertions?json(jsonPath(assertions)):undefined})
+      if(!full.ok) return result(full)
+      if(save) {
+        const dest=join(mkdtempSync(join(root,'optimization-')),'plan.json')
+        writeFileSync(dest,JSON.stringify(full)+'\n',{flag:'wx'})
+        full.plan_file=relative(root,dest).split('\\').join('/')
+      }
+      // Keep the per-frame samples in the optional file, outside model context.
+      full.optimization.candidates=full.optimization.candidates.map(({rows,...candidate})=>({...candidate,views:rows.length}))
+      return result(full)
+    }
     if(tool==='repair') {
       const {repair}=await import('./repairs.mjs')
       check(!apply || args.proposal,'Review a dry run and supply its proposal to apply.','mcp.proposal')
@@ -153,6 +167,7 @@ export function workspaceTools({root,write,trust}) {
         } finally {await session.close()}
       } finally {await browser.close()}
     }
+    if(args.plan) config.optimization=(await import('./optimize.mjs')).loadPlan(folder,jsonPath(args.plan),config)
     const out=save ? mkdtempSync(join(root,'capture-')) : null
     const {map,manifest,images}=await render(folder,{...config,out},!out)
     const errors=captureDiagnostics(map,manifest,args.requireVisible??[])

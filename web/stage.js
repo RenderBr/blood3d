@@ -80,8 +80,10 @@ async function start() {
     let current
     try {
       const list = active === world ? draws : drawsFor(active.scene)
-      current = active === world ? renderer : makeRenderer(canvas, compileDraws(active,list), list)
       const frame = active.camera(width / height, poses[name])
+      const plan=options.optimization
+      current = plan ? (await import('./optimizer.js')).checkedRenderer(canvas,active,frame,plan.path,plan.max_error)
+        : active === world ? renderer : makeRenderer(canvas, compileDraws(active,list), list)
       const images = {}
       // Read pixels and encode PNGs before the browser composites this frame.
       current.draw(frame, true, true)
@@ -89,11 +91,12 @@ async function start() {
       const map = countIDs(pixels, list)
       if (passes.includes('id')) images.id = canvas.toDataURL()
       if (passes.includes('color')) {
-        current.draw(frame, false, true)
+        current.draw(frame, false, plan?.path!=='adaptive')
         images.color = canvas.toDataURL()
       }
       if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('Capture failed')
       const metadata = {
+        ...(plan && {optimization:plan}),
         viewport: { width, height }, pose: name, passes, time_s: time, seed: 0,
         timeline: world.sample ? 'scene_at' : 'static',
         camera: { ...active.scene.camera, aspect: width / height, eye: [...frame.eye],
@@ -148,6 +151,8 @@ async function start() {
   })
   if (headless) {
     window.captureFrame = capture
+    window.optimizeScene = async ({budget,views}) =>
+      (await import('./optimizer.js')).optimizeViews(canvas,world,budget,views)
     // The profiler times the same exact color path as capture, excluding PNG
     // encoding and page transport. A single pixel forces completion each frame.
     window.profileFrame = ({width,height,pose,time,samples}) => {

@@ -22,7 +22,7 @@ for (const [key,path] of showcase) {
 writeFileSync(join(dest,'web/routes.json'),JSON.stringify([...showcase.keys()]))
 copy('web/index.html','web/depth.html')
 for (const file of ['gallery.js','gallery.css','results.js','results.css','stage.css','style.css','engines.css','stage.js','diagnostics.js','targets.js','world.js','batches.js','fast.js','resources.js','pcf.js','visibility.js','vertex-packing.js','demo.js','renderer.js',
-  'site.js','site.css','compare.js','engines.js','three-view.js','scene.wasm']) copy('web/' + file)
+  'site.js','site.css','compare.js','timing.js','optimizer.js','engines.js','three-view.js','scene.wasm']) copy('web/' + file)
 copy(buildRunner('examples/still-life', 'report'), 'web/world.wasm')
 for (const name of readdirSync('web/street')) {
   if (/\.(js|html|css)$/.test(name)) copy('web/street/' + name)

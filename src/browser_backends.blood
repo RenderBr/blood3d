@@ -1,0 +1,22 @@
+namespace blood3d
+
+@derive(std.Json)
+pub struct BackendOptions {
+    pub backend: str = "auto"
+    pub samples: u32 = 1
+    pub orbit: bool = false
+}
+
+// This export reuses the standard scene resolver and camera Wasm. Existing
+// html() and interactive_html() exports retain their WebGL2 host unchanged.
+pub fn backend_html(move scene: Scene, options: BackendOptions) -> str fails { Diagnostic } {
+    if options.backend != "auto" && options.backend != "webgpu" && options.backend != "webgl2" {
+        fail issue("backend.name",options.backend,"Choose auto, webgpu or webgl2.")
+    }
+    if options.samples != 1 && options.samples != 4 {
+        fail issue("backend.samples","samples","Choose 1 or 4 samples.")
+    }
+    let report = resolve(move scene)
+    let data = "[${std.json.encode(report)},${std.json.encode(options)}]".replace("<",r"\u003c")
+    browser_backend_page().replace("__BACKENDS__",browser_backends()).replace("__BACKEND_SCENE__",data)
+}

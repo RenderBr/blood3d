@@ -16,6 +16,10 @@ The development checkout includes additional offline exporters. These APIs are n
 - [Build a custom mesh](mesh.md) with `Geometry` and `geometry_html`. The [two-material example](../examples/browser/custom-geometry/main.blood) generates normals and tangents from indexed vertices and UVs. The [WebGL2 API](geometry.md) supports partial vertex and index updates.
 - [Import glTF and GLB](gltf.md) with `import_gltf`. Edit the hierarchy in Blood and export a static, textured preview with `gltf_html`. See the [retro camera](../examples/browser/gltf/main.blood).
 - [Build a product viewer](product.md) with selectable camera parts and swappable finishes.
+- [Generate an island](island.md) with a seeded palm, sky, sandbar, animated ocean and streetlight.
+- [Choose WebGPU or WebGL2](backends.md) for a mesh scene and inspect device capabilities and picking IDs.
+- [Compose shader nodes](nodes.md) for materials, image filters and WebGPU compute.
+- [Set a frame or memory budget](optimizer.md) and compare measured alternatives at fixed poses and times.
 - [Animate a pearl](shaders.md) with a custom displacement shader and texture.
 - [Light a copper knot](lighting.md) with a spotlight, a shadow map and fog. [Compare materials](materials.md) on a board of copper, clearcoat and glass samples.
 - [Animate a glTF character](rigs.md) or [render repeated models with adaptive detail](instances.md).

@@ -1,0 +1,122 @@
+namespace gallery.probe
+
+fn gradient() -> blood3d.NodeGraph {
+    let f=blood3d.NodeBody {}
+    let a=f.op("arg")
+    let _=f.op("mul",[a,a])
+    let b=blood3d.NodeBody {}
+    let uv=b.op("uv")
+    let x=b.op("x",[uv])
+    let y=b.op("y",[uv])
+    let surface=b.op("vec3",[x,y,x])
+    let normal=b.op("normalize",[surface])
+    let light=b.literal([0.0,1.0,0.0])
+    let sun=b.op("dot",[normal,light])
+    let shade=b.call(0,sun)
+    let gain=b.op("control")
+    let blue=b.op("mul",[shade,gain])
+    let half=b.number(0.5)
+    let branch=b.op("less",[x,half])
+    let r=b.op("if",[branch,x,y])
+    let g=b.op("if",[branch,y,x])
+    let alpha=b.number(1.0)
+    let _=b.op("vec4",[r,g,blue,alpha])
+    blood3d.NodeGraph {stage:"fragment",functions:[blood3d.NodeFunction{width:1,body:move f}],body:move b}
+}
+
+fn bands() -> blood3d.NodeGraph {
+    let b=blood3d.NodeBody {}
+    let uv=b.op("uv")
+    let u=b.op("x",[uv])
+    let v=b.op("y",[uv])
+    let one=b.number(1.0)
+    let two=b.number(2.0)
+    let zero=b.number(0.0)
+    let clock=b.op("time")
+    let x=b.op("sub",[u,clock])
+    let y=b.op("add",[v,clock])
+    let p=b.op("vec2",[x,y])
+    let d=b.op("length",[p])
+    let turn=b.op("sin",[d])
+    let freq=b.op("cos",[y])
+    let mag=b.op("abs",[freq])
+    let layer=b.op("pow",[mag,two])
+    let red=b.op("div",[layer,two])
+    let green=b.op("smoothstep",[zero,one,turn])
+    let hi=b.op("greater",[u,clock])
+    let lo=b.op("step",[clock,u])
+    let ramp=b.op("fract",[y])
+    let a=b.op("sqrt",[ramp])
+    let upper=b.op("min",[turn,one])
+    let blue=b.op("if",[hi,a,upper])
+    let cut=b.op("clamp",[blue,zero,one])
+    let alpha=b.op("max",[one,lo])
+    let _=b.op("vec4",[red,green,cut,alpha])
+    blood3d.NodeGraph {stage:"fragment",body:move b}
+}
+
+fn filter() -> blood3d.NodeGraph {
+    let b=blood3d.NodeBody {}
+    let uv=b.op("uv")
+    let pixel=b.op("image",[uv])
+    let history=b.op("history",[uv])
+    let weight=b.op("control")
+    let _=b.op("mix",[pixel,history,weight])
+    blood3d.NodeGraph {stage:"fragment",body:move b}
+}
+
+fn simulate() -> blood3d.NodeGraph {
+    let b=blood3d.NodeBody {}
+    let state=b.op("storage")
+    let id=b.op("index")
+    let dt=b.op("control")
+    let scale=b.number(0.001)
+    let accel=b.op("mul",[id,scale])
+    let pos=b.op("x",[state])
+    let v=b.op("y",[state])
+    let dv=b.op("mul",[accel,dt])
+    let velocity=b.op("add",[v,dv])
+    let dx=b.op("mul",[velocity,dt])
+    let next=b.op("add",[pos,dx])
+    let rem=b.op("zw",[state])
+    let _=b.op("vec4",[next,velocity,rem])
+    blood3d.NodeGraph {stage:"compute",body:move b}
+}
+
+fn display() -> blood3d.NodeGraph {
+    let b=blood3d.NodeBody {}
+    let _=b.op("storage")
+    blood3d.NodeGraph {stage:"fragment",body:move b}
+}
+
+fn material() -> blood3d.NodeGraph {
+    let b=blood3d.NodeBody {}
+    let n=b.op("normal")
+    let light=b.literal([0.0,0.0,1.0])
+    let dot=b.op("dot",[n,light])
+    let zero=b.number(0.0)
+    let half=b.number(0.5)
+    let one=b.number(1.0)
+    let lambert=b.op("max",[zero,dot])
+    let _=b.op("vec4",[lambert,half,zero,one])
+    blood3d.NodeGraph {stage:"material",body:move b}
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    gallery.main()?
+    std.sys.write_text("nodes.js",blood3d.node_module())?
+    let graphs=[gradient(),filter(),simulate(),display(),bands()]
+    let programs:Vec<blood3d.NodeProgram>=[]
+    for g in graphs { programs.push(g.compile()?) }
+    std.sys.write_text("programs.json",std.json.encode(programs))?
+    let draw=blood3d.PassDraw {geometry:0,code:1,shader:.Some(material().material()?)}
+    let plan=blood3d.PassPlan {
+        geometry:[blood3d.sphere_geometry(1.0,48,32)?]
+        passes:[blood3d.RenderPass {draws:[move draw],background:.Some(0x000000)}]
+    }
+    let camera=blood3d.Camera { fov_y:0.78 }
+    camera.eye.y=0.0
+    camera.eye.z=4.3
+    camera.target.y=0.0
+    std.sys.write_text("material.html",blood3d.passes_html(plan,camera,blood3d.Lighting {})?)?
+}
