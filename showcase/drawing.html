@@ -1989,14 +1989,23 @@ function buildRenderer(gl, world, draws, scope, edits) {
   // its vertex math with the reference renderer. Other frames may take the
   // fast path. It differs by isolated pixels along edges.
   function draw(camera, ids = false, exact = false) {
-    if (width !== canvas.width || height !== canvas.height) {
+    // XR submits multiple viewports per canvas. Invalidate the mono cache so
+    // the first regular draw after a session restores full size and clear.
+    if (camera.xrViewport) {
+      const {x,y,width:w,height:h}=camera.xrViewport
+      gl.viewport(x,y,w,h)
+      width=height=0
+      cleared=null
+    } else if (width !== canvas.width || height !== canvas.height) {
       width = canvas.width
       height = canvas.height
       gl.viewport(0, 0, width, height)
     }
     if (cleared !== ids) {
       cleared = ids
-      gl.clearColor(...(ids ? [0, 0, 0] : clear), 1)
+      if (camera.xrViewport && camera.xrTransparent && !ids) gl.clearColor(0,0,0,0)
+      else gl.clearColor(...(ids ? [0, 0, 0] : clear), 1)
+      if (camera.xrViewport) cleared=null
     }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     if (fast) {
