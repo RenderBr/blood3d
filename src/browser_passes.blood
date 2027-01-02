@@ -37,13 +37,18 @@ pub struct PassDraw {
     pub model: Vec<f32> = [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0]
     pub state: DrawState = DrawState {}
     pub unlit: bool = false
+    pub cast_shadow: bool = false
+    pub receive_shadow: bool = false
+    @std.Json(omit_empty) pub material: Option<SurfaceMaterial> = .None
     @std.Json(omit_empty) pub maps: Option<TextureMaps> = .None
     @std.Json(omit_empty) pub source: Option<u64> = .None
+    @std.Json(omit_empty) pub transmission_source: Option<u64> = .None
 }
 
 @derive(std.Json)
 pub struct RenderPass {
     pub draws: Vec<PassDraw>
+    @std.Json(omit_empty) pub rig: Option<LightRig> = .None
     pub clip_space: bool = false
     pub samples: u32 = 0
     pub width: u32 = 0
@@ -71,12 +76,6 @@ priv fn pass_op_valid(op: str) -> bool {
         "keep" | "zero" | "replace" | "incr" | "decr" | "invert" | "incr_wrap" | "decr_wrap" => true
         _ => false
     }
-}
-
-priv fn pass_vector(v: Vec<f32>, size: u64) -> bool {
-    if v.len() != size { return false }
-    for x in v { if !std.f32.is_finite(x) { return false } }
-    true
 }
 
 priv fn validate_draw_state(s: DrawState, at: str) fails { Diagnostic } {
@@ -113,6 +112,7 @@ pub fn PassPlan.validate(plan: PassPlan) fails { Diagnostic } {
     for mesh in plan.geometry { mesh.validate()? }
     for i in 0..plan.passes.len() {
         let p = plan.passes[i]
+        if p.rig is .Some(rig) { rig.validate()? }
         if (p.width == 0) != (p.height == 0) || p.samples == 1 || !pass_rect(p.viewport,p.width,p.height) ||
            !pass_rect(p.scissor,p.width,p.height) {
             fail issue("pass.target","passes/$i","Use both dimensions or neither, 0 or 2+ samples, and valid rectangles.")
@@ -131,12 +131,28 @@ pub fn PassPlan.validate(plan: PassPlan) fails { Diagnostic } {
             let det = m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5])
             if det == 0.0 || !std.f32.is_finite(det) { fail issue("pass.model",at,"Provide an invertible model matrix.") }
             validate_draw_state(d.state,at)?
+            if d.transmission_source is .Some(index) {
+                if index >= i || d.material.is_none() {
+                    fail issue("pass.transmission",at,"Supply a material and an earlier color pass for refraction.")
+                }
+            }
+            if d.material is .Some(material) {
+                if d.unlit || d.source.is_some() {
+                    fail issue("pass.material",at,"Choose a surface material or an unlit draw without a material.")
+                }
+                material.validate(at)?
+            }
             if d.source is .Some(index) {
                 if index >= i || d.maps.is_some() || !has_attribute(plan.geometry[d.geometry],"uv") {
                     fail issue("pass.source",at,"Sample a previous pass on a mesh with UVs and no other maps.")
                 }
             }
-            if d.maps is .Some(maps) { maps.validate(plan.geometry[d.geometry])? }
+            if d.maps is .Some(maps) {
+                if surface_maps(maps) && d.material is .None {
+                    fail issue("texture.material",at,"Add a SurfaceMaterial to sample occlusion, metallic-roughness or emissive maps.")
+                }
+                maps.validate(plan.geometry[d.geometry])?
+            }
         }
     }
 }
@@ -145,10 +161,16 @@ pub fn pass_package(plan: PassPlan, camera: Camera, lighting: Lighting, move ass
     plan.validate()?
     let files = plan_assets(move assets)?
     for p in plan.passes {
+        if p.rig is .Some(rig) {
+            if rig.environment is .Some(t) { check_image_assets(t,files.entries)? }
+        }
         for draw in p.draws {
             if draw.maps is .Some(maps) {
                 if maps.color is .Some(color) { check_map_assets(color,files.entries)? }
                 if maps.normal is .Some(normal) { check_map_assets(normal,files.entries)? }
+                if maps.occlusion is .Some(occlusion) { check_map_assets(occlusion,files.entries)? }
+                if maps.emissive is .Some(emissive) { check_map_assets(emissive,files.entries)? }
+                if maps.metallic_roughness is .Some(mr) { check_map_assets(mr,files.entries)? }
             }
         }
     }

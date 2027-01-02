@@ -42,45 +42,6 @@ priv fn ancestor(a: u64, b: u64, parents: Vec<u64>) -> bool {
     false
 }
 
-priv fn position_node(op: Placement, ids: Map<str,u64>, nodes: Vec<Node>,
-                      order: Vec<u64>, parents: Vec<u64>, mut worlds: Vec<math.Mat4>,
-                      mut boxes: Vec<math.Aabb>) -> Option<Diagnostic> {
-    let .Some(i) = ids.lookup(op.object) else {
-        return .Some(issue("node.not_found", op.object, "Choose an existing object to move."))
-    }
-    let .Some(j) = ids.lookup(op.reference) else {
-        return .Some(issue("node.not_found", op.reference, "Choose an existing placement reference."))
-    }
-    if ancestor(i, j, parents) || ancestor(j, i, parents) || boxes[i].is_empty() || boxes[j].is_empty() {
-        return .Some(issue("placement.invalid", op.object, "Choose nonempty objects in separate subtrees."))
-    }
-    if op.kind == .Rest && !horizontal_base(nodes[j], worlds[j]) {
-        return .Some(issue("support.unsupported", op.reference, "Use an axis-aligned box or plane."))
-    }
-    let difference = boxes[j].center().sub(boxes[i].center())
-    let shift = match op.kind {
-        .Rest => math.Vec3.new(0.0, boxes[j].max.y - boxes[i].min.y, 0.0)
-        .Center => math.Vec3.new(difference.x, 0.0, difference.z)
-    }
-    // A world translation on the left also works for rotated, scaled parents.
-    let translation = math.Mat4.from_translation(shift)
-    let moving: Vec<bool> = Vec.filled(nodes.len(), false)
-    for k in order {
-        moving[k] = k == i || (parents[k] != nodes.len() && moving[parents[k]])
-        if moving[k] {
-            let world = translation.mul(worlds[k])
-            let bounds = geometry_bounds(nodes[k], world)
-            if !world.is_finite() || (nodes[k].shape != .Group && !bounds.is_finite()) {
-                return .Some(issue("node.non_finite", nodes[k].id, "Reduce the placement distance."))
-            }
-            worlds[k] = world
-            boxes[k] = bounds
-        }
-    }
-    aggregate(nodes, order, parents, mut boxes)
-    .None
-}
-
 priv fn valid_margin(m: f32) -> bool {
     std.f32.is_finite(m) && m >= 0.0 && m < 0.5
 }

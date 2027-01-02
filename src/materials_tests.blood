@@ -1,0 +1,30 @@
+namespace blood3d
+
+test "surface validation rejects nonphysical ranges before exporting the pass" {
+    let m = SurfaceMaterial { model: "physical", transmission: 0.85, emissive: [4.0,0.0,1.0] }
+    m.validate("glass")?
+    m.ior = 0.75
+    assert (try m.validate("glass")).err() is .Some(e) && e.code == "material.optics" && e.object == "glass"
+    m.ior = 1.5
+    m.clearcoat = 1.1
+    assert (try m.validate("glass")).err() is .Some(e) && e.code == "material.factor"
+    m.clearcoat = 0.0
+    m.sheen_color = [0.1,0.2]
+    assert (try m.validate("glass")).err() is .Some(e) && e.code == "material.color"
+    m.model = "unknown"
+    assert (try m.validate("glass")).err() is .Some(e) && e.code == "material.model"
+}
+
+test "packed metallic roughness maps require a surface, linear data and bound assets" {
+    let mr = TextureMap { texture: Texture { images: ["coating"], color_space: "srgb" } }
+    let maps = TextureMaps { metallic_roughness: .Some(move mr) }
+    let draw = PassDraw { geometry: 0, code: 7, maps: .Some(maps.clone()) }
+    let plan = PassPlan { geometry: [plane_geometry(1.0,1.0,1,1)?], passes: [RenderPass { draws: [move draw] }] }
+    assert (try plan.validate()).err() is .Some(e) && e.code == "texture.material"
+    plan.passes[0].draws[0].material = .Some(SurfaceMaterial {})
+    assert (try plan.validate()).err() is .Some(e) && e.code == "texture.material"
+    maps.metallic_roughness = .Some(TextureMap { texture: Texture { images: ["coating"] } })
+    plan.passes[0].draws[0].maps = .Some(move maps)
+    plan.validate()?
+    assert (try passes_html(plan,Camera {},Lighting {})).err() is .Some(e) && e.code == "texture.image_asset"
+}

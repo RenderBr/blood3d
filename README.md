@@ -11,8 +11,38 @@
 ## Why blood3d?
 
 - **Give AI agents a way to check their work.** In the [pedestal example](examples/pedestal/scene.blood), the [CLI](docs/cli.md) reports a 10 cm overlap in JSON. An agent can [fix it with `place_on`](examples/pedestal-fixed/scene.blood), verify the gap is zero, and count visible pixels to confirm the ball is in view.
-- **Make scene edits predictable.** Named objects, placement rules, and camera helpers let agents change one part of a scene while preserving the rest. In [30 one-shot trials](docs/agent-benchmark.md), agents passed **15/15** with structured feedback and helper references, versus **13/15** with source and previews alone. [Get the agent skill](skills/blood-web3d/SKILL.md).
-- **Update thousands of objects efficiently.** The renderer batches compatible meshes and uploads changed transforms together. With [4,096 moving boxes](docs/benchmarks.md#dense-transform-updates) on a Radeon 780M, median CPU submission took **0.120 ms** for blood3d on `main` and 0.135 ms for Three.js.
+- **Make scene edits predictable.** Named objects, placement rules, and camera helpers let agents change one part of a scene while preserving the rest. [Get the agent skill](skills/blood-web3d/SKILL.md).
+- **Update thousands of objects efficiently.** The renderer batches compatible meshes and uploads changed transforms together.
+
+## Benchmarks
+
+### AI scene editing
+
+Both groups received Blood source and color previews. The second also received measurements, diagnostics, per-object pixel counts, and helper references.
+
+| Tasks passed on the first attempt | Source + previews | With structured feedback |
+| --- | ---: | ---: |
+| Build, repair, reveal, and recolor | 12/12 | 12/12 |
+| Frame a group in portrait and landscape | 1/3 | **3/3** |
+| **Total** | **13/15** | **15/15** |
+
+These [30 trials](docs/agent-benchmark.md) compare feedback within blood3d. The [Three.js agent comparison](https://github.com/RenderBr/blood3d/issues/37) is planned.
+
+### Rendering vs. Three.js
+
+Median synchronized frame time in milliseconds on a Radeon 780M with Chrome 159, using the development build. Lower is better.
+
+| Scene | blood3d | Three.js r188 |
+| --- | ---: | ---: |
+| 16 moving boxes | 0.465 | 0.500 |
+| 256 alternating boxes and planes | 0.485 | 0.505 |
+| 256 alternating boxes and spheres | 0.690 | 0.760 |
+| 4,096 moving boxes | 0.660 | 0.670 |
+| 4,096 boxes, one edit | 0.580 | 0.595 |
+| 4,096 boxes, camera only | 0.575 | 0.585 |
+| [Trade Winds](https://renderbr.github.io/blood3d/beach/), 660,204 triangles | 3.600 | 3.835 |
+
+The [six live workloads](docs/benchmarks.md#dense-transform-updates) summarize five runs at 640 × 480. [Trade Winds](docs/benchmarks.md#trade-winds-beach) used one run at 1280 × 720. Timings include a blocking pixel readback. The small lead for 4,096 moving boxes reversed in a separate three-way test. [See CPU, GPU, and p95 timings](docs/benchmarks.md).
 
 ## Build your first browser scene
 

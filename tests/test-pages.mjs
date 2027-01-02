@@ -34,7 +34,7 @@ try {
   page.setDefaultTimeout(30000)
   await page.goto(root)
   const cards=await page.locator('.card').evaluateAll(as=>as.map(a=>a.href))
-  assert.equal(cards.length,15)
+  assert.equal(cards.length,17)
   assert(await page.evaluate(()=>[...document.images].every(img=>img.naturalWidth)))
   await page.click('button[aria-label="Next feature"]')
   assert.equal(await page.innerText('h1'),'Sunset portal')
@@ -67,7 +67,7 @@ try {
     assert.deepEqual(errors,[],href+' '+errors.join(', '))
   }
   await demo(root+'?demo=assets&hosted')
-  for(const name of ['framed','nested','pedestal','pedestal-fixed']) {
+  for(const name of ['framed','nested','pedestal','pedestal-fixed','shelf']) {
     await page.goto(root+'viewer/?scene='+name)
     await page.locator('body[data-frame=ready]').waitFor()
     assert.equal(await page.inputValue('#example'),name)

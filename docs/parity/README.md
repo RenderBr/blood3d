@@ -49,6 +49,8 @@ Review the installed version, both manifests and the reference constant together
 | gltf | `npm run test:gltf` | GLB, multi-file and embedded glTF against GLTFLoader r188 |
 | targets | `npm run test:targets` | WebGL2 framebuffer attachments, MSAA, readback and restoration |
 | passes | `npm run test:passes` | Stencil portal, transparent sorting, clipping, write masks and ID isolation |
+| lighting | `npm run test:lighting` | Light attenuation, moving shadows, fog and environment rotation |
+| materials | `npm run test:materials` | Shading, texture channels, optical effects and paired r188 sphere renders |
 | examples | `npm run test:examples` | Public Blood demos and hosted versus embedded output |
 | resources | `npm run test:resources` | Resource sharing, release, context loss and recovery |
 

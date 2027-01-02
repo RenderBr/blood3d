@@ -1,0 +1,129 @@
+namespace blood3d
+
+// Units are meters, radians and linear RGB. Shadow cameras look from the
+// light position toward its target. A spot inherits its cone as the frustum.
+@derive(std.Json)
+pub struct ShadowMap {
+    pub size: u32 = 512
+    pub near: f32 = 0.1
+    pub far: f32 = 50.0
+    pub span: f32 = 10.0
+    pub bias: f32 = 0.0005
+    pub normal_bias: f32 = 0.0
+    pub filter: str = "pcf"
+    pub auto_update: bool = true
+}
+
+@derive(std.Json)
+pub struct Light {
+    pub type: str = "directional"
+    pub color: Vec<f32> = [1.0,1.0,1.0]
+    pub ground: Vec<f32> = [0.0,0.0,0.0]
+    pub intensity: f32 = 1.0
+    pub position: Vec<f32> = [0.0,1.0,0.0]
+    pub target: Vec<f32> = [0.0,0.0,0.0]
+    pub distance: f32 = 0.0
+    pub decay: f32 = 2.0
+    pub angle: f32 = 0.7853982
+    pub penumbra: f32 = 0.0
+    pub width: f32 = 1.0
+    pub height: f32 = 1.0
+    pub roll: f32 = 0.0
+    @std.Json(omit_empty) pub shadow: Option<ShadowMap> = .None
+}
+
+@derive(std.Json)
+pub struct Fog {
+    pub mode: str = "linear"
+    pub color: Vec<f32> = [1.0,1.0,1.0]
+    pub near: f32 = 1.0
+    pub far: f32 = 100.0
+    pub density: f32 = 0.01
+}
+
+@derive(std.Json)
+pub struct LightRig {
+    pub lights: Vec<Light> = []
+    // Nine real spherical harmonic RGB coefficients in Three.js order.
+    pub probe: Vec<Vec<f32>> = []
+    @std.Json(omit_empty) pub environment: Option<Texture> = .None
+    pub environment_intensity: f32 = 1.0
+    pub rotation: f32 = 0.0
+    pub sky: bool = false
+    @std.Json(omit_empty) pub fog: Option<Fog> = .None
+}
+
+priv fn light_color(c: Vec<f32>) -> bool {
+    pass_vector(c,3) && c[0] >= 0.0 && c[1] >= 0.0 && c[2] >= 0.0
+}
+
+pub fn LightRig.validate(rig: LightRig) fails { Diagnostic } {
+    if rig.lights.len() > 8 { fail issue("light.count","lights","Supply up to eight lights per pass.") }
+    let shadows: u64 = 0
+    for i in 0..rig.lights.len() {
+        let light = rig.lights[i]
+        let at = "lights/$i"
+        let kind = light.type
+        if kind != "ambient" && kind != "directional" && kind != "hemisphere" &&
+           kind != "point" && kind != "spot" && kind != "rect" {
+            fail issue("light.type",at,"Use ambient, directional, hemisphere, point, spot or rect.")
+        }
+        if !light_color(light.color) || !light_color(light.ground) ||
+           !std.f32.is_finite(light.intensity) || light.intensity < 0.0 {
+            fail issue("light.color",at,"Use nonnegative linear RGB triples and finite nonnegative intensity.")
+        }
+        let p = light.position
+        let t = light.target
+        if !pass_vector(p,3) || !pass_vector(t,3) || !std.f32.is_finite(light.roll) ||
+           (kind != "point" && kind != "ambient" && p[0] == t[0] && p[1] == t[1] && p[2] == t[2]) {
+            fail issue("light.pose",at,"Provide a finite position, roll and distinct target for directed lights.")
+        }
+        if !std.f32.is_finite(light.distance) || light.distance < 0.0 || !std.f32.is_finite(light.decay) || light.decay < 0.0 ||
+           !std.f32.is_finite(light.angle) || light.angle <= 0.0 || light.angle >= 1.57079633 ||
+           !std.f32.is_finite(light.penumbra) || light.penumbra < 0.0 || light.penumbra > 1.0 ||
+           !std.f32.is_finite(light.width) || !std.f32.is_finite(light.height) || light.width <= 0.0 || light.height <= 0.0 {
+            fail issue("light.shape",at,"Use nonnegative distance and decay, half angle in (0,pi/2), penumbra in [0,1] and positive dimensions.")
+        }
+        if light.shadow is .Some(s) {
+            shadows += 1
+            if shadows > 4 || (kind != "directional" && kind != "spot") {
+                fail issue("shadow.type",at,"Use up to four directional or spot shadow maps per pass.")
+            }
+            if s.size == 0 || s.size > 4096 || !std.f32.is_finite(s.near) || !std.f32.is_finite(s.far) ||
+               s.near <= 0.0 || s.far <= s.near || !std.f32.is_finite(s.span) || s.span <= 0.0 ||
+               !std.f32.is_finite(s.bias) || !std.f32.is_finite(s.normal_bias) ||
+               (s.filter != "hard" && s.filter != "pcf") {
+                fail issue("shadow.map",at,"Use 1–4096 pixels, 0 < near < far, positive span, finite biases and hard or pcf filtering.")
+            }
+        }
+    }
+    if rig.fog is .Some(f) {
+        if (f.mode != "linear" && f.mode != "exp2") || !light_color(f.color) ||
+           !std.f32.is_finite(f.near) || !std.f32.is_finite(f.far) || f.near < 0.0 || f.far <= f.near ||
+           !std.f32.is_finite(f.density) || f.density < 0.0 {
+            fail issue("light.fog","fog","Use linear or exp2 fog with linear RGB, 0 <= near < far and nonnegative density.")
+        }
+    }
+    if !rig.probe.is_empty() && rig.probe.len() != 9 {
+        fail issue("light.probe","probe","Supply nine RGB coefficients in spherical harmonic order.")
+    }
+    for c in rig.probe {
+        if !pass_vector(c,3) { fail issue("light.probe","probe","Supply finite RGB triples.") }
+    }
+    if !std.f32.is_finite(rig.rotation) || !std.f32.is_finite(rig.environment_intensity) ||
+       rig.environment_intensity < 0.0 || (rig.sky && rig.environment.is_none()) {
+        fail issue("light.environment","environment","Set a finite Y rotation, nonnegative intensity and a cube map for the sky.")
+    }
+    if rig.environment is .Some(t) {
+        t.validate()?
+        if t.target != "cube" || (t.format != "rgb8" && t.format != "rgba8" && t.format != "rgba32f") {
+            fail issue("light.environment","environment","Use a cube texture in rgb8, rgba8 or rgba32f format.")
+        }
+    }
+}
+
+priv fn pass_vector(v: Vec<f32>, size: u64) -> bool {
+    if v.len() != size { return false }
+    for x in v { if !std.f32.is_finite(x) { return false } }
+    true
+}

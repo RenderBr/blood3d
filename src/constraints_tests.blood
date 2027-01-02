@@ -1,0 +1,127 @@
+namespace blood3d
+
+priv fn sample_layout(move ops: Vec<Placement>) -> Report {
+    resolve(Scene {
+        nodes: [
+            Node { id: "a", shape: .Box },
+            Node { id: "b", shape: .Box },
+            Node { id: "c", shape: .Box, size: math.Vec3.new(5.0, 5.0, 5.0) }
+        ]
+        placements: move ops
+    })
+}
+
+test "placement dependencies follow the moved reference on each independent axis" {
+    let r = sample_layout([
+        relative_to("a", "b", .Left, 0.25), align_edge("b", "a", .Above),
+        relative_to("b", "c", .Right, 0.5), relative_to("a", "c", .Below, 1.0),
+        relative_to("a", "b", .Front, 0.5), relative_to("b", "c", .Behind, 0.25)
+    ])
+    assert r.diagnostics.is_empty()
+    assert r.objects[0].world[12] == 2.25 && r.objects[1].world[12] == 3.5
+    assert r.objects[0].world[13] == -4.0 && r.objects[1].world[13] == -4.0
+    assert r.objects[0].world[14] == -1.75 && r.objects[1].world[14] == -3.25
+}
+
+test "distribution preserves listed order, outer inset and orthogonal axes" {
+    let r = sample_layout([
+        distribute(["b", "a"], "c", .Y, 0.5),
+        distribute(["a", "b"], "c", .Z, 0.25),
+        relative_to("b", "a", .Left, 0.5)
+    ])
+    assert r.diagnostics.is_empty()
+    assert r.objects[0].world[12] == 0.0 && r.objects[1].world[12] == -1.5
+    assert r.objects[0].world[13] == 1.5 && r.objects[1].world[13] == -1.5
+    assert r.objects[0].world[14] == -1.75 && r.objects[1].world[14] == 1.75
+}
+
+test "layout reports the cycle without a blocked dependent" {
+    let r = sample_layout([
+        relative_to("c", "b", .Left, 1.0),
+        relative_to("a", "b", .Above, 0.0),
+        relative_to("b", "a", .Right, 0.1),
+        align_edge("a", "b", .Left)
+    ])
+    assert r.objects.is_empty() && r.diagnostics[0].code == "placement.cycle"
+    let .Some(names) = r.diagnostics[0].related_ids else { assert false; return }
+    assert names.len() == 2 && names.contains("a") && names.contains("b")
+}
+
+test "constraints reject missing IDs, invalid inputs, duplicate writers and impossible spans" {
+    let missing = sample_layout([relative_to("a", "missing", .Left, 0.1)])
+    assert missing.diagnostics[0].code == "node.not_found"
+    let .Some(ids) = missing.diagnostics[0].related_ids else { assert false; return }
+    assert ids.contains("a") && ids.contains("missing")
+    let conflict = sample_layout([center_on("a", "c"), align_edge("a", "b", .Left)])
+    assert conflict.diagnostics[0].code == "placement.conflict"
+    let .Some(names) = conflict.diagnostics[0].related_ids else { assert false; return }
+    assert names.contains("a") && names.contains("b") && names.contains("c")
+    assert sample_layout([distribute(["a", "a"], "c", .Z, 0.0)]).diagnostics[0].code == "placement.conflict"
+    assert sample_layout([distribute(["a", "c"], "b", .X, 0.0)]).diagnostics[0].code == "placement.no_space"
+    assert sample_layout([distribute([], "b", .Y, 0.0)]).diagnostics[0].code == "placement.invalid"
+    assert sample_layout([relative_to("a", "b", .Front, -1.0)]).diagnostics[0].code == "placement.invalid"
+    assert sample_layout([face_target("a", "b")]).diagnostics[0].code == "placement.coincident"
+}
+
+test "facing follows target motion and rotates a whole branch through a half turn" {
+    let r = resolve(Scene {
+        nodes: [
+            Node { id: "aim" },
+            Node { id: "marker", parent: "aim", shape: .Box, position: math.Vec3.Z },
+            Node { id: "target", shape: .Box },
+            Node { id: "untouched", shape: .Box }
+        ]
+        placements: [face_target("aim", "target"), relative_to("target", "untouched", .Behind, 2.0)]
+    })
+    assert r.diagnostics.is_empty()
+    assert r.objects[0].world[10] < -0.99999
+    assert r.objects[1].world[14] < -0.99999
+    assert r.objects[3].world[14] == 0.0
+}
+
+test "internal constraints precede group moves and dependent bounds queries" {
+    let r = resolve(Scene {
+        nodes: [
+            Node { id: "a", parent: "group", shape: .Box },
+            Node { id: "b", parent: "group", shape: .Box },
+            Node { id: "c", shape: .Box }, Node { id: "d", shape: .Box },
+            Node { id: "group" }
+        ]
+        placements: [
+            relative_to("c", "group", .Left, 1.0),
+            center_on("group", "d"),
+            relative_to("b", "a", .Right, 1.0)
+        ]
+    })
+    assert r.diagnostics.is_empty()
+    assert r.objects[0].world[12] == -1.0 && r.objects[1].world[12] == 1.0
+    assert r.objects[2].world[12] == -3.0
+}
+
+test "existing center and rest helpers follow a reference declared last" {
+    let a = sample_layout([center_on("a", "b"), place_on("a", "b"),
+                           relative_to("b", "c", .Right, 0.5), place_on("b", "c")])
+    let b = sample_layout([place_on("b", "c"), relative_to("b", "c", .Right, 0.5),
+                           place_on("a", "b"), center_on("a", "b")])
+    assert a.diagnostics.is_empty() && std.json.encode(a) == std.json.encode(b)
+    assert a.objects[0].world[12] == 3.5 && a.objects[0].world[13] == 4.0
+}
+
+test "facing preserves nonuniform basis lengths and inherited shear" {
+    let r = resolve(Scene {
+        nodes: [
+            Node { id: "a", parent: "parent", shape: .Box, rotation: math.Vec3.new(0.0, 0.6, 0.0) },
+            Node { id: "parent", scale: math.Vec3.new(2.0, 0.5, 1.0) },
+            Node { id: "target", shape: .Box, position: math.Vec3.Y }
+        ]
+        placements: [face_target("a", "target")]
+    })
+    assert r.diagnostics.is_empty()
+    let initial = math.Mat4.from_scale(math.Vec3.new(2.0, 0.5, 1.0)).mul(math.Mat4.from_rotation_y(0.6))
+    let m = r.objects[0].world
+    let x = math.Vec3.new(m[0], m[1], m[2])
+    let z = math.Vec3.new(m[8], m[9], m[10])
+    assert z.normalize_or_zero().distance(math.Vec3.Y) < 0.00001
+    assert std.f32.abs(z.length() - initial.z_axis.truncate().length()) < 0.00001
+    assert std.f32.abs(x.dot(z) - initial.x_axis.truncate().dot(initial.z_axis.truncate())) < 0.00001
+}

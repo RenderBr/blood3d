@@ -8,6 +8,8 @@ import { poses } from '../web/world.js'
 
 export function renderOptions(args) {
   const required = []
+  const optional = new Set(['id','time','previous-time','previous-pose'])
+  const seen = new Set()
   const opts = { pose: 'home', size: '640x480', passes: 'color,id', out: 'out/frame' }
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i].slice(2)
@@ -16,15 +18,25 @@ export function renderOptions(args) {
       required.push(value)
       continue
     }
-    if (!args[i].startsWith('--') || !Object.hasOwn(opts, key) || !value || value.startsWith('--')) return null
+    if (!args[i].startsWith('--') || (!Object.hasOwn(opts,key) && !optional.has(key)) ||
+        !value || value.startsWith('--') || seen.has(key)) return null
+    seen.add(key)
     opts[key] = value
   }
   if (!Object.hasOwn(poses, opts.pose) || !/^\d+x\d+$/.test(opts.size)) return null
   const [width, height] = opts.size.split('x').map(Number)
   if (Math.min(width, height) < 1 || Math.max(width, height) > 4096) return null
   const passes = opts.passes.split(',')
-  if (new Set(passes).size !== passes.length || !passes.every(p => p === 'color' || p === 'id')) return null
-  return { width, height, passes, out: opts.out, pose: opts.pose, required }
+  const supported = ['color','id','normal','depth','material','shadow','motion']
+  if (new Set(passes).size !== passes.length || !passes.every(p => supported.includes(p))) return null
+  if (!passes.includes('motion') && (opts['previous-time'] || opts['previous-pose'])) return null
+  const time = Number(opts.time ?? 0)
+  const previousTime = Number(opts['previous-time'] ?? Math.max(0,time-1/60))
+  const previousPose = opts['previous-pose'] ?? opts.pose
+  if (![time,previousTime].every(t => Number.isFinite(Math.fround(t)) && t >= 0) ||
+      previousTime > time || !Object.hasOwn(poses,previousPose)) return null
+  return { width, height, passes, out: opts.out, pose: opts.pose, required,
+    id: opts.id, time, previousTime, previousPose }
 }
 
 export async function openScene(browser, folder, interactive = false) {
@@ -57,6 +69,7 @@ export async function capture(session, options) {
     wasmSHA256: createHash('sha256').update(await readFile(session.path)).digest('hex'),
     ...metadata, id_map: 'ids.json', images: {}
   }
+  if (out == null) return { manifest, map }
   await mkdir(out, { recursive: true })
   for (const [name, url] of Object.entries(images)) {
     const data = Buffer.from(url.split(',')[1], 'base64')

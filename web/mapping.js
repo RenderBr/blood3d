@@ -21,7 +21,7 @@ export function uvMatrix({offset=[0,0],repeat=[1,1],center=[0,0],rotation=0,gltf
 // A loaded image remains owned by the asset manager for context restoration.
 export function pageMaps(maps, loaded) {
   const result = {output:maps.output,exposure:maps.exposure}
-  for (const slot of ['color','normal']) {
+  for (const slot of ['color','normal','occlusion','metallic_roughness','emissive']) {
     const entry = maps[slot]
     if (!entry) continue
     const t = entry.texture
@@ -56,10 +56,11 @@ vec3 toSrgb(vec3 c) {
 }
 `
 
-// A single specialized shader covers a mesh's color and tangent-space normal
+// A single specialized shader covers a mesh's color, normal and material
 // maps. Only validated attribute names and fixed GLSL fragments enter source.
-export function prepareMapping(layout,maps,pass=false) {
+export function prepareMapping(layout,maps,pass=false,shading) {
   const {color,normal,output='srgb',exposure=1} = maps
+  if (maps.transmission && !shading) throw Error('Transmission requires a surface material')
   if (!pass && !color && !normal) throw Error('Supply a color or normal map')
   if (!['linear','srgb'].includes(output) || !Number.isFinite(exposure) || !Number.isFinite(Math.fround(exposure)) || exposure<0) {
     throw Error('Expected linear or srgb output and nonnegative exposure')
@@ -67,12 +68,22 @@ export function prepareMapping(layout,maps,pass=false) {
   const attributes = new Set()
   const textures = new Map()
   let vertex = '', assign = '', fragment = mappingColor
-  for (const [slot,m] of [['color',color],['normal',normal]]) {
+  function checkSurfaceMap(slot,t,channel='rgb') {
+    if (slot==='color'||slot==='normal') return
+    if (!shading || (t.target??'2d')!=='2d' || channel!=='rgb' || t.premultiplyAlpha ||
+        (slot!=='emissive' && t.colorSpace==='srgb') ||
+        (slot!=='occlusion' && !['rgb8','rgba8','rgba32f'].includes(t.format??'rgba8'))) {
+      throw Error('Expected a straight 2D '+slot+' map on a lit draw. Only emissive may use sRGB.')
+    }
+  }
+  for (const slot of ['color','normal','occlusion','metallic_roughness','emissive']) {
+    const m=maps[slot]
     if (!m) continue
     const {uv='uv',texture:t,channel='rgb',slice=0} = m
     const target = t?.target ?? '2d'
     const sampler = new Map([['2d','sampler2D'],['3d','sampler3D'],['array','sampler2DArray'],['cube','samplerCube']]).get(target)
     if (!t || !sampler || !['r','g','b','a','rgb'].includes(channel)) throw Error('Unsupported texture target or channel')
+    checkSurfaceMap(slot,t,channel)
     if (slot==='normal' && (target!=='2d' || t.colorSpace==='srgb' || channel!=='rgb' || t.premultiplyAlpha ||
         !['rgba8','rgb8','rgba32f'].includes(t.format??'rgba8'))) throw Error('Normal maps require linear 2D RGB data')
     if (!Number.isFinite(slice) || (target==='array' && (!Number.isInteger(slice) || slice<0 || slice>=t.depth)) ||
@@ -97,6 +108,26 @@ export function prepareMapping(layout,maps,pass=false) {
     textures.set(slot,{texture:t,target,matrix:uvMatrix(m),slice,sample:'texture('+slot+'Tex,'+coords+')'})
   }
   let shade = 'vec3 N = dot(worldNormal,worldNormal)>0. ? normalize(worldNormal) : vec3(0.);\n'
+  if (shading) {
+    if (maps.transmission) fragment += '\n#define SURFACE_TRANSMISSION\n'
+    fragment += shading.fragment
+    if (!normal && layout.has('tangent')) {
+      attributes.add('tangent')
+      vertex += 'out vec3 brushTangent;\n'
+      assign += 'brushTangent = mat3(modelMatrix)*vec3(tangent.xyz);\n'
+      fragment += '\nin vec3 brushTangent;\n'
+      shade += 'surfaceTangent = brushTangent;\n'
+    }
+    shade += `
+    if (dot(N,N)==0.) N=normalize(cross(dFdx(worldPoint),dFdy(worldPoint)));
+    else if (!gl_FrontFacing) N=-N;
+    vec3 variation=max(abs(dFdx(N)),abs(dFdy(N)));
+    surfaceSlope=max(max(variation.x,variation.y),variation.z);
+    surfaceOcclusion = ${maps.occlusion?'texture(occlusionTex,occlusionUV).r':'1.'};
+    surfaceMR = ${maps.metallic_roughness?'texture(metallic_roughnessTex,metallic_roughnessUV).bg':'vec2(1.)'};
+    surfaceEmission = ${maps.emissive?'texture(emissiveTex,emissiveUV).rgb':'vec3(1.)'};
+    `
+  }
   if (normal) {
     if (!layout.has('normal')) throw Error('Normal maps require a normal attribute')
     const tangent = layout.has('tangent')
@@ -117,24 +148,33 @@ export function prepareMapping(layout,maps,pass=false) {
     T *= inv; B *= inv;`
     shade += `
     vec3 mapN = texture(normalTex, normalUV).xyz * 2. - 1.;
+    ${shading?'mapN.xy *= surfaceNormalScale(); surfaceTangent = T;':''}
     N = normalize(mat3(T,B,N) * mapN);
 `
   }
   const component = color?.channel ?? 'rgb'
-  shade += 'vec4 texel = '+(color ? textures.get('color').sample : 'vec4(1.)')+';\n'
+  const colorSample = color && shading && textures.get('color').target==='2d'
+    ? 'texture(colorTex, surfaceUV(colorUV,N,worldPoint))' : textures.get('color')?.sample
+  shade += 'vec4 texel = '+(colorSample ?? 'vec4(1.)')+';\n'
   if (color?.texture.premultiplyAlpha) shade += 'if (texel.a>0.) texel.rgb /= texel.a;\n'
   if (component!=='rgb') shade += 'texel = vec4(vec3(texel.'+component+'),1.);\n'
   fragment += 'uniform float exposure; uniform vec3 clearRGB;\n'
   shade += `
     ${pass ? 'float alpha = ignoreAlpha ? 1. : opacity * texel.a * vertexAlpha; if (alpha<=0. || alpha<alphaTest) discard;' : 'if (texel.a<=0.) discard;'}
     if (ids) { pixel = vec4(tint,1.); return; }
+    ${shading ? shading.shade+'\nlinear = toneMaterial(linear);' : `
     float light = dot(N,N)>0. ? intensity.x + intensity.y * max(0.,dot(N,towardLight)) : 1.;
     vec3 linear = texel.rgb * toLinear(tint) * paint * light * exposure;
-    ${pass ? 'linear *= baseColor;' : 'linear = mix(toLinear(clearRGB),linear,clamp(texel.a,0.,1.));'}
+    ${pass ? 'linear *= baseColor;' : 'linear = mix(toLinear(clearRGB),linear,clamp(texel.a,0.,1.));'}`}
     pixel = vec4(${output==='srgb'?'toSrgb(linear)':'linear'},${pass?'alpha':'1.'});`
   function build(gl,scope,program,background) {
     const handles = new Map()
+    const bindShading = shading?.bind(gl,scope,program)
     const location = name => gl.getUniformLocation(program,name)
+    const transmission = maps.transmission
+    if (transmission && (transmission.gl!==gl || transmission.cube || typeof transmission.bind!=='function'))
+      throw Error('Expected a 2D transmission target from this context')
+    const transmissionUnit = transmission && location('transmissionImage')
     const brightness = location('exposure'), clear = location('clearRGB')
     for (const [slot,m] of textures) {
       const source = m.texture.renderTarget
@@ -158,8 +198,13 @@ export function prepareMapping(layout,maps,pass=false) {
           gl.uniformMatrix3fv(h.transform,false,entry.matrix)
         }
       },
-      bind() {
+      bind(camera,draw,ids) {
         for (const h of handles.values()) h.handle.bind(h.unit)
+        if (transmission) {
+          gl.uniform1i(transmissionUnit,10)
+          transmission.bind(10,0,false)
+        }
+        bindShading?.(camera,draw,ids)
       },
       edit(slot,op,value) {
         const entry = textures.get(slot)
@@ -167,6 +212,7 @@ export function prepareMapping(layout,maps,pass=false) {
         if (entry.texture.renderTarget || value?.renderTarget) throw Error('Render target attachments are read-only')
         const {handle} = handles.get(slot)
         if (op==='replace') {
+          checkSurfaceMap(slot,value)
           if ((value.target??'2d')!==entry.target || Boolean(value.premultiplyAlpha)!==Boolean(entry.texture.premultiplyAlpha) ||
               (slot==='normal' && (value.colorSpace==='srgb' || !['rgba8','rgb8','rgba32f'].includes(value.format??'rgba8'))) ||
               (entry.target==='array' && entry.slice>=value.depth)) throw Error('Incompatible replacement for '+slot)

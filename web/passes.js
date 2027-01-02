@@ -2,6 +2,7 @@ import { makeGeometryRenderer } from './geometry.js'
 import { pageMaps } from './mapping.js'
 import { makeRenderTarget } from './targets.js'
 import { context, rgb } from './world.js'
+import { makeLightRig } from './lighting.js'
 
 const passIdentity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]
 const passComparisons = ['never','less','equal','lequal','greater','notequal','gequal','always']
@@ -75,7 +76,7 @@ function applyDrawState(gl,ids) {
 
 // Capture once per list, including asymmetric stencil state. This lets the
 // previous renderer's program cache remain valid even when a pass throws.
-function scopedDrawState(gl,draw) {
+function scopedDrawState(gl,draw,units=2) {
   const read = key=>gl.getParameter(gl[key])
   const caps = [gl.DITHER,gl.DEPTH_TEST,gl.STENCIL_TEST,gl.BLEND,gl.CULL_FACE,gl.POLYGON_OFFSET_FILL,
     gl.SAMPLE_ALPHA_TO_COVERAGE,gl.SAMPLE_COVERAGE,gl.RASTERIZER_DISCARD]
@@ -89,7 +90,7 @@ function scopedDrawState(gl,draw) {
   const stencil=['STENCIL_','STENCIL_BACK_'].map(prefix=>
     ['WRITEMASK','FUNC','REF','VALUE_MASK','FAIL','PASS_DEPTH_FAIL','PASS_DEPTH_PASS'].map(k=>read(prefix+k)))
   const targets=[gl.TEXTURE_2D,gl.TEXTURE_CUBE_MAP,gl.TEXTURE_3D,gl.TEXTURE_2D_ARRAY]
-  const bindings=[0,1].map(i=>{
+  const bindings=Array.from({length:units},(_,i)=>{
     gl.activeTexture(gl.TEXTURE0+i)
     const textures=['2D','CUBE_MAP','3D','2D_ARRAY'].map(k=>read('TEXTURE_BINDING_'+k))
     const sampler=read('SAMPLER_BINDING')
@@ -134,12 +135,15 @@ function passDepth({model:m,state:{center:[x,y,z]}},v) {
   return -(v[2]*a+v[6]*b+v[10]*c+v[14])
 }
 
-export function makeDrawList(canvas,entries,{lighting}={}) {
+export function makeDrawList(canvas,entries,{lighting,rig}={}) {
   const gl=context(canvas), draws=[]
+  const lights=rig || entries.some(e=>e.material) ? makeLightRig(gl,rig,lighting) : null
+  const units=Math.max(lights?.units??2,entries.some(e=>e.maps?.transmission)?11:2)
   let disposed=false
   function dispose() {
     if (disposed) return
     disposed=true
+    lights?.dispose()
     for (const d of draws) d.renderer.dispose()
   }
   try {
@@ -150,12 +154,16 @@ export function makeDrawList(canvas,entries,{lighting}={}) {
       const model=new Float32Array(e.model??passIdentity)
       passCheck(model.length===16 && model.every(Number.isFinite) && model[3]===0 &&
         model[7]===0 && model[11]===0 && model[15]===1,'affine model matrix')
-      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,shaders:e.shaders,pass:true})
-      draws.push({state,model,renderer,identifier:rgb(code),apply:applyDrawState,index:i})
+      passCheck(!e.material || !(e.unlit || e.shaders || e.source!=null),'conflicting material settings')
+      const shading=(rig||e.material)&&!e.unlit&&!e.shaders ? lights.shading(e.material) : undefined
+      const renderer=makeGeometryRenderer(canvas,e.mesh,{lighting:e.unlit?undefined:lighting,maps:e.maps,shaders:e.shaders,pass:true,shading})
+      draws.push({state,model,renderer,identifier:rgb(code),apply:applyDrawState,index:i,
+        cast_shadow:e.cast_shadow??false,receive_shadow:e.receive_shadow??false})
     }
   } catch (error) { dispose(); throw error }
   return {
-    gl,draws,dispose,
+    gl,draws,dispose,rig:lights?.rig,
+    updateShadows() { lights?.invalidate() },
     submit(camera,ids=false) {
       passCheck(!disposed,'disposed draw list')
       if (gl.isContextLost()) return false
@@ -166,8 +174,9 @@ export function makeDrawList(canvas,entries,{lighting}={}) {
           (ta?b.distance-a.distance:a.distance-b.distance) || a.index-b.index
       })
       scopedDrawState(gl,()=>{
+        if (!ids) lights?.before(camera,draws)
         for (const d of sorted) d.renderer.submit(camera,ids,d)
-      })
+      },units)
       return true
     }
   }
@@ -191,13 +200,23 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
       passes.push(entry)
       const entries=p.draws.map(d=>{
         let maps=d.maps && pageMaps(d.maps,loaded)
+        if (d.transmission_source!=null) {
+          const index=d.transmission_source
+          passCheck(d.material && Number.isInteger(index)&&index>=0&&index<passes.length-1,
+            'refraction requires a material and an earlier pass')
+          maps={...maps,transmission:passes[index].target}
+        }
         if (d.source!=null) {
           passCheck(Number.isInteger(d.source)&&d.source>=0&&d.source<passes.length-1,'expected a previous pass')
           maps={color:{texture:{renderTarget:passes[d.source].target}},output:'linear'}
         }
         return {...d,unlit:d.unlit||d.source!=null,mesh:plan.geometry[d.geometry],maps}
       })
-      entry.list=makeDrawList(canvas,entries,{lighting})
+      const rig=p.rig
+      const environment=rig?.environment
+      entry.list=makeDrawList(canvas,entries,{lighting,rig:environment?.images
+        ? {...rig,environment:pageMaps({color:{texture:environment}},loaded).color.texture}
+        : rig})
     }
     passCheck(passes.length,'empty pass list')
   } catch (error) { dispose(); throw error }

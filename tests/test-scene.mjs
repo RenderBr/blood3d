@@ -73,6 +73,9 @@ compare(camera.projection, eye.projectionMatrix.toArray())
 console.log('Three.js reference transforms, bounds and camera passed')
 
 const topics = cli(0, 'examples').topics
+for (const name of ['relative_to','align_edge','face_target','distribute','coverage','passes']) {
+  assert.equal(topics.find(t => t.name === name)?.example,'examples/shelf')
+}
 for (const t of topics) {
   assert.ok(existsSync(t.example + '/scene.blood'))
   assert.deepEqual(cli(0, 'describe', t.name).topics, [t])

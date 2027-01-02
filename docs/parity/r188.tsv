@@ -1,5 +1,5 @@
 Reference	Alias	Issue	v0.1.2	Status	Blood equivalent or limitation	Proof
-three#ACESFilmicToneMapping	three/webgpu#ACESFilmicToneMapping	#16	missing	missing	-	-
+three#ACESFilmicToneMapping	three/webgpu#ACESFilmicToneMapping	#16	missing	experimental	SurfaceMaterial aces	materials
 three#AddEquation	three/webgpu#AddEquation	#14	missing	missing	-	-
 three#AddOperation	three/webgpu#AddOperation	#16	missing	missing	-	-
 three#AdditiveAnimationBlendMode	three/webgpu#AdditiveAnimationBlendMode	#20	missing	missing	-	-
@@ -9,7 +9,7 @@ three#AlphaFormat	three/webgpu#AlphaFormat	#11	missing	missing	-	-
 three#AlwaysCompare	three/webgpu#AlwaysCompare	#14	missing	missing	-	-
 three#AlwaysDepth	three/webgpu#AlwaysDepth	#14	missing	missing	-	-
 three#AlwaysStencilFunc	three/webgpu#AlwaysStencilFunc	#14	missing	experimental	StencilState.func always	passes
-three#AmbientLight	three/webgpu#AmbientLight	#15	partial	partial	Lighting.ambient scalar	render
+three#AmbientLight	three/webgpu#AmbientLight	#15	partial	experimental	Light ambient color and intensity	lighting
 three#AnimationAction	three/webgpu#AnimationAction	#20	missing	missing	-	-
 three#AnimationClip	three/webgpu#AnimationClip	#20	missing	missing	-	-
 three#AnimationLoader	three/webgpu#AnimationLoader	#20	missing	missing	-	-
@@ -28,7 +28,7 @@ three#AudioLoader	three/webgpu#AudioLoader	#26	missing	missing	-	-
 three#AxesHelper	three/webgpu#AxesHelper	#31	missing	missing	-	-
 three#BackSide	three/webgpu#BackSide	#14	missing	experimental	DrawState.cull front	passes
 three#BasicDepthPacking	three/webgpu#BasicDepthPacking	#14	missing	missing	-	-
-three#BasicShadowMap	three/webgpu#BasicShadowMap	#15	missing	missing	-	-
+three#BasicShadowMap	three/webgpu#BasicShadowMap	#15	missing	experimental	ShadowMap hard comparison	lighting
 three#BatchedMesh	three/webgpu#BatchedMesh	#22	missing	missing	-	-
 three#BezierInterpolant	three/webgpu#BezierInterpolant	#20	missing	missing	-	-
 three#Bone	three/webgpu#Bone	#21	missing	missing	-	-
@@ -95,7 +95,7 @@ three#DepthFormat	three/webgpu#DepthFormat	#11	missing	experimental	Texture form
 three#DepthStencilFormat	three/webgpu#DepthStencilFormat	#11	missing	missing	-	-
 three#DepthTexture	three/webgpu#DepthTexture	#11	missing	experimental	Texture format depth16	textures
 three#DetachedBindMode	three/webgpu#DetachedBindMode	#21	missing	missing	-	-
-three#DirectionalLight	three/webgpu#DirectionalLight	#15	partial	partial	Lighting.directional and toward_light	render
+three#DirectionalLight	three/webgpu#DirectionalLight	#15	partial	experimental	Light directional target and color	lighting
 three#DirectionalLightHelper	three/webgpu#DirectionalLightHelper	#31	missing	missing	-	-
 three#DiscreteInterpolant	three/webgpu#DiscreteInterpolant	#20	missing	missing	-	-
 three#DodecahedronGeometry	three/webgpu#DodecahedronGeometry	#9	missing	experimental	platonic_geometry	blood
@@ -120,8 +120,8 @@ three#FileLoader	three/webgpu#FileLoader	#10	missing	experimental	load and depen
 three#Float16BufferAttribute	three/webgpu#Float16BufferAttribute	#8	missing	missing	-	-
 three#Float32BufferAttribute	three/webgpu#Float32BufferAttribute	#8	missing	experimental	VertexBuffer f32	geometry
 three#FloatType	three/webgpu#FloatType	#11	missing	experimental	Texture r32f and rgba32f	textures
-three#Fog	three/webgpu#Fog	#15	missing	missing	-	-
-three#FogExp2	three/webgpu#FogExp2	#15	missing	missing	-	-
+three#Fog	three/webgpu#Fog	#15	missing	experimental	Fog linear	lighting
+three#FogExp2	three/webgpu#FogExp2	#15	missing	experimental	Fog exp2	lighting
 three#FramebufferTexture	three/webgpu#FramebufferTexture	#11	missing	missing	-	-
 three#FrontSide	three/webgpu#FrontSide	#14	missing	experimental	DrawState.cull back	passes
 three#Frustum	three/webgpu#Frustum	#4	partial	partial	Bounds classification	render
@@ -139,7 +139,7 @@ three#GridHelper	three/webgpu#GridHelper	#31	missing	missing	-	-
 three#Group	three/webgpu#Group	#5	partial	experimental	Group traversal and incremental world bounds	conformance
 three#HTMLTexture	three/webgpu#HTMLTexture	#11	missing	missing	-	-
 three#HalfFloatType	three/webgpu#HalfFloatType	#11	missing	missing	-	-
-three#HemisphereLight	three/webgpu#HemisphereLight	#15	missing	missing	-	-
+three#HemisphereLight	three/webgpu#HemisphereLight	#15	missing	experimental	Light hemisphere sky and ground	lighting
 three#HemisphereLightHelper	three/webgpu#HemisphereLightHelper	#31	missing	missing	-	-
 three#IcosahedronGeometry	three/webgpu#IcosahedronGeometry	#9	missing	experimental	platonic_geometry	blood
 three#ImageBitmapLoader	three/webgpu#ImageBitmapLoader	#10	missing	experimental	makeAssetManager image decoding	assets
@@ -176,9 +176,9 @@ three#LessEqualCompare	three/webgpu#LessEqualCompare	#14	missing	missing	-	-
 three#LessEqualDepth	three/webgpu#LessEqualDepth	#14	missing	experimental	DrawState.depth_func lequal	passes
 three#LessEqualStencilFunc	three/webgpu#LessEqualStencilFunc	#14	missing	missing	-	-
 three#LessStencilFunc	three/webgpu#LessStencilFunc	#14	missing	missing	-	-
-three#Light	three/webgpu#Light	#15	missing	missing	-	-
-three#LightProbe	three/webgpu#LightProbe	#15	missing	missing	-	-
-three#LightShadow	three/webgpu#LightShadow	#15	missing	missing	-	-
+three#Light	three/webgpu#Light	#15	missing	experimental	LightRig and Light descriptors	lighting
+three#LightProbe	three/webgpu#LightProbe	#15	missing	experimental	LightRig.probe with nine SH coefficients	lighting
+three#LightShadow	three/webgpu#LightShadow	#15	missing	experimental	ShadowMap for directional and spot lights	lighting
 three#Line	three/webgpu#Line	#9	missing	experimental	Drawing line strips	drawing
 three#Line3	three/webgpu#Line3	#4	missing	missing	-	-
 three#LineBasicMaterial	three/webgpu#LineBasicMaterial	#16	missing	missing	-	-
@@ -213,15 +213,15 @@ three#Matrix4	three/webgpu#Matrix4	#4	partial	experimental	Trs.compose and decom
 three#MaxEquation	three/webgpu#MaxEquation	#14	missing	missing	-	-
 three#Mesh	three/webgpu#Mesh	#5	partial	partial	Node with built-in shape only	render
 three#MeshBasicMaterial	three/webgpu#MeshBasicMaterial	#16	partial	partial	Material.Unlit solid color	render
-three#MeshDepthMaterial	three/webgpu#MeshDepthMaterial	#16	missing	missing	-	-
+three#MeshDepthMaterial	three/webgpu#MeshDepthMaterial	#16	missing	experimental	SurfaceMaterial depth	materials
 three#MeshDistanceMaterial	three/webgpu#MeshDistanceMaterial	#16	missing	missing	-	-
-three#MeshLambertMaterial	three/webgpu#MeshLambertMaterial	#16	partial	partial	Material.Diffuse solid color	render
-three#MeshMatcapMaterial	three/webgpu#MeshMatcapMaterial	#16	missing	missing	-	-
-three#MeshNormalMaterial	three/webgpu#MeshNormalMaterial	#16	missing	missing	-	-
-three#MeshPhongMaterial	three/webgpu#MeshPhongMaterial	#16	missing	missing	-	-
-three#MeshPhysicalMaterial	three/webgpu#MeshPhysicalMaterial	#16	missing	missing	-	-
-three#MeshStandardMaterial	three/webgpu#MeshStandardMaterial	#16	missing	missing	-	-
-three#MeshToonMaterial	three/webgpu#MeshToonMaterial	#16	missing	missing	-	-
+three#MeshLambertMaterial	three/webgpu#MeshLambertMaterial	#16	partial	experimental	SurfaceMaterial lambert and Material.Diffuse	materials
+three#MeshMatcapMaterial	three/webgpu#MeshMatcapMaterial	#16	missing	experimental	SurfaceMaterial matcap	materials
+three#MeshNormalMaterial	three/webgpu#MeshNormalMaterial	#16	missing	experimental	SurfaceMaterial normal	materials
+three#MeshPhongMaterial	three/webgpu#MeshPhongMaterial	#16	missing	experimental	SurfaceMaterial phong	materials
+three#MeshPhysicalMaterial	three/webgpu#MeshPhysicalMaterial	#16	missing	experimental	SurfaceMaterial physical with approximate optics	materials
+three#MeshStandardMaterial	three/webgpu#MeshStandardMaterial	#16	missing	experimental	SurfaceMaterial standard metallic-roughness	materials
+three#MeshToonMaterial	three/webgpu#MeshToonMaterial	#16	missing	experimental	SurfaceMaterial toon	materials
 three#MinEquation	three/webgpu#MinEquation	#14	missing	missing	-	-
 three#MirroredRepeatWrapping	three/webgpu#MirroredRepeatWrapping	#11	missing	experimental	Texture wrap_t mirror	textures
 three#MixOperation	three/webgpu#MixOperation	#16	missing	missing	-	-
@@ -260,7 +260,7 @@ three#OneMinusDstColorFactor	three/webgpu#OneMinusDstColorFactor	#14	missing	mis
 three#OneMinusSrcAlphaFactor	three/webgpu#OneMinusSrcAlphaFactor	#14	missing	missing	-	-
 three#OneMinusSrcColorFactor	three/webgpu#OneMinusSrcColorFactor	#14	missing	missing	-	-
 three#OrthographicCamera	three/webgpu#OrthographicCamera	#4	missing	experimental	orthographic_view (math only)	math
-three#PCFShadowMap	three/webgpu#PCFShadowMap	#15	missing	missing	-	-
+three#PCFShadowMap	three/webgpu#PCFShadowMap	#15	missing	experimental	ShadowMap 3x3 PCF	lighting
 three#PCFSoftShadowMap	three/webgpu#PCFSoftShadowMap	#15	missing	missing	-	-
 three#PMREMGenerator		#15	missing	missing	-	-
 three#Path	three/webgpu#Path	#9	missing	experimental	Path2 connected samples	blood
@@ -268,7 +268,7 @@ three#PerspectiveCamera	three/webgpu#PerspectiveCamera	#4	partial	partial	Camera
 three#Plane	three/webgpu#Plane	#4	missing	missing	-	-
 three#PlaneGeometry	three/webgpu#PlaneGeometry	#9	partial	experimental	plane_geometry (XY grid)	procedural
 three#PlaneHelper	three/webgpu#PlaneHelper	#31	missing	missing	-	-
-three#PointLight	three/webgpu#PointLight	#15	missing	missing	-	-
+three#PointLight	three/webgpu#PointLight	#15	missing	experimental	Light point attenuation and cutoff	lighting
 three#PointLightHelper	three/webgpu#PointLightHelper	#31	missing	missing	-	-
 three#Points	three/webgpu#Points	#9	missing	experimental	Drawing point clouds	drawing
 three#PointsMaterial	three/webgpu#PointsMaterial	#16	missing	missing	-	-
@@ -327,10 +327,10 @@ three#RGIntegerFormat	three/webgpu#RGIntegerFormat	#11	missing	missing	-	-
 three#RawShaderMaterial	three/webgpu#RawShaderMaterial	#18	missing	missing	-	-
 three#Ray	three/webgpu#Ray	#4	missing	missing	-	-
 three#Raycaster	three/webgpu#Raycaster	#12	missing	experimental	screen_ray and Raycaster.graph, geometry, drawing	raycast
-three#RectAreaLight	three/webgpu#RectAreaLight	#15	missing	missing	-	-
+three#RectAreaLight	three/webgpu#RectAreaLight	#15	missing	experimental	Light rect finite area approximation	lighting
 three#RedFormat	three/webgpu#RedFormat	#11	missing	experimental	Texture r8	textures
 three#RedIntegerFormat	three/webgpu#RedIntegerFormat	#11	missing	missing	-	-
-three#ReinhardToneMapping	three/webgpu#ReinhardToneMapping	#16	missing	missing	-	-
+three#ReinhardToneMapping	three/webgpu#ReinhardToneMapping	#16	missing	experimental	SurfaceMaterial reinhard	materials
 three#RenderObjectRefreshType	three/webgpu#RenderObjectRefreshType	#11	missing	missing	-	-
 three#RenderTarget	three/webgpu#RenderTarget	#14	missing	experimental	makeRenderTarget and RenderPass	targets
 three#RenderTarget3D	three/webgpu#RenderTarget3D	#14	missing	missing	-	-
@@ -348,7 +348,7 @@ three#Scene	three/webgpu#Scene	#5	partial	experimental	Scene and retained SceneG
 three#ShaderChunk		#18	missing	missing	-	-
 three#ShaderLib		#18	missing	missing	-	-
 three#ShaderMaterial	three/webgpu#ShaderMaterial	#18	missing	missing	-	-
-three#ShadowMaterial	three/webgpu#ShadowMaterial	#16	missing	missing	-	-
+three#ShadowMaterial	three/webgpu#ShadowMaterial	#16	missing	experimental	SurfaceMaterial shadow	materials
 three#Shape	three/webgpu#Shape	#9	missing	experimental	Point2 contours and holes	blood
 three#ShapeGeometry	three/webgpu#ShapeGeometry	#9	missing	experimental	shape_geometry (polygon with holes)	procedural
 three#ShapePath	three/webgpu#ShapePath	#9	missing	missing	-	-
@@ -363,7 +363,7 @@ three#SphereGeometry	three/webgpu#SphereGeometry	#9	partial	experimental	sphere_
 three#Spherical	three/webgpu#Spherical	#4	missing	missing	-	-
 three#SphericalHarmonics3	three/webgpu#SphericalHarmonics3	#15	missing	missing	-	-
 three#SplineCurve	three/webgpu#SplineCurve	#9	missing	experimental	Path2.spline_to with uniform interpolation	blood
-three#SpotLight	three/webgpu#SpotLight	#15	missing	missing	-	-
+three#SpotLight	three/webgpu#SpotLight	#15	missing	experimental	Light spot penumbra and falloff	lighting
 three#SpotLightHelper	three/webgpu#SpotLightHelper	#31	missing	missing	-	-
 three#Sprite	three/webgpu#Sprite	#9	missing	experimental	Solid camera-facing Drawing marks	drawing
 three#SpriteMaterial	three/webgpu#SpriteMaterial	#16	missing	missing	-	-

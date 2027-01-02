@@ -1,7 +1,11 @@
 namespace blood3d
 
 priv fn check_map_assets(map: TextureMap, entries: Vec<AssetEntry>) fails { Diagnostic } {
-    for id in map.texture.images {
+    check_image_assets(map.texture,entries)?
+}
+
+priv fn check_image_assets(texture: Texture, entries: Vec<AssetEntry>) fails { Diagnostic } {
+    for id in texture.images {
         let found = false
         for entry in entries {
             if entry.id == id && entry.kind == "image" { found = true }
@@ -15,6 +19,9 @@ priv fn check_map_assets(map: TextureMap, entries: Vec<AssetEntry>) fails { Diag
 pub fn texture_package(mesh: Geometry, maps: TextureMaps, camera: Camera, lighting: Lighting,
                        move assets: Vec<Asset>) -> AssetPackage fails { Diagnostic } {
     maps.validate(mesh)?
+    if surface_maps(maps) {
+        fail issue("texture.material","maps","Use a PassDraw with a SurfaceMaterial for occlusion, metallic-roughness and emission.")
+    }
     let plan = plan_assets(move assets)?
     if maps.color is .Some(color) { check_map_assets(color, plan.entries)? }
     if maps.normal is .Some(normal) { check_map_assets(normal, plan.entries)? }

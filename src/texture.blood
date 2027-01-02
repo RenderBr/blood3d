@@ -40,6 +40,9 @@ pub struct TextureMap {
 pub struct TextureMaps {
     @std.Json(omit_empty) pub color: Option<TextureMap> = .None
     @std.Json(omit_empty) pub normal: Option<TextureMap> = .None
+    @std.Json(omit_empty) pub occlusion: Option<TextureMap> = .None
+    @std.Json(omit_empty) pub metallic_roughness: Option<TextureMap> = .None
+    @std.Json(omit_empty) pub emissive: Option<TextureMap> = .None
     pub output: str = "srgb"
     pub exposure: f32 = 1.0
 }
@@ -140,14 +143,31 @@ priv fn check_map(m: TextureMap, mesh: Geometry, normal: bool) fails { Diagnosti
     }
 }
 
+priv fn check_surface_map(map: TextureMap, mesh: Geometry, name: str) fails { Diagnostic } {
+    check_map(map,mesh,false)?
+    let t = map.texture
+    if t.target != "2d" || t.premultiply_alpha || map.channel != "rgb" ||
+       (name != "emissive" && t.color_space != "linear") ||
+       (name != "occlusion" && t.format != "rgba8" && t.format != "rgb8" && t.format != "rgba32f") {
+        fail issue("texture.material",name,"Use straight 2D maps with default channels. Only emission may use sRGB.")
+    }
+}
+
+priv fn surface_maps(maps: TextureMaps) -> bool {
+    maps.occlusion.is_some() || maps.metallic_roughness.is_some() || maps.emissive.is_some()
+}
+
 pub fn TextureMaps.validate(maps: TextureMaps, mesh: Geometry) fails { Diagnostic } {
     mesh.validate()?
-    if maps.color is .None && maps.normal is .None {
-        fail issue("texture.empty", "maps", "Provide a color map, a normal map or both.")
+    if maps.color is .None && maps.normal is .None && !surface_maps(maps) {
+        fail issue("texture.empty", "maps", "Provide at least one texture map.")
     }
     if (maps.output != "srgb" && maps.output != "linear") || !std.f32.is_finite(maps.exposure) || maps.exposure < 0.0 {
         fail issue("texture.output", maps.output, "Use linear or srgb output and nonnegative exposure.")
     }
     if maps.color is .Some(color) { check_map(color, mesh, false)? }
     if maps.normal is .Some(normal) { check_map(normal, mesh, true)? }
+    if maps.occlusion is .Some(ao) { check_surface_map(ao,mesh,"occlusion")? }
+    if maps.metallic_roughness is .Some(mr) { check_surface_map(mr,mesh,"metallic_roughness")? }
+    if maps.emissive is .Some(em) { check_surface_map(em,mesh,"emissive")? }
 }

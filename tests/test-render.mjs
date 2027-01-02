@@ -51,7 +51,8 @@ try {
     })
   }
   assert.equal(renderOptions(['--size','0x480']), null)
-  assert.equal(renderOptions(['--passes','depth']), null)
+  assert.deepEqual(renderOptions(['--passes','depth']).passes, ['depth'])
+  assert.equal(renderOptions(['--passes','unknown']), null)
   for (const name of ['hidden','revealed']) {
     const folder = 'tests/fixtures/' + name
     const scene = nativeReport(folder)

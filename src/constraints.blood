@@ -1,0 +1,302 @@
+namespace blood3d
+
+/// Put one outside face gap_m meters beyond the opposite face of the reference.
+pub fn relative_to(object: str, reference: str, direction: Direction, gap_m: f32) -> Placement {
+    Placement { object: object.clone(), reference: reference.clone(), kind: .Relative, direction, gap_m }
+}
+
+/// Match the corresponding world-space edge of the two bounding boxes.
+pub fn align_edge(object: str, reference: str, direction: Direction) -> Placement {
+    Placement { object: object.clone(), reference: reference.clone(), kind: .Align, direction }
+}
+
+/// Aim the object's transformed +Z axis from its origin at the reference bounds center.
+pub fn face_target(object: str, reference: str) -> Placement {
+    Placement { object: object.clone(), reference: reference.clone(), kind: .Face }
+}
+
+/// Keep authored order along the increasing world axis and equalize interior gaps.
+pub fn distribute(objects: Vec<str>, reference: str, axis: Axis, inset_m: f32) -> Placement {
+    let direction: Direction = match axis { .X => .Right, .Y => .Above, .Z => .Front }
+    let op = Placement { object: "", reference: reference.clone(), kind: .Distribute, direction, gap_m: inset_m }
+    if !objects.is_empty() {
+        op.object = objects[0].clone()
+        for i in 1..objects.len() { op.others.push(objects[i].clone()) }
+    }
+    move op
+}
+
+priv fn positive_axis(d: Direction) -> math.Vec3 {
+    match d {
+        .Left | .Right => math.Vec3.X
+        .Below | .Above => math.Vec3.Y
+        .Behind | .Front => math.Vec3.Z
+    }
+}
+
+priv struct LayoutRule {
+    roots: Vec<u64>
+    target: u64
+    // One writer per world component (X=1, Y=2, Z=4) and one for orientation (8).
+    mask: u32
+    dependencies: Vec<u64> = []
+}
+
+priv fn placement_mask(op: Placement) -> u32 {
+    if op.kind == .Center { return 5 }
+    if op.kind == .Rest { return 2 }
+    if op.kind == .Face { return 8 }
+    match op.direction {
+        .Left | .Right => 1
+        .Below | .Above => 2
+        .Behind | .Front => 4
+    }
+}
+
+priv fn layout_issue(op: Placement, code: str, id: str, hint: str) -> Diagnostic {
+    let names: Vec<str> = [op.object.clone()]
+    for other in op.others { names.push(other.clone()) }
+    names.push(op.reference.clone())
+    Diagnostic { code: code.clone(), object: id.clone(), hint: hint.clone(), related_ids: .Some(move names) }
+}
+
+priv fn layout_rule(op: Placement, h: Hierarchy) -> LayoutRule fails { Diagnostic } {
+    if (op.kind == .Distribute) != !op.others.is_empty() {
+        fail layout_issue(op, "placement.invalid", op.object, "Use at least two objects for distribute and one for each other placement.")
+    }
+    if !std.f32.is_finite(op.gap_m) || op.gap_m < 0.0 {
+        fail layout_issue(op, "placement.invalid", op.object, "Use a finite nonnegative gap or inset in meters.")
+    }
+    let .Some(target) = h.ids.lookup(op.reference) else {
+        fail layout_issue(op, "node.not_found", op.reference, "Choose an existing reference for '${op.object}'.")
+    }
+    let roots: Vec<u64> = []
+    let members: Set<u64> = Set.new()
+    for index in 0..(1 + op.others.len()) {
+        let name = if index == 0 { op.object } else { op.others[index-1] }
+        let .Some(i) = h.ids.lookup(name) else {
+            fail layout_issue(op, "node.not_found", name, "Choose an existing object to position against '${op.reference}'.")
+        }
+        if !members.insert(i) {
+            fail layout_issue(op, "placement.conflict", name, "List each distributed object once.")
+        }
+        if i == target {
+            fail layout_issue(op, "placement.cycle", name, "Choose a different reference for '$name'.")
+        }
+        if ancestor(i, target, h.parents) || ancestor(target, i, h.parents) ||
+           h.boxes[i].is_empty() || h.boxes[target].is_empty() {
+            fail layout_issue(op, "placement.invalid", name, "Choose nonempty objects in separate subtrees from '${op.reference}'.")
+        }
+        roots.push(i)
+    }
+    for i in roots {
+        let p = h.parents[i]
+        while p != h.parents.len() {
+            if members.contains(p) {
+                fail layout_issue(op, "placement.conflict", op.object, "Distribute separate subtrees. Remove the parent or its child.")
+            }
+            p = h.parents[p]
+        }
+    }
+    LayoutRule { roots: move roots, target, mask: placement_mask(op) }
+}
+
+// Read world bounds only after their producers have run. A translation of a
+// shared ancestor moves both ends equally and preserves an internal relationship.
+priv fn depends_on(reader: LayoutRule, writer: LayoutRule, parents: Vec<u64>) -> bool {
+    if reader.mask != 8 && writer.mask != 8 && (reader.mask & writer.mask) == 0 { return false }
+    for w in writer.roots {
+        if ancestor(reader.target, w, parents) { return true }
+        for r in reader.roots {
+            let moves_target = ancestor(w, reader.target, parents)
+            let moves_root = ancestor(w, r, parents)
+            if moves_target && (!moves_root || writer.mask == 8) { return true }
+            if reader.mask == 8 {
+                if moves_root && !moves_target { return true }
+            } else if r != w && ancestor(r, w, parents) {
+                // The reader's group extent includes the edited descendant.
+                return true
+            }
+        }
+    }
+    false
+}
+
+priv fn layout_plan(ops: Vec<Placement>, nodes: Vec<Node>, h: Hierarchy) -> Vec<LayoutRule> fails { Diagnostic } {
+    let plan: Vec<LayoutRule> = []
+    for i in 0..ops.len() {
+        let rule = layout_rule(ops[i], h)?
+        for j in 0..i {
+            if (rule.mask & plan[j].mask) != 0 {
+                for r in rule.roots {
+                    if plan[j].roots.contains(r) {
+                        let id = nodes[r].id
+                        fail Diagnostic {
+                            code: "placement.conflict", object: id.clone(),
+                            related_ids: .Some([id.clone(), ops[j].reference.clone(), ops[i].reference.clone()]),
+                            hint: "Give '$id' one rule per axis and one facing target. Check '${ops[j].reference}' and '${ops[i].reference}'."
+                        }
+                    }
+                }
+            }
+            if depends_on(rule, plan[j], h.parents) { rule.dependencies.push(j) }
+            if depends_on(plan[j], rule, h.parents) { plan[j].dependencies.push(i) }
+        }
+        plan.push(move rule)
+    }
+    move plan
+}
+
+// Iterative DFS keeps long dependency chains off the native and Wasm stacks.
+// A back edge identifies the actual cycle, excluding unrelated blocked rules.
+priv fn layout_order(plan: Vec<LayoutRule>, nodes: Vec<Node>) -> Vec<u64> fails { Diagnostic } {
+    let state: Vec<u8> = Vec.filled(plan.len(), 0)
+    let next: Vec<u64> = Vec.filled(plan.len(), 0)
+    let path: Vec<u64> = []
+    let sorted: Vec<u64> = []
+    for start in 0..plan.len() {
+        if state[start] == 2 { continue }
+        path.push(start)
+        while !path.is_empty() {
+            let i = path[path.len()-1]
+            state[i] = 1
+            if next[i] == plan[i].dependencies.len() {
+                state[i] = 2
+                sorted.push(i)
+                let _ = path.pop() ?? break
+                continue
+            }
+            let j = plan[i].dependencies[next[i]]
+            next[i] += 1
+            if state[j] == 0 { path.push(j) }
+            if state[j] == 1 {
+                let names: Vec<str> = []
+                let include = false
+                for k in path {
+                    if k == j { include = true }
+                    if include {
+                        for r in plan[k].roots {
+                            if !names.contains(nodes[r].id) { names.push(nodes[r].id.clone()) }
+                        }
+                        let target = nodes[plan[k].target].id
+                        if !names.contains(target) { names.push(target.clone()) }
+                    }
+                }
+                let involved = std.text.join(names, ", ")
+                fail Diagnostic { code: "placement.cycle", object: nodes[plan[j].roots[0]].id.clone(),
+                    hint: "Break a placement dependency among $involved by anchoring one object.",
+                    related_ids: .Some(move names) }
+            }
+        }
+    }
+    move sorted
+}
+
+// Rotate the actual world basis rigidly. This preserves shear and reflection
+// inherited from nonuniformly scaled parents. No decomposition is needed.
+priv fn facing_delta(op: Placement, world: math.Mat4, target: math.Vec3) -> math.Mat4 fails { Diagnostic } {
+    let origin = world.w_axis.truncate()
+    let .Some(to) = target.sub(origin).try_normalize() else {
+        fail layout_issue(op, "placement.coincident", op.object, "Separate the origin of '${op.object}' from the center of '${op.reference}'.")
+    }
+    let from = world.z_axis.truncate().normalize_or_zero()
+    let cross = from.cross(to)
+    let dot = from.dot(to)
+    let axis = cross.normalize_or_zero()
+    if cross.length_sq() < 1e-12 {
+        if dot >= 0.0 { return math.Mat4.IDENTITY }
+        let up = if std.f32.abs(from.y) < 0.99 { math.Vec3.Y } else { math.Vec3.X }
+        axis = up.sub(from.scale(up.dot(from))).normalize_or_zero()
+    }
+    let turn = math.Mat4.from_axis_angle(axis, std.f32.atan2(cross.length(), dot))
+    math.Mat4.from_translation(origin).mul(turn).mul(math.Mat4.from_translation(origin.neg()))
+}
+
+priv fn translations(op: Placement, rule: LayoutRule, boxes: Vec<math.Aabb>) -> Vec<math.Vec3> fails { Diagnostic } {
+    let base = boxes[rule.target]
+    let b = boxes[rule.roots[0]]
+    if op.kind == .Center {
+        let delta = base.center().sub(b.center())
+        return [math.Vec3.new(delta.x, 0.0, delta.z)]
+    }
+    if op.kind == .Rest { return [math.Vec3.new(0.0, base.max.y - b.min.y, 0.0)] }
+    let axis = positive_axis(op.direction)
+    if op.kind == .Distribute {
+        let span = axis.dot(base.max.sub(base.min))
+        let free = span - 2.0 * op.gap_m
+        for i in rule.roots { free -= axis.dot(boxes[i].max.sub(boxes[i].min)) }
+        if free < -1e-6 * span {
+            fail layout_issue(op, "placement.no_space", op.reference, "Widen '${op.reference}', reduce the inset or use smaller objects.")
+        }
+        let gap = std.f32.max(0.0, free) / (rule.roots.len()-1).to_f32()
+        let cursor = axis.dot(base.min) + op.gap_m
+        let deltas: Vec<math.Vec3> = []
+        for i in rule.roots {
+            deltas.push(axis.scale(cursor - axis.dot(boxes[i].min)))
+            cursor += axis.dot(boxes[i].max.sub(boxes[i].min)) + gap
+        }
+        return move deltas
+    }
+    let positive = op.direction == .Right || op.direction == .Above || op.direction == .Front
+    let edge = if positive { base.max } else { base.min }
+    let high = if op.kind == .Align { positive } else { !positive }
+    let own = if high { b.max } else { b.min }
+    let gap = if op.kind == .Align { 0.0 } else if positive { op.gap_m } else { -op.gap_m }
+    [axis.scale(axis.dot(edge.sub(own)) + gap)]
+}
+
+priv fn apply_rule(op: Placement, rule: LayoutRule, nodes: Vec<Node>, mut h: Hierarchy) fails { Diagnostic } {
+    if op.kind == .Rest && !horizontal_base(nodes[rule.target], h.worlds[rule.target]) {
+        fail layout_issue(op, "support.unsupported", op.reference, "Use an axis-aligned box or plane.")
+    }
+    let transforms: Vec<math.Mat4> = []
+    if op.kind == .Face {
+        transforms.push(facing_delta(op, h.worlds[rule.roots[0]], h.boxes[rule.target].center())?)
+    } else {
+        let shifts = translations(op, rule, h.boxes)?
+        for delta in shifts { transforms.push(math.Mat4.from_translation(delta)) }
+    }
+    // One walk for a distribution of any size. Descendants inherit the delta.
+    let none = rule.roots.len()
+    let moving = Vec.filled(nodes.len(), none)
+    for i in 0..none { moving[rule.roots[i]] = i }
+    for k in h.order {
+        if moving[k] == none && h.parents[k] != nodes.len() { moving[k] = moving[h.parents[k]] }
+        if moving[k] == none { continue }
+        let world = transforms[moving[k]].mul(h.worlds[k])
+        let bounds = geometry_bounds(nodes[k], world)
+        if !world.is_finite() || (nodes[k].shape != .Group && !bounds.is_finite()) {
+            fail layout_issue(op, "node.non_finite", nodes[k].id, "Reduce the placement distance.")
+        }
+        h.worlds[k] = world
+        h.boxes[k] = bounds
+    }
+    aggregate(nodes, h.order, h.parents, mut h.boxes)
+}
+
+priv fn apply_placements(ops: Vec<Placement>, nodes: Vec<Node>, mut h: Hierarchy) fails { Diagnostic } {
+    if ops.is_empty() { return }
+    let plan = layout_plan(ops, nodes, h)?
+    let sorted = layout_order(plan, nodes)?
+    for i in sorted { apply_rule(ops[i], plan[i], nodes, mut h)? }
+    // A parent or rotation can change a previously constrained edge. Never
+    // silently publish a layout where the last edit broke another rule.
+    for i in sorted {
+        let op = ops[i]
+        let rule = plan[i]
+        let ok = true
+        if op.kind == .Face {
+            let world = h.worlds[rule.roots[0]]
+            let desired = h.boxes[rule.target].center().sub(world.w_axis.truncate()).normalize_or_zero()
+            ok = desired.distance(world.z_axis.truncate().normalize_or_zero()) <= 0.00001
+        } else {
+            let shifts = translations(op, rule, h.boxes)?
+            for shift in shifts {
+                if shift.length() > 0.00001 { ok = false }
+            }
+        }
+        if !ok {
+            fail layout_issue(op, "placement.conflict", op.object, "A parent edit or rotation changed this relationship. Move the related objects as a single group or remove a rule.")
+        }
+    }
+}

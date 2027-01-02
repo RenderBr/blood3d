@@ -46,12 +46,21 @@ pub struct Support {
 }
 
 @derive(Copy, Eq)
-pub enum PlacementKind { Center, Rest }
+pub enum PlacementKind { Center, Rest, Relative, Align, Face, Distribute }
+
+@derive(Copy, Eq)
+pub enum Direction { Left, Right, Below, Above, Behind, Front }
+
+@derive(Copy, Eq)
+pub enum Axis { X, Y, Z }
 
 pub struct Placement {
     pub object: str
     pub reference: str
     pub kind: PlacementKind
+    pub direction: Direction = .Right
+    pub gap_m: f32 = 0.0
+    pub others: Vec<str> = []
 }
 
 pub struct Frame {
@@ -74,6 +83,7 @@ pub struct Diagnostic {
     pub code: str
     pub object: str
     pub hint: str
+    @std.Json(omit_empty) pub related_ids: Option<Vec<str>> = .None
     @std.Json(omit_empty) pub support: Option<str> = .None
     @std.Json(omit_empty) pub bottom_y_m: Option<f64> = .None
     @std.Json(omit_empty) pub top_y_m: Option<f64> = .None

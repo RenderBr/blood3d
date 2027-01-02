@@ -1,0 +1,58 @@
+namespace gallery
+
+// A copper knot in a pool of warm light, with a cool rim from behind.
+// Each draw has its own RGB24 identifier for the viewer's IDs toggle.
+priv fn object(index: u64, code: u32, x: f32, y: f32, z: f32,
+               move color: Vec<f32>, metal: f32, rough: f32) -> blood3d.PassDraw {
+    blood3d.PassDraw {
+        geometry: index, code
+        model: [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, x,y,z,1.0]
+        state: blood3d.DrawState {base_color: move color}
+        material: .Some(blood3d.SurfaceMaterial {
+            metalness: metal, roughness: rough, tone_mapping: "aces"
+        })
+        cast_shadow: index != 0, receive_shadow: true
+    }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let rig = blood3d.LightRig {
+        lights: [
+            blood3d.Light {type: "hemisphere", color: [0.32,0.55,0.96], ground: [0.7,0.22,0.1], intensity: 0.66},
+            blood3d.Light {
+                type: "spot", color: [1.0,0.76,0.53], intensity: 180.0
+                position: [-2.6,4.3,2.3], target: [0.0,0.6,0.0], angle: 0.57, penumbra: 0.72
+                shadow: .Some(blood3d.ShadowMap {size: 1024, near: 1.0, far: 12.0, normal_bias: 0.008, auto_update: false})
+            },
+            blood3d.Light {type: "point", color: [0.06,0.72,1.0], intensity: 22.0, position: [1.1,1.8,-1.6]},
+            blood3d.Light {position: [2.0,0.8,1.0], color: [0.42,0.54,1.0], intensity: 0.9}
+        ]
+        fog: .Some(blood3d.Fog {mode: "linear", color: [0.021,0.03,0.05], near: 5.0, far: 12.0})
+    }
+    let plan = blood3d.PassPlan {
+        geometry: [
+            blood3d.box_geometry(35.0,0.1,35.0,1,1,1)?,
+            blood3d.cylinder_geometry(1.15,1.2,0.35,96,1,false)?,
+            blood3d.cylinder_geometry(1.16,1.16,0.027,96,1,false)?,
+            blood3d.torus_knot_geometry(0.64,0.18,240,32,2,3)?,
+            blood3d.sphere_geometry(0.3,48,24)?
+        ]
+        passes: [blood3d.RenderPass {
+            rig: .Some(move rig), background: .Some(0x1f2a3b)
+            draws: [
+                object(0,0x26304e,0.0,-0.05,0.0,[0.17,0.19,0.25],0.05,0.62),
+                object(1,0xdad4b4,0.0,0.175,0.0,[0.12,0.14,0.18],0.32,0.39),
+                object(2,0xff6025,0.0,0.325,0.0,[1.0,0.57,0.2],0.7,0.24),
+                object(3,0xf45188,0.0,1.4,0.0,[0.96,0.34,0.13],0.65,0.31),
+                object(4,0x37efde,-1.55,0.3,0.35,[0.16,0.52,0.59],0.22,0.28),
+                object(4,0xeef0ff,1.65,0.3,-0.5,[0.76,0.88,0.94],0.15,0.2)
+            ]
+        }]
+    }
+    let camera = blood3d.Camera {fov_y: 0.71}
+    camera.eye.x = 1.9
+    camera.eye.y = 2.4
+    camera.eye.z = 4.6
+    let html = blood3d.passes_html(plan,camera,blood3d.Lighting {})?
+    std.sys.write_text("scene.html",html)?
+}

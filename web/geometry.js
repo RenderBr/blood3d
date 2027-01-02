@@ -179,12 +179,12 @@ function geometryBindings(gl, program, layout) {
   return bindings
 }
 
-export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false}={}) {
+export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading}={}) {
   const plan = geometryPlan(mesh)
   const {streams,layout,elements,indexType,vertices,instances,batches,length} = plan
   const gl = context(canvas)
   if (maps && shaders) throw Error('Choose built-in texture maps or a custom shader')
-  const mapping = !shaders && (maps || pass) ? prepareMapping(layout,maps??{},pass) : null
+  const mapping = !shaders && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
   const source = shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
   const background = rgb(lighting?.background ?? 0x151728)
   const clear = maps?.output==='linear'
@@ -241,7 +241,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       gl.uniform2f(intensity,lighting?.ambient ?? 1,lighting?.directional ?? 0)
     }
     function render(camera,ids,draw) {
-      mapped?.bind()
+      mapped?.bind(camera,draw,ids)
       if (draw) {
         const s = draw.state
         gl.uniformMatrix4fv(material.modelMatrix,false,draw.model)

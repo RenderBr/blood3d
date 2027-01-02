@@ -6,9 +6,9 @@ import { search } from './reference.mjs'
 const args = process.argv.slice(2)
 const json = args.includes('--json')
 const usage = `blood-web3d --version [--json]
-blood-web3d inspect <folder> [--id <id>] [--json]
+blood-web3d inspect <folder> [--id <id> [--visibility [--pose home] [--size 640x480] [--time 0]]] [--json]
 blood-web3d validate <folder> [--json]
-blood-web3d render <folder> [--size 640x480] [--pose home|front|quarter|side] [--passes color,id] [--out out/frame] [--require-visible <id>]... [--json]
+blood-web3d render <folder> [--size 640x480] [--pose home|front|quarter|side] [--id <mesh>] [--time 0] [--passes color,id,depth,normal,material,shadow,motion] [--previous-time seconds] [--previous-pose home] [--out out/frame] [--require-visible <id>]... [--json]
 blood-web3d preview <folder>
 blood-web3d describe <topic> [--json]
 blood-web3d examples [query] [--json]`
@@ -16,7 +16,7 @@ function emit(body, status) {
   const result = { schema_version: 1, ok: status === 0, ...body }
   if (json) console.log(JSON.stringify(result))
   else if (body.topics) for (const t of body.topics) console.log(t.name, t.syntax, '\n ', t.description, '\n ', t.example)
-  else if (body.objects) console.log(JSON.stringify(body, null, 2))
+  else if (body.objects || body.visibility) console.log(JSON.stringify(body, null, 2))
   else if (!status) console.log('Scene valid')
   else for (const d of body.diagnostics) console.error(d.code, d.object, d.hint)
   process.exitCode = status
@@ -46,20 +46,33 @@ async function run() {
     console.log('blood-web3d listening at ' + url + 'viewer?scene=custom')
     return
   }
-  if (folder && !folder.startsWith('-') && command === 'render') {
+  const inspectPixels = command === 'inspect' && options.includes('--visibility')
+  if (folder && !folder.startsWith('-') && (command === 'render' || inspectPixels)) {
     const { renderOptions, render } = await import('./render.mjs')
-    const opts = renderOptions(options.filter(arg => arg !== '--json'))
-    if (!opts) return fail('cli.usage', usage)
+    const flags = options.filter(arg => arg !== '--json' && (!inspectPixels || arg !== '--visibility'))
+    const opts = renderOptions(flags)
+    if (!opts || (inspectPixels && (!opts.id || flags.some((f,i)=>i%2===0 &&
+        !['--pose','--size','--id','--time'].includes(f))))) return fail('cli.usage', usage)
+    if (inspectPixels) {
+      opts.out = null
+      opts.passes = []
+    }
     const scene = nativeReport(folder)
     if (!scene.camera) return emit({ diagnostics: scene.diagnostics }, 1)
-    const { map } = await render(folder, opts)
-    const diagnostics = []
+    const { map, manifest } = await render(folder, opts)
+    const { visibility, inspected } = manifest
+    const diagnostics = manifest.capture_errors ?? []
+    if (inspectPixels) {
+      if (!visibility) return emit({ diagnostics }, 1)
+      return emit({ visibility, objects: [inspected], camera: manifest.camera, lighting: manifest.lighting, diagnostics }, 0)
+    }
     for (const id of opts.required) {
       const row = map.find(o => o.id === id)
-      if (!row) diagnostics.push({ code: 'node.not_found', object: id, hint: 'Choose an existing mesh ID.' })
-      else if (!row.pixels) diagnostics.push({ code: 'visibility.hidden', object: id, hint: 'Check camera framing and occlusion in the ID pass.' })
+      if (!row) {
+        if (!diagnostics.some(d=>d.object===id)) diagnostics.push({ code: 'node.not_found', object: id, hint: 'Choose an existing mesh ID.' })
+      } else if (!row.pixels) diagnostics.push({ code: 'visibility.hidden', object: id, hint: 'Check camera framing and occlusion in the ID pass.' })
     }
-    if (json || diagnostics.length) emit({ output: opts.out, pixels: map, diagnostics }, diagnostics.length ? 1 : 0)
+    if (json || diagnostics.length || visibility) emit({ output: opts.out, pixels: map, visibility, diagnostics }, diagnostics.length ? 1 : 0)
     else console.log('Rendered ' + opts.passes.join(', ') + ' to ' + opts.out)
     return
   }

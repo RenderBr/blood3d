@@ -34,6 +34,10 @@ pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic }
 
 Leave both dimensions zero to follow the canvas or fix both in pixels. Set `samples` to zero or a supported count of at least two. Use `viewport` and `scissor` as [x, y, width, height] rectangles measured from the bottom left. A scissor also limits the background, depth and stencil clears. A pass uses the scene camera by default. Set `clip_space` for an identity camera with coordinates between −1 and 1 on all axes. The browser checks hardware limits when allocating the target.
 
+## Light and shade a pass
+
+Use [`RenderPass.rig`](lighting.md) for multiple lights, shadows, fog and an environment. Set [`PassDraw.material`](materials.md) for standard, physical or classic shading. A glass surface can sample an earlier pass using `transmission_source`. Try the [copper knot](../examples/browser/lighting/main.blood) or [material board](../examples/browser/materials/main.blood).
+
 ## Configure a draw
 
 `PassDraw.model` is an invertible affine matrix in column order. `code` is the nonzero 24-bit identifier. Set `unlit` to skip lighting. The following [DrawState](../src/browser_passes.blood) fields also work on the JavaScript draw list.

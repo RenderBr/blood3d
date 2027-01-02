@@ -193,16 +193,12 @@ pub fn resolve(move scene: Scene) -> Report {
     nodes.sort_by { a, b => std.text.cmp(a.id, b.id) }
     let count = nodes.len()
     let h = hierarchy(nodes) catch { problem => return Report { diagnostics: [move problem] } }
+    apply_placements(scene.placements, nodes, mut h) catch {
+        problem => return Report { diagnostics: [move problem] }
+    }
     let ids = move h.ids
-    let parents = move h.parents
-    let order = move h.order
     let worlds = move h.worlds
     let boxes = move h.boxes
-    for op in scene.placements {
-        if position_node(op, ids, nodes, order, parents, mut worlds, mut boxes) is .Some(problem) {
-            return Report { diagnostics: [problem] }
-        }
-    }
     let fit: Option<FitInfo> = .None
     if scene.framing is .Some(request) {
         let .Some(i) = ids.lookup(request.object) else {

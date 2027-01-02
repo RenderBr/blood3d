@@ -28,7 +28,7 @@ export function showcaseFiles() {
   }
 
   const library = newest('src')
-  const examples = ['textures','gltf','passes','controls','drawing','procedural','text','assets']
+  const examples = ['textures','gltf','passes','controls','drawing','procedural','text','assets','lighting','materials']
   const exported = examples.map(name => 'example-tests/'+name+'.html')
   const hosted = ['hosted.html','assets/ring.json']
   generate('test-examples', [...exported,...hosted.map(f=>'example-tests/gallery/'+f)],
@@ -43,7 +43,7 @@ export function showcaseFiles() {
     Math.max(library, newest('examples/browser/interactive'), newest('examples/browser/custom-geometry')))
   add('interactive.html','out/interactive-test/motion.html')
   add('custom-geometry.html','out/interactive-test/geometry.html')
-  for (const name of ['nested','framed','pedestal','pedestal-fixed']) {
+  for (const name of ['nested','framed','pedestal','pedestal-fixed','shelf']) {
     add(name+'.wasm',buildRunner(local('examples/'+name),'report'))
   }
 

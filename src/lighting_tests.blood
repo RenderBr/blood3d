@@ -1,0 +1,39 @@
+namespace blood3d
+
+test "light rigs support six light types with constrained shadows and probe coefficients" {
+    let rig = LightRig {
+        lights: [Light {type: "ambient"}, Light {type: "hemisphere"}, Light {type: "rect"},
+                 Light {type: "directional", shadow: .Some(ShadowMap {})},
+                 Light {type: "spot", shadow: .Some(ShadowMap {filter: "hard"})}, Light {type: "point"}]
+        fog: .Some(Fog {mode: "exp2"})
+    }
+    rig.validate()?
+    rig.lights[2].width = 0.0
+    assert (try rig.validate()).err() is .Some(e) && e.code == "light.shape"
+    rig.lights[2].width = 1.0
+    rig.lights[3].target = [0.0,1.0,0.0]
+    assert (try rig.validate()).err() is .Some(e) && e.code == "light.pose"
+    rig.lights[3].target = [0.0,0.0,0.0]
+    rig.lights[4].shadow = .Some(ShadowMap {near: 10.0, far: 8.0})
+    assert (try rig.validate()).err() is .Some(e) && e.code == "shadow.map"
+    rig.lights[4].shadow = .None
+    rig.lights[5].shadow = .Some(ShadowMap {})
+    assert (try rig.validate()).err() is .Some(e) && e.code == "shadow.type"
+    rig.lights[5].shadow = .None
+    rig.probe = [[0.0,0.0,0.0]]
+    assert (try rig.validate()).err() is .Some(e) && e.code == "light.probe"
+}
+
+test "light rigs validate fog and environment assets before packaging" {
+    let plan = PassPlan { geometry: [], passes: [RenderPass {draws: [], rig: .Some(LightRig {
+        fog: .Some(Fog {near: 5.0,far: 4.0})
+    })}] }
+    assert (try plan.validate()).err() is .Some(e) && e.code == "light.fog"
+    plan.passes[0].rig = .Some(LightRig {sky: true})
+    assert (try plan.validate()).err() is .Some(e) && e.code == "light.environment"
+    plan.passes[0].rig = .Some(LightRig {sky: true, environment: .Some(Texture {
+        target: "cube", images: ["east","west","north","south","front","back"]
+    })})
+    plan.validate()?
+    assert (try passes_html(plan,Camera {},Lighting {})).err() is .Some(e) && e.code == "texture.image_asset"
+}

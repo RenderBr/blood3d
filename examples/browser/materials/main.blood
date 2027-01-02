@@ -1,0 +1,84 @@
+namespace gallery
+
+// Evaluate one continuous sphere of studio lighting at each cube texel.
+// Store one third of the radiance in linear RGB8 for portable filtering.
+fn studio_map() -> blood3d.Texture {
+    let data: Vec<f64> = []
+    for face in 0..6u64 {
+        for j in 0..16u64 {
+            for i in 0..16u64 {
+                let u = (i.to_f64()+0.5)/8.0-1.0
+                let v = (j.to_f64()+0.5)/8.0-1.0
+                let one: f64 = 1.0
+                let (x,y,z) = match face {
+                    0 => (one,-v,-u)
+                    1 => (-one,-v,u)
+                    2 => (u,one,v)
+                    3 => (u,-one,-v)
+                    4 => (u,-v,one)
+                    _ => (-u,-v,-one)
+                }
+                let length = std.f64.sqrt(1.0+u*u+v*v)
+                let above = 0.5+0.5*y/length
+                let dome = above*above*above
+                let side = 0.5+0.5*(0.8*x-0.6*z)/length
+                let rim = side*side*side*side*side*side
+                data.push(std.f64.round(8.0+119.0*dome+115.0*rim))
+                data.push(std.f64.round(7.0+155.0*dome+78.0*rim))
+                data.push(std.f64.round(8.0+193.0*dome+48.0*rim))
+            }
+        }
+    }
+    blood3d.Texture { target: "cube", format: "rgb8", width: 16, height: 16,
+        min_filter: "linear", mag_filter: "linear", data: move data }
+}
+
+// A copper sample board. Roughness increases to the right, metalness down.
+// The last row compares a clear coat, brushed metal, thin film and glass.
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let studio = blood3d.LightRig {
+        lights: [
+            blood3d.Light { position: [-4.0,5.0,3.0], intensity: 3.2 }
+            blood3d.Light { position: [4.0,1.0,-2.0], intensity: 2.5, color: [0.35,0.6,1.0] }
+        ]
+        environment: .Some(studio_map()), environment_intensity: 1.65
+    }
+    let draws: Vec<blood3d.PassDraw> = []
+    for i in 0..16u64 {
+        let x = (i%4).to_f32()
+        let y = (i/4).to_f32()
+        let m = blood3d.SurfaceMaterial { roughness: 0.12+0.25*x, metalness: 0.5*y, tone_mapping: "aces" }
+        let s = blood3d.DrawState { cull: "back", base_color: [0.88,0.36,0.15] }
+        if i >= 12 {
+            m.model = "physical"
+            m.metalness = 0.0
+            m.roughness = 0.35
+            s.base_color = [0.05,0.32,0.4]
+            if i == 12 { m.clearcoat = 1.0; m.clearcoat_roughness = 0.12 }
+            if i == 13 { m.anisotropy = 0.88; m.metalness = 1.0 }
+            if i == 14 { m.iridescence = 1.0; m.metalness = 0.72 }
+            if i == 15 {
+                m.transmission = 1.0
+                m.thickness = 0.6
+                m.attenuation_color = [0.2,0.8,1.0]
+                m.attenuation_distance = 0.9
+                m.roughness = 0.08
+                s.base_color = [1.0,1.0,1.0]
+            }
+        }
+        let draw = blood3d.PassDraw { geometry: 0, code: (i.to_u32()+1)*0x0f91db,
+            state: move s, material: .Some(move m) }
+        draw.model[12] = x-1.5
+        draw.model[13] = 1.5-y
+        draws.push(move draw)
+    }
+    let plan = blood3d.PassPlan {
+        geometry: [blood3d.sphere_geometry(0.43,64,40)?]
+        passes: [blood3d.RenderPass { draws: move draws, rig: .Some(move studio), background: .Some(0x10151e) }]
+    }
+    let camera = blood3d.Camera { fov_y: 0.78 }
+    camera.eye.y = -0.15
+    camera.eye.z = 6.2
+    camera.target.y = -0.15
+    std.sys.write_text("scene.html",blood3d.passes_html(plan,camera,blood3d.Lighting {})?)?
+}

@@ -20,7 +20,7 @@ const manifest = read('package.blood')
 const pin = manifest.match(/toolchain: "[^"]+"/)[0]
 writeFileSync(path('blood3d/package.blood'),manifest.replace(pin,''))
 writeFileSync(path('workspace.blood'),'Workspace { '+pin+', members: ["blood3d","gallery"] }')
-const examples = ['assets','text','drawing','procedural','textures','controls','passes','gltf']
+const examples = ['assets','text','drawing','procedural','textures','controls','passes','gltf','lighting','materials']
 cpSync('examples/browser/gltf/assets/camera.glb',path('gallery/camera.glb'))
 function compile(file) {
   cpSync(file,path('gallery/main.blood'))
@@ -94,7 +94,7 @@ try {
       assert.equal(await page.evaluate(async()=>new TextDecoder().decode(await window.blood3dAssets.load('info'))),
         'Shared offline and hosted example')
     }
-    if (name==='passes' || name==='gltf') {
+    if (['passes','gltf','lighting','materials'].includes(name)) {
       const toggle=async()=>{
         await page.click('#ids')
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
@@ -158,7 +158,7 @@ try {
   assert.match(await page.innerText('output'),/asset\.http.*ring/)
   assert(await page.evaluate(()=>window.blood3dAssets.disposed))
   assert.deepEqual(errors,[])
-  console.log('Blood drawing, text, path, controls, texture, multipass, glTF and asset examples rendered offline. Hosted pixels matched and missing asset cleanup passed.')
+  console.log('Blood geometry, controls, texture, multipass, lighting, materials, glTF and asset examples rendered offline. Hosted pixels matched and missing asset cleanup passed.')
 } finally {
   await browser?.close()
   server.close()

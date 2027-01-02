@@ -1,0 +1,10 @@
+namespace blood3d
+
+@export("report_at")
+pub fn report_at(mut buffer: [u8], time_s: f32) -> u32 {
+    let json = std.json.encode(resolve(scene_at(time_s)))
+    if json.len() <= buffer.len() {
+        std.slice.copy_bytes(mut buffer, json)
+    }
+    json.len().to_u32()
+}

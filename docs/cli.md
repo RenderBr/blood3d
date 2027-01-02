@@ -16,7 +16,7 @@ The initial validation exits 1. The ball's bottom is 0.1 m below the top of its 
 placements: [center_on("ball", "pedestal"), place_on("ball", "pedestal")]
 ```
 
-The resolver first builds world matrices and bounds. It then runs placements in declaration order, translating the entire moving subtree and updating ancestor bounds. Move the reference first if it also needs placement. Both IDs must have nonempty bounds and neither may contain the other. The base for `place_on` must be an axis-aligned box or plane. Use only `place_on` to keep an intentional horizontal offset.
+The resolver first builds world matrices and bounds. It applies [placement constraints](constraints.md) in dependency order, moving the subtree and updating ancestor bounds. The [shelf](../examples/shelf/scene.blood) combines distribution, relative spacing, front-edge alignment and facing. Inspect `related_ids` for objects involved in a conflict or cycle. Both IDs must have nonempty bounds and neither may contain the other. The base for `place_on` must be an axis-aligned box or plane. Use only `place_on` to keep an intentional horizontal offset.
 
 ```powershell
 node tools/cli.mjs validate out/practice --json
@@ -36,6 +36,15 @@ in_frame: [frame("assembly", 0.1)]
 ```
 
 The first line changes the camera. The second checks the authored projection. Each margin is a fraction of the viewport dimension per edge, from zero up to but excluding 0.5. The fitter aims at the bounds center and keeps the viewing direction, vertical field of view and clipping distances. It accounts for all eight corners and fits again when orbit or aspect changes. Manual zoom can intentionally crop the frame.
+
+## Measure visibility
+
+```powershell
+node tools/cli.mjs inspect tests/fixtures/timeline --id panel --visibility --time 0.6 --size 640x480 --json
+node tools/cli.mjs render tests/fixtures/timeline --id panel --time 0.6 --previous-time 0 --passes color,id,depth,normal,material,shadow,motion --out out/shutter --json
+```
+
+At this time the shutter hides half of the panel. The first command returns the measurements without writing images. The second saves PNGs and includes the same measurements in `manifest.json`. Use [the diagnostics guide](diagnostics.md) for the pixel conventions, material table and animation sampling.
 
 ## Command reference
 

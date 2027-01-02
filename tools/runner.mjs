@@ -20,10 +20,13 @@ function execute(cmd, args, cwd, env = process.env) {
 // core sources and dependency lock, without editing the user's scene.
 export function buildRunner(folder, target) {
   const files = { 'package.lock': read('package.lock') }
+  if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
+  const timed = target === 'report' && /^\s*pub\s+fn\s+scene_at\s*\(/m.test(files['src/entry.blood'])
   const wasm = target !== 'native'
   const geometry = target === 'report' || target === 'geometry'
   const symbols = geometry ? ['mesh', 'camera_frame'] : [target]
   if (target === 'report') symbols.push('report')
+  if (timed) symbols.push('report_at')
   if (target === 'geometry') symbols.push('control_step')
   // Only the generated application needs a host entry point or Wasm exports.
   const host = wasm ? 'caps: []\n    ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }'
@@ -34,7 +37,7 @@ export function buildRunner(folder, target) {
       files['src/' + name] = read('src/' + name)
     }
   }
-  if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
+  if (timed) files['src/sample.blood'] = read('tools/sample.blood')
   if (geometry) files['src/geometry.blood'] = read('tools/geometry.blood')
   if (target === 'geometry') files['src/control_step.blood'] = read('tools/control_step.blood')
   if (target !== 'geometry') files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')

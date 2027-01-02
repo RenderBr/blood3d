@@ -70,27 +70,49 @@ async function start() {
     document.body.dataset.frame = measure ? 'ready' : 'moving'
     return frame
   }
-  // Synchronous readback and PNG encoding occur before browser compositing.
-  function capture({ width, height, pose: name, passes }) {
+  let scratch
+  async function capture(options) {
+    const { width, height, pose: name, passes, time = 0, id } = options
+    const debug = id !== undefined || passes.some(p => p !== 'id' && p !== 'color')
+    const diagnostics = debug ? await import('./diagnostics.js') : null
     resize(width, height)
-    const frame = world.camera(width / height, poses[name])
-    const images = {}
-    draw(frame, true)
-    const map = countIDs(readPixels(gl), draws)
-    if (passes.includes('id')) images.id = canvas.toDataURL('image/png')
-    if (passes.includes('color')) {
-      draw(frame)
-      images.color = canvas.toDataURL('image/png')
+    const active = world.sample?.(time) ?? world
+    let current
+    try {
+      const list = active === world ? draws : drawsFor(active.scene)
+      current = active === world ? renderer : makeRenderer(canvas, compileDraws(active,list), list)
+      const frame = active.camera(width / height, poses[name])
+      const images = {}
+      // Read pixels and encode PNGs before the browser composites this frame.
+      current.draw(frame, true, true)
+      const pixels = readPixels(gl)
+      const map = countIDs(pixels, list)
+      if (passes.includes('id')) images.id = canvas.toDataURL()
+      if (passes.includes('color')) {
+        current.draw(frame, false, true)
+        images.color = canvas.toDataURL()
+      }
+      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('Capture failed')
+      const metadata = {
+        viewport: { width, height }, pose: name, passes, time_s: time, seed: 0,
+        timeline: world.sample ? 'scene_at' : 'static',
+        camera: { ...active.scene.camera, aspect: width / height, eye: [...frame.eye],
+          projection: [...frame.projection], view: [...frame.view] },
+        lighting: active.scene.lighting, renderer: backend(gl), webgl: gl.getParameter(gl.VERSION),
+        depthBits: gl.getParameter(gl.DEPTH_BITS), meshes: current.meshCount,
+        diagnostics: [...active.scene.diagnostics]
+      }
+      if (debug) {
+        scratch ??= document.createElement('canvas')
+        const start = metadata.diagnostics.length
+        diagnostics.examine(scratch, active, list, frame, pixels, options, images, metadata)
+        if (metadata.diagnostics.length > start) metadata.capture_errors = metadata.diagnostics.slice(start)
+      }
+      return { images, map, metadata }
+    } finally {
+      if (current && current !== renderer) current.dispose()
+      if (active !== world) active.dispose()
     }
-    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw new Error('Capture failed')
-    return { images, map, metadata: {
-      viewport: { width, height }, pose: name, passes, time_s: 0, seed: 0,
-      camera: { ...camera, aspect: width / height, eye: [...frame.eye],
-        projection: [...frame.projection], view: [...frame.view] },
-      lighting: world.scene.lighting, renderer: backend(gl), webgl: gl.getParameter(gl.VERSION),
-      depthBits: gl.getParameter(gl.DEPTH_BITS), meshes: renderer.meshCount,
-      diagnostics: world.scene.diagnostics
-    } }
   }
   function orbit() {
     if (!pending) pending = requestAnimationFrame(() => { pending = 0; render(false) })
