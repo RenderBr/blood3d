@@ -39,7 +39,7 @@
   <button id="reset" title="Restore the authored camera">Reset</button>
   <button id="ids" aria-pressed="false" title="Show object ID colors">IDs</button>
 </nav>
-<script type="application/json" id="scene">[{"measurements":[],"lighting":{"ambient":0.26,"directional":0.86,"toward_light":[-0.47286627,0.78811044,0.39405522],"background":1382184},"objects":[{"id":"ball","parent":"display","shape":"sphere","color":16742473,"material":"diffuse","dimensions":[0.45,0.45,0.45],"world":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.95,0.0,1.0],"bounds":{"min":[-0.45,0.5,-0.45],"max":[0.45,1.4,0.45]},"frustum":"inside","visibility":"unknown"},{"id":"base","parent":"display","shape":"box","color":5465325,"material":"diffuse","dimensions":[1.0,1.0,1.0],"world":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"bounds":{"min":[-0.5,-0.5,-0.5],"max":[0.5,0.5,0.5]},"frustum":"inside","visibility":"unknown"},{"id":"display","parent":"","shape":"group","color":16777215,"material":"diffuse","dimensions":[1.0,1.0,1.0],"world":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"bounds":{"min":[-0.5,-0.5,-0.5],"max":[0.5,1.4,0.5]},"frustum":"inside","visibility":"unknown"}],"camera":{"fit":{"object":"display","margin":0.16,"min":[-0.5,-0.5,-0.5],"max":[0.5,1.4,0.5]},"eye":[1.5342872,1.5751438,2.5571454],"target":[0.0,0.45,0.0],"up":[0.0,1.0,0.0],"view":[0.8574929,-0.1816205,0.48137292,0.0,4.7157793e-9,0.9356208,0.35300675,0.0,-0.5144958,-0.3027008,0.8022882,0.0,8.4022616e-8,-0.4210294,-3.3461683,1.0],"projection":[1.299038,0.0,0.0,0.0,0.0,1.7320508,0.0,0.0,0.0,0.0,-1.002002,-1.0,0.0,0.0,-0.2002002,0.0],"near":0.1,"far":100.0,"fov_y":1.0471976,"aspect":1.3333334},"diagnostics":[]},null]</script>
+<script type="application/json" id="scene">[{"measurements":[],"lighting":{"ambient":0.26,"directional":0.86,"toward_light":[-0.47286627,0.78811044,0.39405522],"background":1382184},"objects":[{"id":"ball","parent":"display","local":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"shape":"sphere","color":16742473,"material":"diffuse","dimensions":[0.45,0.45,0.45],"world":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.95,0.0,1.0],"bounds":{"min":[-0.45,0.5,-0.45],"max":[0.45,1.4,0.45]},"frustum":"inside","visibility":"unknown"},{"id":"base","parent":"display","local":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"shape":"box","color":5465325,"material":"diffuse","dimensions":[1.0,1.0,1.0],"world":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"bounds":{"min":[-0.5,-0.5,-0.5],"max":[0.5,0.5,0.5]},"frustum":"inside","visibility":"unknown"},{"id":"display","parent":"","shape":"group","color":16777215,"material":"diffuse","dimensions":[1.0,1.0,1.0],"world":[1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0],"bounds":{"min":[-0.5,-0.5,-0.5],"max":[0.5,1.4,0.5]},"frustum":"inside","visibility":"unknown"}],"camera":{"fit":{"object":"display","margin":0.16,"min":[-0.5,-0.5,-0.5],"max":[0.5,1.4,0.5]},"eye":[1.5342872,1.5751438,2.5571454],"target":[0.0,0.45,0.0],"up":[0.0,1.0,0.0],"view":[0.8574929,-0.1816205,0.48137292,0.0,4.7157793e-9,0.9356208,0.35300675,0.0,-0.5144958,-0.3027008,0.8022882,0.0,8.4022616e-8,-0.4210294,-3.3461683,1.0],"projection":[1.299038,0.0,0.0,0.0,0.0,1.7320508,0.0,0.0,0.0,0.0,-1.002002,-1.0,0.0,0.0,-0.2002002,0.0],"near":0.1,"far":100.0,"fov_y":1.0471976,"aspect":1.3333334},"diagnostics":[]},null]</script>
 <script type="module">
 // Compile immutable scene data once. Cameras, lighting and animation uniforms
 // remain live. Keep source order even when primitives overlap at the same depth.
@@ -2303,12 +2303,32 @@ async function start() {
       redraw()
     }
   }
+  if (renderer.post) {
+    const post = renderer.post
+    const toggle = document.createElement('button')
+    toggle.id = 'effects'
+    toggle.textContent = 'Effects'
+    toggle.setAttribute('aria-pressed','true')
+    toggle.onclick = () => {
+      post.enabled = !post.enabled
+      pressed('effects',post.enabled)
+      redraw()
+    }
+    const select = document.createElement('select')
+    select.setAttribute('aria-label','Bypass an effect')
+    select.append(new Option('Full chain','all'))
+    post.effects.forEach((e,i)=>select.append(new Option('Skip '+e.kind,String(i))))
+    select.onchange = () => {
+      post.replace(payload.post.effects.map((e,i)=>String(i)===select.value ? {...e,enabled:false} : e))
+      redraw()
+    }
+    document.querySelector('nav').prepend(toggle,select)
+  }
   // Moving frames may use the fast path, whose sphere detail depends on
   // earlier frames. Still frames are exact, so a view always looks the same.
   let moving = false, settle = 0
   let lastAspect, yaw, pitch, zoom, cachedCamera
-  // A moving model does not change the exported camera. Keep one frame
-  // until the viewport aspect or orbit changes, including for picking.
+  // Reuse the frame for picking until orbit, viewport or camera input changes.
   function cameraFrame() {
     if (controlledFrame) return controlledFrame
     const aspect = canvas.width/canvas.height
@@ -2490,6 +2510,16 @@ async function start() {
     const pause = button('pause')
     player = extension.createPlayer(canvas,app,{
       count:initial.length,
+      camera(values) {
+        const c = scene.camera
+        for (let i=0;i<3;i++) {
+          c.eye[i]=values[i]
+          c.target[i]=values[i+3]
+          c.up[i]=values[i+6]
+        }
+        c.fov_y=values[9]
+        lastAspect=undefined
+      },
       reset() { initial.forEach((matrix,i) => renderer.setMatrix(i,matrix)) },
       updateFrom(i,values,offset) { renderer.setMatrix(i,values,offset) },
       pick(u,v) { return pickIndex(u,v,cameraFrame()) },
