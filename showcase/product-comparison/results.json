@@ -1,0 +1,49 @@
+{
+  "revision": "188",
+  "cameraError": 6.189854788729576e-7,
+  "samples": [
+    [
+      212,
+      315
+    ],
+    [
+      397,
+      270
+    ],
+    [
+      327,
+      350
+    ],
+    [
+      254,
+      159
+    ],
+    [
+      554,
+      173
+    ],
+    [
+      482,
+      178
+    ]
+  ],
+  "blood": [
+    "node-1",
+    "node-2",
+    "node-3",
+    "node-4",
+    "node-5",
+    "node-7"
+  ],
+  "three": [
+    "node-1",
+    "node-2",
+    "node-3",
+    "node-4",
+    "node-5",
+    "node-7"
+  ],
+  "externalRequests": 0,
+  "coverageMismatch": 0,
+  "meanAbsoluteChannelError": 3.7152522782598267
+}

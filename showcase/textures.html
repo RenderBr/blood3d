@@ -12,7 +12,7 @@
   nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#131423ee;
     border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
   nav {bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:3px;white-space:nowrap}
-  output {top:16px;width:max-content;max-width:90%;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  output {top:16px;width:max-content;max-width:90%;max-height:80vh;overflow:auto;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
   select {color-scheme:dark;background:#303248;color:inherit;font:inherit;border:0;border-radius:9px;padding:0 8px;min-height:40px}
   nav {width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
   button {font:inherit;font-weight:550;background:none;color:inherit;border:0;border-radius:9px;cursor:pointer;
@@ -1520,12 +1520,14 @@ export function programFor(gl, shaders = { vertexShader, fragmentShader }, scope
       try {
         gl.shaderSource(shader, '#version 300 es\n' + source)
         gl.compileShader(shader)
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw Object.assign(new Error(gl.getShaderInfoLog(shader)),{stage:type===gl.VERTEX_SHADER?'vertex':'fragment'})
+        }
         gl.attachShader(program, shader)
       } finally { gl.deleteShader(shader) }
     }
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Object.assign(new Error(gl.getProgramInfoLog(program)),{stage:'link'})
   }
   if (scope) return scope.program(key,link)
   const program = gl.createProgram()
@@ -2744,6 +2746,194 @@ export function prepareMapping(layout,maps,pass=false,shading) {
 
 
 
+
+// A single linked program handles color, ID and depth. Running the user
+// fragment main first preserves discard, early returns and gl_FragDepth.
+const shaderInputs = {
+  modelMatrix:'FLOAT_MAT4',viewMatrix:'FLOAT_MAT4',projectionMatrix:'FLOAT_MAT4',
+  time:'FLOAT',tint:'FLOAT_VEC3',ids:'BOOL',baseColor:'FLOAT_VEC3',opacity:'FLOAT',
+  ignoreAlpha:'BOOL',alphaTest:'FLOAT',planeCount:'INT',planes:'FLOAT_VEC4',
+  intensity:'FLOAT_VEC2',towardLight:'FLOAT_VEC3',blood3dId:'FLOAT_VEC3',blood3dPick:'BOOL'
+}
+
+function shaderCheck(ok,message) {
+  if (!ok) throw Error(message)
+}
+
+export function shaderError(error,code,shader) {
+  const stage=error.stage??'binding'
+  const parts=stage==='link'?['vertex','fragment']:error.stage?[stage]:[]
+  const listing=parts.map(k=>k+'\n'+shader[k].split(/\r?\n/).map((line,i)=>(i+1)+' | '+line).join('\n'))
+  const msg=['Object '+code+' (0x'+code.toString(16).padStart(6,'0')+') · '+stage+' · '+error.message,...listing]
+  return Object.assign(new Error(msg.join('\n'),{cause:error}),{code:'shader.'+stage,object:code,stage})
+}
+
+export function shaderSource(shader,layout) {
+  const {raw,defines=[],vertex,fragment,output='pixel'}=shader
+  const names=new Set(Object.keys(shaderInputs).concat('main'))
+  for (const group of [[{name:output}],defines,shader.uniforms,shader.blocks,shader.samplers]) {
+    for (const {name} of group??[]) {
+      shaderCheck(typeof name==='string' && /^(?!blood3d|gl_)[A-Za-z_]\w*$/.test(name) && !names.has(name),
+        'Duplicate, invalid or reserved name '+name)
+      names.add(name)
+    }
+  }
+  const prefix=defines.map(({name,value='1'})=>{
+    shaderCheck(String(value).trim() && !/[\r\n\\]/.test(value),'Invalid define '+name)
+    return '#define '+name+' '+value+'\n'
+  }).sort().join('')
+  const attributes=[]
+  if (!raw) for (const [name,a] of layout) {
+    if (!['position','normal','tangent','color','offset'].includes(name) && !/^uv\d*$/.test(name)) continue
+    attributes.push('in '+(a.integer?a.type[0]:'')+'vec'+a.size+' '+name+';')
+  }
+  const common=prefix+(raw?'':'precision highp float;\nprecision highp int;\nuniform mat4 modelMatrix, viewMatrix, projectionMatrix;\nuniform float time;\n')
+  function body(text) {
+    shaderCheck(typeof text==='string' && text.trim(),'Provide both vertex and fragment GLSL')
+    return '#line 1\n'+text.replace(/^[ \t]*#version[ \t]+300[ \t]+es[ \t]*(?=\r?\n)/m,'')+'\n'
+  }
+  return {
+    vertexShader:common+attributes.join('\n')+'\n'+body(vertex),
+    fragmentShader:common+(raw?'':'uniform vec3 tint, baseColor, towardLight;\nuniform vec2 intensity;\n'+
+      'uniform float opacity, alphaTest;\nuniform bool ignoreAlpha;\nuniform int planeCount;\nuniform vec4 planes[6];\nout vec4 '+output+';\n')+
+      'uniform highp vec3 blood3dId;\nuniform bool blood3dPick;\n#define main blood3dSurface\n'+body(fragment)+
+      '#undef main\nvoid main(){blood3dSurface(); if(blood3dPick) '+output+'=vec4(blood3dId,1.);}\n'
+  }
+}
+
+function shaderType(gl,type) {
+  for (const [base,kind,Ctor] of [['FLOAT','f',Float32Array],['INT','i',Int32Array],
+    ['UNSIGNED_INT','ui',Uint32Array],['BOOL','i',Int32Array]]) {
+    for (let n=1;n<=4;n++) if (type===gl[base+(n===1?'':'_VEC'+n)]) {
+      return {Ctor,n,method:'uniform'+n+kind+'v',bool:base==='BOOL'}
+    }
+  }
+  for (let c=2;c<=4;c++) for (let r=2;r<=4;r++) {
+    const dim=c===r?String(c):c+'x'+r
+    if (type===gl['FLOAT_MAT'+dim]) return {Ctor:Float32Array,n:r*c,method:'uniformMatrix'+dim+'fv',matrix:true}
+  }
+  throw Error('Unsupported uniform type '+type)
+}
+
+function shaderValues(values,{Ctor,n,bool},name) {
+  shaderCheck(values?.length===n,name+' needs '+n+' values')
+  const data=new Ctor(values)
+  for (let i=0;i<n;i++) {
+    shaderCheck(Number.isFinite(values[i]) && Number.isFinite(data[i]) &&
+      (Ctor===Float32Array || data[i]===values[i]) && (!bool || data[i]===0 || data[i]===1),'Invalid value for '+name)
+  }
+  return data
+}
+
+export function bindShader(gl,scope,program,shader) {
+  shaderCheck(gl.getFragDataLocation(program,shader.output??'pixel')===0,'Bind the fragment output at location 0')
+  const {uniforms=[],blocks=[],samplers=[]}=shader
+  const location=name=>gl.getUniformLocation(program,name)
+  const active=new Map()
+  for (let i=0;i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);i++) {
+    const u=gl.getActiveUniform(program,i)
+    if (location(u.name)===null) continue // named block member
+    const name=u.name.replace(/\[0\]$/,'')
+    if (Object.hasOwn(shaderInputs,name)) {
+      shaderCheck(u.type===gl[shaderInputs[name]] && (name==='planes'?u.size===6:u.size===1),'Invalid built-in '+name)
+    } else active.set(name,u)
+  }
+  function take(name) {
+    const item=active.get(name)
+    shaderCheck(item,'Unknown or inactive uniform '+name)
+    active.delete(name)
+    return item
+  }
+  const bindings=new Map()
+  for (const u of uniforms) {
+    const {name,rate=[]}=u,info=take(name),format=shaderType(gl,info.type)
+    format.n*=info.size
+    const loc=location(info.name)
+    const data=shaderValues(u.values,format,name)
+    if (rate.length) {
+      shaderCheck(format.Ctor===Float32Array,'Rates require floating point values')
+      shaderValues(rate,format,name)
+    }
+    bindings.set(name,{
+      set(values) {
+        const next=shaderValues(values,format,name)
+        data.set(next)
+        u.values=Array.from(values)
+      },
+      bind(time) {
+        for (let i=0;i<rate.length;i++) {
+          data[i]=u.values[i]+time*rate[i]
+          shaderCheck(Number.isFinite(data[i]),'Rate overflow for '+name)
+        }
+        if (format.matrix) gl[format.method](loc,false,data)
+        else gl[format.method](loc,data)
+      }
+    })
+  }
+  const targets=new Map([[gl.SAMPLER_2D,'2d'],[gl.SAMPLER_3D,'3d'],[gl.SAMPLER_CUBE,'cube'],[gl.SAMPLER_2D_ARRAY,'array']])
+  const textures=[]
+  const units=gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS)
+  const groups=samplers.map(({name,textures:descriptors})=>{
+    const info=take(name),target=targets.get(info.type)
+    shaderCheck(target && descriptors?.length===info.size && textures.length+info.size<=units,'Invalid sampler count or type for '+name)
+    const slots=Int32Array.from(descriptors,descriptor=>{
+      shaderCheck((descriptor.target??'2d')===target,'Wrong texture target for '+name)
+      return textures.push(acquireTexture(gl,scope,descriptor))-1
+    })
+    return {slots,loc:location(info.name)}
+  })
+  shaderCheck(!active.size,'Missing uniform '+[...active.keys()].join(', '))
+  const buffers=new Map()
+  shaderCheck(blocks.length===gl.getProgramParameter(program,gl.ACTIVE_UNIFORM_BLOCKS),'Expected a binding for each active uniform block')
+  for (const b of blocks) {
+    const index=gl.getUniformBlockIndex(program,b.name)
+    shaderCheck(index!==gl.INVALID_INDEX,'Unknown uniform block '+b.name)
+    const n=gl.getActiveUniformBlockParameter(program,index,gl.UNIFORM_BLOCK_DATA_SIZE)/4
+    const format={Ctor:Float32Array,n}
+    const data=shaderValues(b.data,format,b.name)
+    const buffer=scope.buffer()
+    gl.uniformBlockBinding(program,index,index)
+    const previous=gl.getParameter(gl.UNIFORM_BUFFER_BINDING)
+    try {
+      gl.bindBuffer(gl.UNIFORM_BUFFER,buffer)
+      gl.bufferData(gl.UNIFORM_BUFFER,data,gl.DYNAMIC_DRAW)
+    } finally { gl.bindBuffer(gl.UNIFORM_BUFFER,previous) }
+    buffers.set(b.name,{index,buffer,data,dirty:false,set(values) {
+      data.set(shaderValues(values,format,b.name))
+      b.data=Array.from(values)
+      this.dirty=true
+    }})
+  }
+  const clock=location('time'),pick=location('blood3dPick'),id=location('blood3dId')
+  return {
+    units:textures.length,blocks:blocks.length,
+    setUniform(name,values) {
+      shaderCheck(bindings.has(name),'Unknown uniform '+name)
+      bindings.get(name).set(values)
+    },
+    setBlock(name,values) {
+      shaderCheck(buffers.has(name),'Unknown uniform block '+name)
+      buffers.get(name).set(values)
+    },
+    bind(time,ids,identifier) {
+      gl.uniform1f(clock,time)
+      gl.uniform1i(pick,ids)
+      gl.uniform3fv(id,identifier)
+      for (const binding of bindings.values()) binding.bind(time)
+      for (const b of buffers.values()) {
+        gl.bindBufferBase(gl.UNIFORM_BUFFER,b.index,b.buffer)
+        if (b.dirty) {
+          gl.bufferSubData(gl.UNIFORM_BUFFER,0,b.data)
+          b.dirty=false
+        }
+      }
+      for (const {loc,slots} of groups) gl.uniform1iv(loc,slots)
+      textures.forEach((texture,i)=>texture.bind(i))
+    }
+  }
+}
+
+
 // A stream contains one scalar type. Attribute offsets, strides and update
 // ranges are scalar counts, converted to bytes only at the WebGL boundary.
 const geometryTypes = new Map([
@@ -2921,13 +3111,14 @@ function geometryBindings(gl, program, layout) {
   return bindings
 }
 
-export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading}={}) {
+export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code}={}) {
   const plan = geometryPlan(mesh)
   const {streams,layout,elements,indexType,vertices,instances,batches,length} = plan
   const gl = context(canvas)
   if (maps && shaders) throw Error('Choose built-in texture maps or a custom shader')
-  const mapping = !shaders && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
-  const source = shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
+  geometryCheck(!shader || (pass && !maps && !shaders && !shading),'shader requires a dedicated pass draw')
+  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
+  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
   const background = rgb(lighting?.background ?? 0x151728)
   const clear = maps?.output==='linear'
     ? background.map(c=>c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
@@ -2935,9 +3126,22 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
   const identifier = rgb(0x9e3779)
   const instanced = instances>1 || [...layout.values()].some(a=>a.divisor)
   let lastCamera, lastIds
-  const resources = createResources(gl, scope => {
-    const program = programFor(gl,source,scope,pass ? JSON.stringify([source.vertexShader,source.fragmentShader]) : undefined)
-    const attributes = geometryBindings(gl,program,layout)
+  function build(descriptor) {
+    // Snapshot mutable bindings per draw. Retain the same texture source
+    // objects so the resource pool can share immutable uploads.
+    const custom=descriptor && {...structuredClone({...descriptor,samplers:undefined}),samplers:descriptor.samplers}
+    return createResources(gl,scope=>initialize(scope,custom))
+  }
+  function initialize(scope,custom) {
+    let program,attributes,bindings
+    try {
+      const source = custom ? shaderSource(custom,layout) : builtin
+      program = programFor(gl,source,scope,pass ? JSON.stringify([source.vertexShader,source.fragmentShader]) : undefined)
+      attributes = geometryBindings(gl,program,layout)
+      if (custom) bindings=bindShader(gl,scope,program,custom)
+    } catch (error) {
+      throw custom ? shaderError(error,code,custom) : error
+    }
     const mapped = mapping?.build(gl,scope,program,background)
     const vao = scope.vertexArray()
     gl.bindVertexArray(vao)
@@ -2984,6 +3188,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     }
     function render(camera,ids,draw) {
       mapped?.bind(camera,draw,ids)
+      bindings?.bind(draw.time,ids,draw.identifier)
       if (draw) {
         const s = draw.state
         gl.uniformMatrix4fv(material.modelMatrix,false,draw.model)
@@ -3007,7 +3212,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
         const start = Math.max(batch.start,range.start)
         const count = Math.min(batch.start+batch.count,range.start+range.count)-start
         if (count<=0) continue
-        gl.uniform3fv(tint,ids ? (draw?.identifier??identifier) : batch.tint)
+        gl.uniform3fv(tint,ids && !bindings ? (draw?.identifier??identifier) : batch.tint)
         if (elements) {
           const offset = start*elements.BYTES_PER_ELEMENT
           if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,instances)
@@ -3019,14 +3224,19 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     // Pass submissions inherit the active viewport, scissor and framebuffer.
     // The list owns state isolation and restores the previous renderer.
     function submit(camera,ids,draw) {
+      const info=(draw.beforeDraw || draw.afterDraw) && {camera,renderer,time:draw.time,code:draw.code,
+        pass:draw.shadow?'shadow':ids?'id':'color'}
+      draw.beforeDraw?.(info)
       activate()
       draw.apply(gl,ids)
       render(camera,ids,draw)
+      draw.afterDraw?.(info)
     }
-    return {activate,render,submit,buffers,vao,mapped,redraw() {
+    return {activate,render,submit,buffers,vao,mapped,bindings,animated:!!custom?.animate,redraw() {
       if (lastCamera) renderer.draw(lastCamera,lastIds)
     }}
-  })
+  }
+  let resources=build(shader)
   function update(stream,start,values,index=false) {
     const owner = resources.current
     geometryCheck(stream && geometryInt(start) && start+values.length<=stream.data.length,
@@ -3048,6 +3258,17 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
     get state() { return resources.state },
     get error() { return resources.error },
     get resources() { return resourceCounts(gl) },
+    get animated() { return resources.current.animated },
+    get shaderUnits() { return resources.current.bindings?.units??0 },
+    get shaderBlocks() { return resources.current.bindings?.blocks??0 },
+    setUniform(name,values) { resources.current.bindings.setUniform(name,values) },
+    setBlock(name,values) { resources.current.bindings.setBlock(name,values) },
+    replaceShader(descriptor) {
+      geometryCheck(shader && descriptor && resources.state==='ready','replace requires a live shader draw')
+      const next=build(descriptor)
+      resources.dispose()
+      resources=next
+    },
     submit(camera,ids,draw) {
       geometryCheck(pass,'submit requires a render pass')
       resources.current.submit(camera,ids,draw)
@@ -3121,11 +3342,22 @@ async function start() {
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
     return makeRenderer(canvas,plan,draws)
   }
-  const renderer = customRenderer
+  let renderer = customRenderer
     ? customRenderer(canvas,content,{lighting:scene.lighting,maps,loaded})
     : builtins()
   let player, controls, controlledFrame
   let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
+  let playing = !!renderer.animated, tick = 0
+  if (playing) {
+    const pause = button('pause')
+    pause.hidden = false
+    pause.onclick = () => {
+      playing = !playing
+      tick = 0
+      pause.textContent = playing ? 'Pause' : 'Resume'
+      redraw()
+    }
+  }
   // Moving frames may use the fast path, whose sphere detail depends on
   // earlier frames. Still frames are exact, so a view always looks the same.
   let moving = false, settle = 0
@@ -3152,9 +3384,13 @@ async function start() {
         if (last) pose[0] += Math.min(100,now-last)*.00045
         last = now
       }
+      if (playing) {
+        if (tick) renderer.time += Math.min(100,now-tick)/1000
+        tick = now
+      }
       if (!renderer.draw(cameraFrame(),ids,!spinning && !moving)) return
       if (document.body.dataset.frame!=='ready') document.body.dataset.frame = 'ready'
-      if (spinning) redraw()
+      if (spinning || playing) redraw()
     } catch (err) { spin(false); fail(err) }
   }
   function spin(on) {
@@ -3226,7 +3462,8 @@ async function start() {
     else return
     event.preventDefault()
   }
-  const picks = interactive || controlled ? new Map(renderer.draws.map((d,i) => [d.code,i])) : null
+  const pickables = extension.makeProductViewer ? payload.product.parts : interactive || controlled ? renderer.draws : []
+  const picks = new Map(pickables.map((d,i) => [d.code,i]))
   const pixel = new Uint8Array(4)
   function pickIndex(u,v,camera) {
     if (u<0 || v<0 || u>=1 || v>=1 || !renderer.draw(camera,true,true)) return -1
@@ -3236,7 +3473,25 @@ async function start() {
     redraw()
     return picks.get(pixel[0]*65536 + pixel[1]*256 + pixel[2]) ?? -1
   }
-  if (controlled) {
+  if (extension.makeProductViewer) {
+    canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
+    button('spin').hidden = true
+    resizeBuffer()
+    controls = extension.makeProductViewer(canvas,instance,{
+      scene,payload,fail,pickIndex,
+      draw(frame) { controlledFrame = frame; resizeBuffer(); redraw() },
+      replace(plan) {
+        const next = customRenderer(canvas,plan,{lighting:scene.lighting,loaded})
+        renderer.dispose()
+        renderer = next
+        redraw()
+      }
+    })
+    window.blood3dProduct = controls
+    button('reset').onclick = () => controls.reset()
+    button('minus').onclick = () => controls.dolly(1.2)
+    button('plus').onclick = () => controls.dolly(1/1.2)
+  } else if (controlled) {
     canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
     canvas.setAttribute('aria-label','3D scene. Select a control below, then drag or click an object.')
     button('spin').hidden = true

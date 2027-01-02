@@ -9,6 +9,8 @@ const icons = {
 }
 const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="${name==='play'?'currentColor':'none'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`
 const demos = [
+  ['product','Camera studio','Assets','Turn the camera, pick a part and try different finishes under studio lighting.'],
+  ['shaders','Tidal pearl','Rendering','Watch a custom shader displace a shimmering sphere and inspect its silhouette.'],
   ['gltf','Vintage camera','Assets','Orbit a glTF camera and inspect its textured body, lens and metal trim.'],
   ['passes','Sunset portal','Rendering','Explore a landscape drawn to a texture, then composited in a second render pass.'],
   ['textures','Glazed ceramic','Materials','Inspect the repeating tile pattern and the surface relief from a normal map.'],
@@ -33,7 +35,7 @@ const demos = [
 const find = key => demos.find(item=>item.key===key)
 const groups = ['All','Scenes','Geometry','Materials','Interaction','Rendering','Assets']
 const comparisons = [
-  ['gltf','glTF camera'],['texture','Texture mapping'],['procedural','Procedural geometry'],
+  ['gltf','glTF camera'],['product','Camera studio'],['texture','Texture mapping'],['procedural','Procedural geometry'],
   ['lod','Golden Hour LOD','lod.html'],['parity','API coverage','parity.html']
 ]
 function gallery() {

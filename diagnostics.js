@@ -29,6 +29,9 @@ function coverage(canvas,world,draws,camera,pixels,target) {
   try {
     renderer.draw(camera,true,true)
     solo=readPixels(renderer.gl)
+    if (renderer.gl.isContextLost() || renderer.gl.getError() !== renderer.gl.NO_ERROR) {
+      throw Error('Isolated visibility pass failed for '+target.id)
+    }
   } finally { renderer.dispose() }
   const blocked=new Map()
   let projected=0, visible=0
@@ -273,6 +276,14 @@ export function examine(canvas,world,draws,camera,pixels,opts,images,meta) {
     for (const o of unsupported) meta.diagnostics.push({code:'visibility.unsupported',object:o.id,
       hint:'Use opaque diffuse or unlit box, plane or sphere meshes for pixel diagnostics.'})
     return
+  }
+  if (opts.targets) {
+    // Batch assertions share the ID buffer. Coverage needs no solo draw.
+    meta.visibilities = opts.targets.map(name => {
+      const target = draws.find(d => d.id === name)
+      if (!target) throw Error('Missing mesh in sampled frame: '+name)
+      return coverage(canvas,world,draws,camera,pixels,target)
+    })
   }
   if (id!==undefined) {
     const target=draws.find(d=>d.id===id)

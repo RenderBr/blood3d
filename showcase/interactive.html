@@ -12,7 +12,7 @@
   nav,output {position:fixed;left:50%;transform:translateX(-50%);background:#131423ee;
     border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
   nav {bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:3px;white-space:nowrap}
-  output {top:16px;width:max-content;max-width:90%;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  output {top:16px;width:max-content;max-width:90%;max-height:80vh;overflow:auto;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
   select {color-scheme:dark;background:#303248;color:inherit;font:inherit;border:0;border-radius:9px;padding:0 8px;min-height:40px}
   nav {width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
   button {font:inherit;font-weight:550;background:none;color:inherit;border:0;border-radius:9px;cursor:pointer;
@@ -1520,12 +1520,14 @@ export function programFor(gl, shaders = { vertexShader, fragmentShader }, scope
       try {
         gl.shaderSource(shader, '#version 300 es\n' + source)
         gl.compileShader(shader)
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader))
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw Object.assign(new Error(gl.getShaderInfoLog(shader)),{stage:type===gl.VERTEX_SHADER?'vertex':'fragment'})
+        }
         gl.attachShader(program, shader)
       } finally { gl.deleteShader(shader) }
     }
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program))
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Object.assign(new Error(gl.getProgramInfoLog(program)),{stage:'link'})
   }
   if (scope) return scope.program(key,link)
   const program = gl.createProgram()
@@ -2574,11 +2576,22 @@ async function start() {
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
     return makeRenderer(canvas,plan,draws)
   }
-  const renderer = customRenderer
+  let renderer = customRenderer
     ? customRenderer(canvas,content,{lighting:scene.lighting,maps,loaded})
     : builtins()
   let player, controls, controlledFrame
   let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
+  let playing = !!renderer.animated, tick = 0
+  if (playing) {
+    const pause = button('pause')
+    pause.hidden = false
+    pause.onclick = () => {
+      playing = !playing
+      tick = 0
+      pause.textContent = playing ? 'Pause' : 'Resume'
+      redraw()
+    }
+  }
   // Moving frames may use the fast path, whose sphere detail depends on
   // earlier frames. Still frames are exact, so a view always looks the same.
   let moving = false, settle = 0
@@ -2605,9 +2618,13 @@ async function start() {
         if (last) pose[0] += Math.min(100,now-last)*.00045
         last = now
       }
+      if (playing) {
+        if (tick) renderer.time += Math.min(100,now-tick)/1000
+        tick = now
+      }
       if (!renderer.draw(cameraFrame(),ids,!spinning && !moving)) return
       if (document.body.dataset.frame!=='ready') document.body.dataset.frame = 'ready'
-      if (spinning) redraw()
+      if (spinning || playing) redraw()
     } catch (err) { spin(false); fail(err) }
   }
   function spin(on) {
@@ -2679,7 +2696,8 @@ async function start() {
     else return
     event.preventDefault()
   }
-  const picks = interactive || controlled ? new Map(renderer.draws.map((d,i) => [d.code,i])) : null
+  const pickables = extension.makeProductViewer ? payload.product.parts : interactive || controlled ? renderer.draws : []
+  const picks = new Map(pickables.map((d,i) => [d.code,i]))
   const pixel = new Uint8Array(4)
   function pickIndex(u,v,camera) {
     if (u<0 || v<0 || u>=1 || v>=1 || !renderer.draw(camera,true,true)) return -1
@@ -2689,7 +2707,25 @@ async function start() {
     redraw()
     return picks.get(pixel[0]*65536 + pixel[1]*256 + pixel[2]) ?? -1
   }
-  if (controlled) {
+  if (extension.makeProductViewer) {
+    canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
+    button('spin').hidden = true
+    resizeBuffer()
+    controls = extension.makeProductViewer(canvas,instance,{
+      scene,payload,fail,pickIndex,
+      draw(frame) { controlledFrame = frame; resizeBuffer(); redraw() },
+      replace(plan) {
+        const next = customRenderer(canvas,plan,{lighting:scene.lighting,loaded})
+        renderer.dispose()
+        renderer = next
+        redraw()
+      }
+    })
+    window.blood3dProduct = controls
+    button('reset').onclick = () => controls.reset()
+    button('minus').onclick = () => controls.dolly(1.2)
+    button('plus').onclick = () => controls.dolly(1/1.2)
+  } else if (controlled) {
     canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
     canvas.setAttribute('aria-label','3D scene. Select a control below, then drag or click an object.')
     button('spin').hidden = true
