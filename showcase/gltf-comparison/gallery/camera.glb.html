@@ -1031,7 +1031,7 @@ export function compileFullVisibility(plan, draws) {
 // Transform the homogeneous WebGL clip inequalities w ± xyz >= 0 back
 // into world space. Carry absolute product sums as a guard against GPU
 // float32 rounding, even when large terms nearly cancel at a plane.
-function visibilityPlanes(planes, {view, projection}, extents) {
+export function visibilityPlanes(planes, {view, projection}, extents) {
   if (view?.length!==16 || projection?.length!==16) return false
   for (let side=0; side<6; side++) {
     const axis=side>>1, sign=side%2 ? -1 : 1
@@ -2576,7 +2576,7 @@ vec3 toSrgb(vec3 c) {
 
 // A single specialized shader covers a mesh's color, normal and material
 // maps. Only validated attribute names and fixed GLSL fragments enter source.
-export function prepareMapping(layout,maps,pass=false,shading) {
+export function prepareMapping(layout,maps,pass=false,shading,copies=false) {
   const {color,normal,output='srgb',exposure=1} = maps
   if (maps.transmission && !shading) throw Error('Transmission requires a surface material')
   if (!pass && !color && !normal) throw Error('Supply a color or normal map')
@@ -2679,7 +2679,7 @@ export function prepareMapping(layout,maps,pass=false,shading) {
   fragment += 'uniform float exposure; uniform vec3 clearRGB;\n'
   shade += `
     ${pass ? 'float alpha = ignoreAlpha ? 1. : opacity * texel.a * vertexAlpha; if (alpha<=0. || alpha<alphaTest) discard;' : 'if (texel.a<=0.) discard;'}
-    if (ids) { pixel = vec4(tint,1.); return; }
+    if (ids) { pixel = vec4(${copies?'objectID':'tint'},1.); return; }
     ${shading ? shading.shade+'\nlinear = toneMaterial(linear);' : `
     float light = dot(N,N)>0. ? intensity.x + intensity.y * max(0.,dot(N,towardLight)) : 1.;
     vec3 linear = texel.rgb * toLinear(tint) * paint * light * exposure;
@@ -3029,7 +3029,7 @@ function geometryPlan({buffers, attributes, indices=[], groups=[], materials=[0x
   return {streams,layout,vertices,elements,indexType,instances,batches,range,length}
 }
 
-function geometryShaders(layout,mapping,pass) {
+function geometryShaders(layout,mapping,pass,copies) {
   // Declare only known semantics. Arbitrary application names are never
   // interpolated into the built-in shader text.
   const declarations = []
@@ -3048,8 +3048,12 @@ ${declarations.join('\n')}
 ${mapping?.vertex??''}
 uniform mat4 viewMatrix, projectionMatrix;
 out vec3 worldNormal, paint;
-${pass?'uniform mat4 modelMatrix; out vec3 worldPoint; out float vertexAlpha;':''}
+${pass?'out vec3 worldPoint; out float vertexAlpha;':''}
+${copies?`in vec4 copyX, copyY, copyZ, copyOrigin;
+in vec3 copyColor, copyID;
+flat out vec3 objectID;`:pass?'uniform mat4 modelMatrix;':''}
 void main() {
+  ${copies?'mat4 modelMatrix=mat4(copyX,copyY,copyZ,copyOrigin); objectID=copyID;':''}
   vec3 point = vec3(position);
   ${layout.has('offset') ? 'point += vec3(offset);' : ''}
   worldNormal = ${layout.has('normal') ? 'vec3(normal)' : 'vec3(0.)'};
@@ -3059,6 +3063,7 @@ void main() {
   worldNormal = transpose(inverse(mat3(modelMatrix))) * worldNormal;
   vertexAlpha = ${layout.get('color')?.size===4?'float(color.a)':'1.'};` : ''}
   paint = ${layout.has('color') ? 'vec3(color.rgb)' : 'vec3(1.)'};
+  ${copies?'paint *= copyColor;':''}
   ${mapping?.assign??''}
   gl_Position = projectionMatrix * viewMatrix * vec4(point,1.);
 }`,
@@ -3068,6 +3073,7 @@ uniform vec3 tint, towardLight;
 uniform vec2 intensity;
 uniform bool ids;
 in vec3 worldNormal, paint;
+${copies?'flat in vec3 objectID;':''}
 out vec4 pixel;
 ${pass ? `
 uniform vec4 planes[6];
@@ -3111,14 +3117,14 @@ function geometryBindings(gl, program, layout) {
   return bindings
 }
 
-export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code}={}) {
+export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=false,shading,shader,code,copies=false}={}) {
   const plan = geometryPlan(mesh)
   const {streams,layout,elements,indexType,vertices,instances,batches,length} = plan
   const gl = context(canvas)
   if (maps && shaders) throw Error('Choose built-in texture maps or a custom shader')
   geometryCheck(!shader || (pass && !maps && !shaders && !shading),'shader requires a dedicated pass draw')
-  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading) : null
-  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass)
+  const mapping = !shaders && !shader && (maps || pass) ? prepareMapping(layout,maps??{},pass,shading,copies) : null
+  const builtin = shader ? null : shaders ? {...shaders} : geometryShaders(layout,mapping,pass,copies)
   const background = rgb(lighting?.background ?? 0x151728)
   const clear = maps?.output==='linear'
     ? background.map(c=>c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
@@ -3186,6 +3192,7 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       gl.uniform3fv(direction,lighting?.toward_light ?? [0,0,1])
       gl.uniform2f(intensity,lighting?.ambient ?? 1,lighting?.directional ?? 0)
     }
+    let base=0
     function render(camera,ids,draw) {
       mapped?.bind(camera,draw,ids)
       bindings?.bind(draw.time,ids,draw.identifier)
@@ -3207,6 +3214,16 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       gl.uniformMatrix4fv(projection,false,camera.projection)
       gl.uniform1i(idsPass,ids)
       gl.bindVertexArray(vao)
+      // WebGL2 has no baseInstance argument. Only rebase at a state break
+      // (for example, an intervening transparent draw from another mesh).
+      const n=copies?draw.count:instances
+      if (copies && draw.first!==base) {
+        base=draw.first
+        for (const a of attributes) if (a.divisor) {
+          gl.bindBuffer(gl.ARRAY_BUFFER,buffers[a.buffer])
+          gl.vertexAttribPointer(a.location,a.size,gl.FLOAT,false,a.step*4,(base*a.step+a.offset)*4)
+        }
+      }
       const range = plan.range
       for (const batch of batches) {
         const start = Math.max(batch.start,range.start)
@@ -3215,9 +3232,9 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
         gl.uniform3fv(tint,ids && !bindings ? (draw?.identifier??identifier) : batch.tint)
         if (elements) {
           const offset = start*elements.BYTES_PER_ELEMENT
-          if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,instances)
+          if (instanced) gl.drawElementsInstanced(gl.TRIANGLES,count,indexGL,offset,n)
           else gl.drawElements(gl.TRIANGLES,count,indexGL,offset)
-        } else if (instanced) gl.drawArraysInstanced(gl.TRIANGLES,start,count,instances)
+        } else if (instanced) gl.drawArraysInstanced(gl.TRIANGLES,start,count,n)
         else gl.drawArrays(gl.TRIANGLES,start,count)
       }
     }
@@ -3255,6 +3272,25 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
   }
   const renderer = {
     gl,
+    // Decode the same values fetched by vertexAttribPointer, including
+    // normalized integer positions and interleaved geometry.
+    positionBounds() {
+      const a=layout.get('position'), data=streams[a.buffer].data
+      const bits=data.BYTES_PER_ELEMENT*8
+      const scale=a.normalized ? 2**(bits-(a.type[0]==='i'?1:0))-1 : 1
+      const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity]
+      for (let i=a.offset;i<data.length;i+=a.step) for (let k=0;k<3;k++) {
+        const v=Math.fround(a.normalized ? Math.max(-1,data[i+k]/scale) : data[i+k])
+        lo[k]=Math.min(lo[k],v)
+        hi[k]=Math.max(hi[k],v)
+      }
+      return {lo,hi}
+    },
+    get bufferBytes() { return streams.reduce((n,s)=>n+s.data.byteLength,elements?.byteLength??0) },
+    get spans() {
+      const {start,count}=plan.range
+      return batches.map(b=>Math.min(b.start+b.count,start+count)-Math.max(b.start,start)).filter(n=>n>0)
+    },
     get state() { return resources.state },
     get error() { return resources.error },
     get resources() { return resourceCounts(gl) },
@@ -3296,6 +3332,17 @@ export function makeGeometryRenderer(canvas, mesh, {lighting,shaders,maps,pass=f
       update({data:elements,type:indexType},start,values,true)
     },
     dispose() { lastCamera = null; resources.dispose() }
+  }
+  if (copies) {
+    // A dedicated, validated InstancePlan owns this stream. Write compacted
+    // records straight into its restoration copy, bypassing scalar conversion.
+    const slot=layout.get('copyX').buffer
+    const data=streams[slot].data
+    renderer.copyStream={data,upload(start,count) {
+      const owner=resources.current
+      gl.bindBuffer(gl.ARRAY_BUFFER,owner.buffers[slot])
+      gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start,count)
+    }}
   }
   return renderer
 }
@@ -4611,7 +4658,7 @@ function passCheck(condition,message) {
   if (!condition) throw Error('Render pass: '+message)
 }
 
-function passState(options={}) {
+export function passState(options={}) {
   const s = {depth_test:true,depth_write:true,depth_func:'lequal',cull:'none',blend:'none',
     color_mask:[true,true,true,true],base_color:[1,1,1],opacity:1,alpha_test:0,ignore_alpha:false,
     polygon_offset:[0,0],planes:[],order:0,center:[0,0,0],...options}
@@ -4638,7 +4685,7 @@ function passState(options={}) {
   return s
 }
 
-function applyDrawState(gl,ids) {
+export function applyDrawState(gl,ids) {
   const {state:s,model:m} = this
   const set = (key,on)=>on ? gl.enable(key) : gl.disable(key)
   const code = key=>gl[key.toUpperCase()]
@@ -4803,7 +4850,27 @@ export function makeDrawList(canvas,entries,{lighting,rig}={}) {
 // may be sampled by later passes. Only the final pass emits selection IDs.
 export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
   const gl=context(canvas), passes=[]
-  let disposed=false,post,right
+  let disposed=false,post,right,lastPose
+  // Blood bakes the same deformed streams used by native queries. Update
+  // once per sampled pose before *any* shadow, color, depth or ID draw.
+  function applyPose(time) {
+    const {fps,frames}=plan.poses
+    const index=Math.floor(time*fps)
+    const pose=frames[((index%frames.length)+frames.length)%frames.length]
+    if (pose===lastPose) return
+    const list=passes[0].list
+    const previous=gl.getParameter(gl.ARRAY_BUFFER_BINDING)
+    try {
+      for (const [i,sample] of pose.entries()) {
+        const draw=list.draws[i]
+        draw.model.set(sample.model)
+        draw.state.center=sample.center
+        for (const {slot,data} of sample.streams) draw.renderer.updateBuffer(slot,0,data)
+      }
+      list.updateShadows()
+      lastPose=pose
+    } finally { gl.bindBuffer(gl.ARRAY_BUFFER,previous) }
+  }
   function dispose() {
     if (disposed) return
     disposed=true
@@ -4855,11 +4922,12 @@ export function makePassRenderer(canvas,plan,{lighting,loaded}={}) {
   } catch (error) { dispose(); throw error }
   return {
     gl,passes,post,dispose,time:0,
-    get animated() { return post?.animated || passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
+    get animated() { return plan.poses?.frames.length>1 || post?.animated || passes.some(e=>e.list.draws.some(d=>d.renderer.animated)) },
     get error() { return post?.error ?? right?.error ?? passes.find(e=>e.target.error)?.target.error },
     draw(camera,ids=false) {
       passCheck(!disposed,'disposed renderer')
       if (gl.isContextLost()) return false
+      if (plan.poses) applyPose(this.time)
       let output
       for (const entry of passes) {
         const {p,list}=entry
@@ -5171,7 +5239,8 @@ async function start() {
   const world = worldFromInstance(instance,scene)
   const interactive = !!extension.createPlayer
   const controlled = !!extension.createControls
-  const customRenderer = extension.makePassRenderer ?? extension.makeDrawingRenderer ?? extension.makeGeometryRenderer
+  const customRenderer = extension.makeInstanceRenderer ?? extension.makePassRenderer ?? extension.makeDrawingRenderer ?? extension.makeGeometryRenderer
+  if (extension.makeInstanceRenderer) content = payload.instance_plan
   function builtins() {
     const draws = drawsFor(scene)
     const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
@@ -5236,7 +5305,7 @@ async function start() {
     pending = 0
     try {
       if (spinning) {
-        if (last) pose[0] += Math.min(100,now-last)*.00045
+        if (last) pose[0] += Math.min(100,now-last)*(payload?.instance_plan?.orbit_speed || .45)/1000
         last = now
       }
       if (playing) {
@@ -5301,6 +5370,7 @@ async function start() {
     canvas.setPointerCapture(event.pointerId)
     x = event.clientX
     y = event.clientY
+    pointerStart = [x,y]
   }
   canvas.onpointermove = event => {
     if (!event.isPrimary || !canvas.hasPointerCapture(event.pointerId)) return
@@ -5316,6 +5386,33 @@ async function start() {
     else if (event.key === 'ArrowDown') move(0,-.1)
     else return
     event.preventDefault()
+  }
+  let pointerStart
+  if (extension.makeInstanceRenderer) {
+    if (content.orbit_speed) spin(true)
+    const lod = document.createElement('button')
+    lod.id = 'adaptive'
+    lod.textContent = 'Adaptive LOD'
+    lod.setAttribute('aria-pressed',String(renderer.adaptive))
+    lod.onclick = () => {
+      renderer.adaptive = !renderer.adaptive
+      pressed('adaptive',renderer.adaptive)
+      redraw()
+    }
+    if (content.families.some(f=>f.levels.length>1)) document.querySelector('nav').prepend(lod)
+    window.blood3dInstances = {
+      get:code=>renderer.get(code),
+      update(code,patch) { renderer.update(code,patch); redraw() },
+      stats:()=>({...renderer.stats})
+    }
+    canvas.onclick = event => {
+      if (!pointerStart || Math.hypot(event.clientX-pointerStart[0],event.clientY-pointerStart[1])>4) return
+      const hit = renderer.pick(cameraFrame(),Math.floor(event.offsetX*canvas.width/canvas.clientWidth),
+        Math.floor(event.offsetY*canvas.height/canvas.clientHeight))
+      message.hidden = !hit
+      if (hit) message.textContent = 'Instance '+hit.code+' · Level '+hit.level
+      redraw()
+    }
   }
   const pickables = extension.makeProductViewer ? payload.product.parts : interactive || controlled ? renderer.draws : []
   const picks = new Map(pickables.map((d,i) => [d.code,i]))

@@ -1,5 +1,5 @@
 // The standalone frame report also works offline without this site navigation.
-const suites = [['grid','Frame times'],['math','Spatial math'],['graph','Scene graph'],['agents','AI agents']]
+const suites = [['grid','Frame times'],['instances','Instancing'],['math','Spatial math'],['graph','Scene graph'],['agents','AI agents']]
 const saved = JSON.parse(document.getElementById('supplement').textContent)
 const frames = document.querySelector('.report')
 frames.insertAdjacentHTML('beforebegin',`<div class="suite">
@@ -27,6 +27,7 @@ function selectSuite() {
   const agent=key==='agents'
   const names=agent?['Color preview','Preview + scene data']:['blood3d','Three.js']
   const titles={
+    instances:['Instanced rendering','Compare the full-detail color pass against Three.js InstancedMesh. Both engines render the same views. Three sampled frames per scene check the color and object IDs.'],
     math:['World transforms & bounds','Compose parent and local matrices, then compute world-space bounding boxes for unit cubes.'],
     graph:['Scene graph rendering','Render the same fixed camera and retained scene in both engines. CPU submission measures command dispatch. Synchronized time includes reading a pixel back.'],
     agents:['AI scene tasks','Each task had three independent attempts per setting. One group saw color previews. The other also received reference examples, scene inspection, validation and object ID counts.']
@@ -34,10 +35,18 @@ function selectSuite() {
   const [title,description]=titles[key]
   extra.innerHTML=`<h1>${title}</h1><p>${description}</p>
     <div class="summary"><span id="sample"></span>
-    ${agent?'':`<label>Statistic <select><option value="median">Median</option><option value="p95">95th percentile</option></select></label>`}</div>
+    ${agent?'':`<label>Statistic <select aria-label="Statistic"><option value="median">Median</option><option value="p95">95th percentile</option></select></label>`}</div>
     <div class="legend"><span><i class="blood"></i>${names[0]}</span><span><i class="three"></i>${names[1]}</span></div>
     <div id="charts" aria-live="polite"></div><footer></footer>`
   const stat=extra.querySelector('select')
+  if(key==='instances') stat.parentElement.insertAdjacentHTML('beforebegin',`
+    <label>Scene <select id="instance-scene">
+      <option value="imported">192 glTF cameras</option>
+      <option value="primitives">4,096 boxes</option>
+      <option value="street">128 moving cars</option>
+    </select></label>`)
+  const scene=extra.querySelector('#instance-scene')
+  if(scene) scene.onchange=draw
   function draw() {
     const d=saved[key]
     const rows=[]
@@ -46,6 +55,24 @@ function selectSuite() {
       for(const r of d.results) rows.push([r.count.toLocaleString('en-US')+' boxes',r.blood[stat.value+'_ms'],r.three[stat.value+'_ms'],r.iterations+' iterations per sample'])
       sample='Recorded · '+d.samples+' samples · Lower is better'
       notes=d.node+' · '+d.cpu.trim()+' · Packed 32-bit float input and output. Each time covers one batch.'
+    } else if(key==='instances') {
+      const run=d.scenes.find(s=>s.name===scene.value)
+      const [blood,three,adaptive]=['blood3d','three','blood3d-adaptive'].map(name=>run.paths.find(p=>p.name===name))
+      const gpu=blood.gpu_ms && three.gpu_ms
+      for(const [metric,label] of [['submission_ms','CPU submission'],['gpu_ms','GPU'],['synchronized_ms','Synchronized']]) {
+        if(blood[metric] && three[metric]) rows.push([label,blood[metric][stat.value],three[metric][stat.value]])
+      }
+      rows.push(['Draw calls',blood.draws,three.draws,'Final frame','count'],
+        ['Triangles',blood.triangles,three.triangles,'Final frame','count'],
+        ['Geometry and instance buffers',blood.bytes,three.bytes,'Allocated bytes','count'])
+      sample='Recorded · '+d.width+' × '+d.height+' · '+d.samples+' frames · '+d.warmups+' warmups'
+      notes='Chrome '+d.browser+' · '+d.backend+' · Three.js r'+d.revision+'. '
+      if(!gpu) notes+='GPU timers unavailable. '
+      notes+='Buffer totals exclude textures, framebuffers and driver memory. '
+      if(adaptive) {
+        const max=Math.max(...run.detail.map(sample=>sample.over10))
+        notes+='The cameras use flat materials. In a separate adaptive run, distant cameras lost their small dials. Up to '+(100*max).toFixed(2)+'% of pixels differed by more than 10 levels. Download the JSON for adaptive timings.'
+      }
     } else if(key==='graph') {
       for(const [metric,label] of [['submission_ms','CPU submission'],['synchronized_ms','Synchronized'],['gpu_ms','GPU']]) {
         if(d.blood3d[metric]&&d.threejs[metric]) rows.push([label,d.blood3d[metric][stat.value],d.threejs[metric][stat.value]])
@@ -60,12 +87,12 @@ function selectSuite() {
     }
     extra.querySelector('#sample').textContent=sample
     extra.querySelector('footer').textContent=notes
-    extra.querySelector('#charts').innerHTML=rows.map(([label,a,b,info])=>{
+    extra.querySelector('#charts').innerHTML=rows.map(([label,a,b,info,unit])=>{
       const max=agent?3:Math.max(a,b,1e-9)
       const hint=agent?'Passed out of 3':info||'Milliseconds'
       return `<section><div class="title"><strong>${label}</strong><small>${hint}</small></div>
         ${[a,b].map((v,i)=>{
-          const value=agent?v+' / 3':v.toFixed(key==='math'?5:3)+' ms'
+          const value=agent?v+' / 3':unit==='count'?v.toLocaleString('en-US'):v.toFixed(key==='math'?5:3)+' ms'
           return `<div class="row" aria-label="${names[i]} ${value}"><div class="track"><div class="bar ${i?'three':'blood'}" style="width:${100*v/max}%"></div></div><code>${value}</code></div>`
         }).join('')}</section>`
     }).join('')

@@ -91,7 +91,7 @@ export function compileFullVisibility(plan, draws) {
 // Transform the homogeneous WebGL clip inequalities w ± xyz >= 0 back
 // into world space. Carry absolute product sums as a guard against GPU
 // float32 rounding, even when large terms nearly cancel at a plane.
-function visibilityPlanes(planes, {view, projection}, extents) {
+export function visibilityPlanes(planes, {view, projection}, extents) {
   if (view?.length!==16 || projection?.length!==16) return false
   for (let side=0; side<6; side++) {
     const axis=side>>1, sign=side%2 ? -1 : 1
