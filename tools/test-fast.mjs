@@ -50,6 +50,39 @@ for (const bad of [at(0,0,0,[0,1,1]),at(NaN,0,0)]) assert.equal(compileFast(worl
 assert.equal(compileFast(world,[draw('torus',at(0,0,0))]),null)
 assert.equal(compileFast({...world,fast:false},[draw('box',at(0,0,0))]),null)
 assert.equal(compileFast({...world,surface:{}},[draw('box',at(0,0,0))]),null)
+// Exact uniform scale permits a smaller instance layout and shader. A
+// single transformed ellipsoid requires the full layout for the whole batch.
+const ball=draw('sphere',at(-2,1,4,[2,2,2]),[1,.5,0])
+const plain=compileFast(world,[ball,draw('sphere',at(0,2,3))])
+assert.equal(plain.instances.byteLength,2*20)
+assert.deepEqual([...new Float32Array(plain.instances,0,4)],[-2,1,4,2])
+assert.deepEqual([...new Uint8Array(plain.instances,16,4)],[255,128,0,255])
+assert.deepEqual([...new Float32Array(plain.instances,20,4)],[0,2,3,1])
+// Changing distance or viewport can turn accumulated subpixel edge error
+// into visible differences. Fall back, then retain uploads on re-entry.
+const tiny=Array.from({length:32*32},(_,i)=>draw('sphere',
+  at((i%32-15.5)*.24, (Math.floor(i/32)-15.5)*.24, 0,[.1,.1,.1])))
+const dense=makeSelector(compileFast(world,tiny))
+assert(dense.select(camera(0,0,20),480,640))
+dense.dirty=0
+assert(!dense.select(camera(0,0,4),480,640),'Dense silhouettes require the exact path')
+assert(dense.select(camera(0,0,4),1920,2560),'A larger viewport lowers the outline fraction')
+assert(dense.dirty,'Tier updates survive an intervening exact draw')
+const partial=makeSelector(compileFast(world,[
+  draw('sphere',at(0,0,-2,[.14,.14,.14])),draw('sphere',at(0,0,0))
+]))
+assert(partial.select(camera(0,0,3),480))
+partial.dirty=0
+assert(!partial.select(camera(0,0,.9),480))
+assert(partial.select(camera(0,0,1.3),480))
+assert.equal(partial.dirty,(1<<2)|(1<<3),'Only changed tiers need uploads after near clipping')
+const shear=at(0,2,3)
+shear[4]=.125
+for (const m of [shear,at(0,2,3,[-1,1,1]),at(0,2,3,[1,1,1.0001])]) {
+  const mixed=compileFast(world,[ball,draw('sphere',m)])
+  assert.equal(mixed.instances.byteLength,2*52)
+  assert.deepEqual([...new Uint8Array(mixed.instances,48,4)],[255,128,0,255])
+}
 for (const slices of levels) {
   const {vertices,indices}=cap(slices)
   assert(Math.max(...indices)<vertices.length/4)

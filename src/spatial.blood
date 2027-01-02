@@ -92,11 +92,14 @@ priv fn geometry_bounds(n: Node, world: math.Mat4) -> math.Aabb {
     }
 }
 
-priv fn valid_camera(c: Camera) -> bool {
+priv fn valid_pose(c: Camera) -> bool {
     let forward = c.target.sub(c.eye).normalize_or_zero()
     c.eye.is_finite() && c.target.is_finite() && c.up.is_finite() &&
-        forward.cross(c.up.normalize_or_zero()).length_sq() > 0.00000001 &&
-        std.f32.is_finite(c.fov_y) && c.fov_y > 0.0 && c.fov_y < std.f32.PI &&
+        forward.cross(c.up.normalize_or_zero()).length_sq() > 0.00000001
+}
+
+priv fn valid_camera(c: Camera) -> bool {
+    valid_pose(c) && std.f32.is_finite(c.fov_y) && c.fov_y > 0.0 && c.fov_y < std.f32.PI &&
         std.f32.is_finite(c.aspect) && c.aspect > 0.0 &&
         std.f32.is_finite(c.near) && std.f32.is_finite(c.far) &&
         c.near > 0.0 && c.far > c.near

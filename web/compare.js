@@ -128,6 +128,7 @@ export function renderPaths(world, draws, width, height, baselines = true, wrap 
     inputs.bloodUnbatched = { ...world, fast:false }
     inputs.bloodExact = { ...plan, fast:false }
     inputs.threeTuned = { ...compileDraws(world, sorted), singleSided:true }
+    info.tunedDraws = inputs.threeTuned.batch.draws
   }
   if (optimize) {
     info.strategy = 'adaptive'
@@ -154,7 +155,19 @@ export function renderPaths(world, draws, width, height, baselines = true, wrap 
       // Only the tuned scene changes draw order, which can decide depth ties.
       if (ids && info.paths[i] === 'threeTuned') continue
       engine.draw(frame, ids)
-      const selection = optimize && i < 2 ? engine.stats.selection : null
+      const selection = engine.fullVisibility || (optimize && i < 2) ? engine.stats.selection : null
+      if (engine.fullVisibility) {
+        // A renderer may skip offscreen geometry at full detail. Verify the
+        // index spans independently, then compare against the uncropped image.
+        let end = 0, submitted = 0
+        for (const {first,count} of selection.ranges) {
+          if (first < end || first%3 || count%3 || count<=0 || first+count>triangles*3)
+            throw Error('Invalid full-detail index range')
+          end = first+count
+          submitted += count
+        }
+        if (submitted !== 3*selection.triangles) throw Error('Full-detail triangle count mismatch')
+      }
       const calls = selection ? selection.ranges.length : optimize ? plan.batch.draws : expected(info.paths[i])
       if (engine.stats.path === 'fast') {
         info.fast = { draws:engine.stats.calls, triangles:engine.stats.triangles }
@@ -198,9 +211,15 @@ export async function measure(engines, frames, warmups, round, progress = () => 
   return Promise.all(timers.map(t => t.finish()))
 }
 
-export async function benchmark(round = 0) {
+export async function benchmark(round = 0, {quick=false,progress=()=>{}}={}) {
   const world = await loadWorld('/world.wasm')
-  const width = 640, height = 480, samples = 120, warmups = 40
+  try {
+    return await benchmarkWorld(world,round,quick,progress)
+  } finally { world.dispose() }
+}
+
+async function benchmarkWorld(world,round,quick,progress) {
+  const width = 640, height = 480, samples = quick?12:120, warmups = quick?4:40
   const report = { threeRevision: REVISION, width, height, samples, warmups,
     isolated: crossOriginIsolated, results: [] }
   const frames = Array.from({ length: samples }, (_, i) => world.camera(width/height, [0.5 * Math.sin(i*.13), 0, 1]))
@@ -210,19 +229,21 @@ export async function benchmark(round = 0) {
     try {
       report.backend = info.backend
       const comparisons = []
-      for (const i of [0, 12, 36]) {
+      for (const i of (quick?[0,4,8]:[0,12,36])) {
         const {checks} = check(frames[i])
         const ids = check(frames[i], true).checks
         comparisons.push({ ...checks.three, checks, ids })
       }
       if (!info.fast) throw Error('The benchmark never used the fast path')
-      const results = await measure(engines, frames, warmups, round)
+      const results = await measure(engines, frames, warmups, round, fraction=>progress((report.results.length+fraction)/4))
       report.results.push({ name: n ? n + 'x' + n + ' grid' : 'still-life', ...info, comparisons,
         ...Object.fromEntries(info.paths.map((key,i) => [key,results[i]])) })
     } finally {
-      for (const engine of engines) engine.dispose()
+      for (const engine of engines) {
+        engine.dispose()
+        if(quick) engine.gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }
     }
   }
-  world.dispose()
   return report
 }

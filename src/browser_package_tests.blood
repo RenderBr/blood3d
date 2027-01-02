@@ -1,0 +1,14 @@
+namespace blood3d
+
+test "page packages select only declared assets and keep references inert" {
+    let page = package_scene(Scene { nodes: [] }, [
+        Asset { id: "test</script>", url: "assets/data.bin", delivery: .File, data: [0, 255, 127] },
+        Asset { id: "small", url: "small.bin", delivery: .Embed, data: [255, 255, 0, 9] }
+    ])?
+    assert page.files.len() == 1 && page.files[0].data.len() == 3
+    assert page.html.contains("//8ACQ==") && !page.html.contains("test</script>")
+    assert page.html.contains("function makeAssetManager(")
+    assert !page.html.contains("function makeGeometryRenderer(")
+    let missing = try package_scene(Scene { nodes: [] }, [], "missing")
+    assert missing.err() is .Some(e) && e.code == "asset.geometry"
+}

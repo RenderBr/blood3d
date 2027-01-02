@@ -1,0 +1,67 @@
+namespace blood3d
+
+// Static, base-color preview. The editable model retains its full material,
+// animation, skin and camera records for callers with their own renderers.
+pub fn gltf_html(move model: GltfModel, camera: Camera, lighting: Lighting) -> str fails { Diagnostic } {
+    model.refresh()?
+    let geometry: Vec<Geometry> = []
+    let draws: Vec<PassDraw> = []
+    let images: Set<str> = Set.new()
+    let starts: Map<u64,u64> = Map.new()
+    for i in 0..model.nodes.len() {
+        let node = model.nodes[i]
+        if !node.active { continue }
+        let .Some(m) = node.mesh else { continue }
+        if i >= 0xffffff { fail issue("pass.draw",node.id,"Node ID exceeds RGB24.") }
+        let mesh = model.meshes[m]
+        if !starts.contains(m) {
+            starts.insert(m,geometry.len())
+            for p in mesh.primitives { geometry.push(p.geometry.clone()) }
+        }
+        let start = starts.lookup(m) ?? 0
+        for j in 0..mesh.primitives.len() {
+            let primitive = mesh.primitives[j]
+            let center = primitive.geometry.bounds()?.center()
+            let draw = PassDraw {
+                geometry: start+j, code: (((i+1)*0x9e3779) & 0xffffff).to_u32()
+                model: node.world.clone()
+                state: DrawState { center: [center.x,center.y,center.z], cull: "back", ignore_alpha: true }
+            }
+            if primitive.material is .Some(k) {
+                if k >= model.materials.len() { fail issue("gltf.material",node.id,"Unknown material.") }
+                let mat = model.materials[k]
+                let c = mat.base_color
+                if c.len() != 4 { fail issue("gltf.color",mat.id,"Provide four linear color components.") }
+                draw.state.base_color = [c[0],c[1],c[2]]
+                draw.unlit = mat.unlit
+                if mat.double_sided { draw.state.cull = "none" }
+                draw.state.ignore_alpha = mat.alpha_mode == "OPAQUE"
+                draw.state.opacity = c[3]
+                if mat.alpha_mode == "MASK" {
+                    if mat.alpha_cutoff > 1.0 { continue }
+                    draw.state.alpha_test = mat.alpha_cutoff
+                } else if mat.alpha_mode == "BLEND" {
+                    draw.state.blend = "alpha"
+                    draw.state.depth_write = false
+                } else if mat.alpha_mode != "OPAQUE" { fail issue("gltf.alpha",mat.id,"Expected MASK, BLEND or OPAQUE.") }
+                if mat.base_color_texture.is_some() {
+                    let color = model.color_map(k)?
+                    images.insert(color.texture.images[0].clone())
+                    draw.maps = .Some(TextureMaps { color: .Some(move color) })
+                }
+            }
+            draws.push(move draw)
+        }
+    }
+    let assets: Vec<Asset> = []
+    for i in 0..model.images.len() {
+        if images.contains(model.images[i].id) {
+            let id = model.images[i].id.clone()
+            let data = std.mem.take(mut model.images[i].data)
+            assets.push(Asset { id: move id, url: "assets/image-$i.bin", kind: .Image, delivery: .Embed, data: move data })
+        }
+    }
+    let plan = PassPlan { geometry: move geometry, passes: [RenderPass { draws: move draws }] }
+    let page = pass_package(plan,camera,lighting,move assets)?
+    move page.html
+}

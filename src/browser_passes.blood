@@ -1,0 +1,177 @@
+namespace blood3d
+
+@derive(std.Json)
+pub struct StencilState {
+    pub func: str = "always"
+    pub ref: u8 = 0
+    pub read_mask: u8 = 255
+    pub write_mask: u8 = 255
+    pub fail_op: str = "keep"
+    pub depth_fail: str = "keep"
+    pub pass_op: str = "keep"
+}
+
+@derive(std.Json)
+pub struct DrawState {
+    pub depth_test: bool = true
+    pub depth_write: bool = true
+    pub depth_func: str = "lequal"
+    @std.Json(omit_empty) pub stencil: Option<StencilState> = .None
+    pub cull: str = "none"
+    pub blend: str = "none"
+    pub color_mask: Vec<bool> = [true,true,true,true]
+    pub base_color: Vec<f32> = [1.0,1.0,1.0]
+    pub opacity: f32 = 1.0
+    pub alpha_test: f32 = 0.0
+    pub ignore_alpha: bool = false
+    pub polygon_offset: Vec<f32> = [0.0,0.0]
+    pub planes: Vec<Vec<f32>> = []
+    pub order: i32 = 0
+    pub center: Vec<f32> = [0.0,0.0,0.0]
+}
+
+@derive(std.Json)
+pub struct PassDraw {
+    pub geometry: u64
+    pub code: u32
+    pub model: Vec<f32> = [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0]
+    pub state: DrawState = DrawState {}
+    pub unlit: bool = false
+    @std.Json(omit_empty) pub maps: Option<TextureMaps> = .None
+    @std.Json(omit_empty) pub source: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct RenderPass {
+    pub draws: Vec<PassDraw>
+    pub clip_space: bool = false
+    pub samples: u32 = 0
+    pub width: u32 = 0
+    pub height: u32 = 0
+    pub viewport: Vec<u32> = []
+    pub scissor: Vec<u32> = []
+    @std.Json(omit_empty) pub background: Option<u32> = .None
+}
+
+@derive(std.Json)
+pub struct PassPlan {
+    pub geometry: Vec<Geometry>
+    pub passes: Vec<RenderPass>
+}
+
+priv fn pass_compare(f: str) -> bool {
+    match f {
+        "never" | "always" | "equal" | "notequal" | "less" | "greater" | "lequal" | "gequal" => true
+        _ => false
+    }
+}
+
+priv fn pass_op_valid(op: str) -> bool {
+    match op {
+        "keep" | "zero" | "replace" | "incr" | "decr" | "invert" | "incr_wrap" | "decr_wrap" => true
+        _ => false
+    }
+}
+
+priv fn pass_vector(v: Vec<f32>, size: u64) -> bool {
+    if v.len() != size { return false }
+    for x in v { if !std.f32.is_finite(x) { return false } }
+    true
+}
+
+priv fn validate_draw_state(s: DrawState, at: str) fails { Diagnostic } {
+    if !pass_compare(s.depth_func) || (s.cull != "none" && s.cull != "front" && s.cull != "back" && s.cull != "front_and_back") ||
+       (s.blend != "none" && s.blend != "alpha" && s.blend != "add" && s.blend != "multiply" && s.blend != "subtract") {
+        fail issue("pass.state",at,"Check the depth function, culling and blending modes.")
+    }
+    if s.stencil is .Some(st) {
+        if !pass_compare(st.func) || !pass_op_valid(st.fail_op) || !pass_op_valid(st.depth_fail) || !pass_op_valid(st.pass_op) {
+            fail issue("pass.stencil",at,"Check the stencil comparison and all three operations.")
+        }
+    }
+    if !pass_vector(s.center,3) || !pass_vector(s.polygon_offset,2) || !pass_vector(s.base_color,3) ||
+       s.color_mask.len() != 4 || !std.f32.is_finite(s.opacity) || s.opacity < 0.0 || s.opacity > 1.0 ||
+       !std.f32.is_finite(s.alpha_test) || s.alpha_test < 0.0 || s.alpha_test > 1.0 {
+        fail issue("pass.values",at,"Supply finite center, color and offset, four mask bits and alpha values in [0,1].")
+    }
+    for value in s.base_color { if value < 0.0 { fail issue("pass.color",at,"Provide nonnegative linear RGB.") } }
+    if s.planes.len() > 6 { fail issue("pass.clip",at,"Use at most six clipping planes.") }
+    for p in s.planes {
+        if !pass_vector(p,4) || (p[0] == 0.0 && p[1] == 0.0 && p[2] == 0.0) {
+            fail issue("pass.clip",at,"Provide four plane coefficients with a nonzero normal.")
+        }
+    }
+}
+
+priv fn pass_rect(r: Vec<u32>, w: u32, h: u32) -> bool {
+    r.is_empty() || (r.len() == 4 && r[2] > 0 && r[3] > 0 &&
+        (w == 0 || (r[2] <= w && r[0] <= w-r[2] && r[3] <= h && r[1] <= h-r[3])))
+}
+
+pub fn PassPlan.validate(plan: PassPlan) fails { Diagnostic } {
+    if plan.passes.is_empty() { fail issue("pass.empty","passes","Include at least one pass.") }
+    for mesh in plan.geometry { mesh.validate()? }
+    for i in 0..plan.passes.len() {
+        let p = plan.passes[i]
+        if (p.width == 0) != (p.height == 0) || p.samples == 1 || !pass_rect(p.viewport,p.width,p.height) ||
+           !pass_rect(p.scissor,p.width,p.height) {
+            fail issue("pass.target","passes/$i","Use both dimensions or neither, 0 or 2+ samples, and valid rectangles.")
+        }
+        if p.background is .Some(bg) && bg > 0xffffff { fail issue("pass.background","passes/$i","Use RGB24.") }
+        for j in 0..p.draws.len() {
+            let d = p.draws[j]
+            let at = "passes/$i/draws/$j"
+            if d.geometry >= plan.geometry.len() || d.code == 0 || d.code > 0xffffff {
+                fail issue("pass.draw",at,"Reference an existing geometry and a nonzero RGB24 ID.")
+            }
+            let m = d.model
+            if !pass_vector(m,16) || m[3] != 0.0 || m[7] != 0.0 || m[11] != 0.0 || m[15] != 1.0 {
+                fail issue("pass.model",at,"Provide a finite affine model matrix in column order.")
+            }
+            let det = m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5])
+            if det == 0.0 || !std.f32.is_finite(det) { fail issue("pass.model",at,"Provide an invertible model matrix.") }
+            validate_draw_state(d.state,at)?
+            if d.source is .Some(index) {
+                if index >= i || d.maps.is_some() || !has_attribute(plan.geometry[d.geometry],"uv") {
+                    fail issue("pass.source",at,"Sample a previous pass on a mesh with UVs and no other maps.")
+                }
+            }
+            if d.maps is .Some(maps) { maps.validate(plan.geometry[d.geometry])? }
+        }
+    }
+}
+
+pub fn pass_package(plan: PassPlan, camera: Camera, lighting: Lighting, move assets: Vec<Asset>) -> AssetPackage fails { Diagnostic } {
+    plan.validate()?
+    let files = plan_assets(move assets)?
+    for p in plan.passes {
+        for draw in p.draws {
+            if draw.maps is .Some(maps) {
+                if maps.color is .Some(color) { check_map_assets(color,files.entries)? }
+                if maps.normal is .Some(normal) { check_map_assets(normal,files.entries)? }
+            }
+        }
+    }
+    let extension = browser_geometry()
+    extension.push("\n")
+    extension.push(browser_passes())
+    if !files.entries.is_empty() {
+        extension.push("\n")
+        extension.push(browser_loader())
+    }
+    let payload = "{\"geometry\":"
+    payload.push(std.json.encode(plan.geometry))
+    payload.push(",\"passes\":")
+    payload.push(std.json.encode(plan.passes))
+    payload.push(",\"entries\":")
+    payload.push(std.json.encode(files.entries))
+    payload.push("}")
+    let report = resolve(Scene { nodes: [], camera, lighting })
+    let html = export_page(report,extension,payload)
+    AssetPackage { html: move html, files: move files.files }
+}
+
+pub fn passes_html(plan: PassPlan, camera: Camera, lighting: Lighting) -> str fails { Diagnostic } {
+    let page = pass_package(plan,camera,lighting,[])?
+    move page.html
+}

@@ -1,0 +1,61 @@
+namespace blood3d
+
+test "gltf numeric access" {
+    let v = std.json.Value.parse(r#"{"id":0,"uv":[1,2]}"#)?
+    assert uint(v,"id","file")? == 0
+    assert vec_or(v,"uv","file",[])?[1] == 2.0
+    assert child(v,"no").len() == 0
+}
+test "gltf buffer malformed" {
+    let (root,bin) = gltf_document("test",std.bytes.of_str(r#"{"asset":{"version":"2.0"},"accessors":[{}]}"#))?
+    let src = gltf_source(root,"test",move bin,[])?
+    assert (try gltf_accessors(root,"test",src)).is_err()
+}
+test "gltf sampler defaults" {
+    let model = GltfModel { path: "asset" }
+    let v = std.json.Value.parse(r#"{"materials":[{"name":"Test","extensions":{"KHR_materials_unlit":{}}}]}"#)?
+    gltf_materials(v,"asset",GltfSource {},[],mut model)?
+    assert model.materials[0].unlit
+    assert (try model.color_map(0)).is_err()
+}
+test "gltf unindexed fan" {
+    let v = std.json.Value.parse(r#"{"meshes":[{"primitives":[{"attributes":{"POSITION":0},"mode":6}]}]}"#)?
+    let m = GltfModel { path: "sample", accessors: [GltfAccessor {
+        component_type: 5126, normalized: false, shape: "VEC3", size: 3, count: 4,
+        data: [0.0,0.0,0.0,1.0,0.0,0.0,1.0,1.0,0.0,0.0,1.0,0.0]
+    }] }
+    gltf_meshes(v,"sample",mut m)?
+    assert m.meshes[0].primitives[0].geometry.indices.len() == 6
+}
+test "gltf nested scenes" {
+    let bytes = std.bytes.of_str(r#"{"asset":{"version":"2.0"},"nodes":[{"translation":[1,2,3],"children":[1]},{"scale":[2,3,4]}]}"#)
+    let m = import_gltf("sample",bytes)?
+    assert m.nodes[1].world[13] == 2.0 && m.nodes[1].active
+    m.nodes[0].local[13] = -4.0
+    m.refresh()?
+    assert m.nodes[1].world[13] == -4.0
+    let text = std.json.encode(m)
+    assert text.contains("node-0")
+}
+test "gltf rejects bad references, cycles and unbounded accessors at their source" {
+    for field in [r#""skins":[{"joints":[999]}]"#, r#""nodes":[{"children":[0]}]"#,
+                  r#""animations":[{}]"#, r#""cameras":[{"type":"perspective"}]"#,
+                  r#""accessors":[{"type":"VEC3","count":4294967295,"componentType":5126}]"#,
+                  r#""extensionsRequired":["EXT_unknown"]"#, r#""buffers":[{"uri":"missing","byteLength":4}]"#] {
+        let bytes = std.bytes.of_str("{\"asset\":{\"version\":\"2.0\"},$field}")
+        let result = try import_gltf("sample.gltf",bytes)
+        assert result is .Err(e) && e.object.starts_with("sample.gltf#/")
+    }
+}
+
+test "gltf sparse normalized signed bytes with empty base" {
+    let bytes = std.bytes.of_str(r#"{
+        "asset":{"version":"2.0"},"buffers":[{"uri":"data:application/octet-stream;base64,AYB/", "byteLength":3}],
+        "bufferViews":[{"buffer":0,"byteLength":1},{"buffer":0,"byteOffset":1,"byteLength":2}],
+        "accessors":[{"componentType":5120,"normalized":true,"count":2,"type":"VEC2",
+        "sparse":{"count":1,"indices":{"bufferView":0,"componentType":5121},"values":{"bufferView":1}}}]
+    }"#)
+    let m = import_gltf("sparse",bytes)?
+    let a = m.accessors[0]
+    assert a.data[0] == 0.0 && a.data[1] == 0.0 && a.data[2] == -1.0 && a.data[3] == 1.0
+}

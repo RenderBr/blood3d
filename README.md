@@ -56,6 +56,22 @@ Edit `main.blood`, rerun `blood run`, and refresh the tab. After the initial ins
 
 `blood3d.html(move scene)` resolves the scene in native Blood and returns HTML as a string. Your code chooses where to save it. The page includes a snapshot of your objects, an embedded Blood WebAssembly module for meshes and camera math, and the bundled JavaScript WebGL2 renderer. Nothing is fetched at runtime. The browser runs the viewer and camera controls. To change the scene itself, regenerate the file.
 
+## Add motion, controls and textured meshes
+
+The development checkout includes additional offline exporters. These APIs are newer than the v0.1.3 tag above.
+
+- [Run Blood in the browser](docs/interactive.md) with `interactive_html`. Click the moving box to reverse it. Your Blood code receives time, resize, keyboard, pointer and touch events.
+- [Build a custom mesh](docs/mesh.md) with `Geometry` and `geometry_html`. The [two-material example](browser/custom-geometry/main.blood) generates normals and tangents from indexed vertices and UVs. The [WebGL2 API](docs/geometry.md) supports partial vertex and index updates.
+- [Import glTF and GLB](docs/gltf.md) with `import_gltf`. Edit the hierarchy in Blood and export a static, textured preview with `gltf_html`. See the [retro camera](browser/gltf/main.blood).
+- [Build a stencil portal](docs/passes.md) with multiple render passes. The [WebGL2 target API](docs/targets.md) also supports depth textures, multiple attachments, cube faces and readback.
+- [Add color and normal maps](docs/mapping.md) to geometry, as in the [glazed vase](browser/textures/main.blood). The [WebGL2 texture API](docs/textures.md) also accepts live canvas and video frames.
+- [Pick objects with rays](docs/raycast.md) or [enable camera and object controls](docs/controls.md) with `controls_html`. Try dragging the coral sphere in the [controls example](browser/controls/main.blood).
+- [Generate surfaces and sweep profiles](docs/procedural.md), including a [hollow trefoil](browser/procedural/main.blood). Compare counts, bounds and images with [Three.js r188](docs/comparison.md).
+- [Draw a star chart](docs/drawing.md) with points, billboards and pixel-sized lines, or [build text from outlines](docs/text.md).
+- [Package assets](docs/assets.md) as embedded bytes, separate files or hosted references. The [ring example](browser/assets/main.blood) writes both embedded and hosted pages.
+
+From the checkout, run `./browser/build-example.ps1 procedural` in PowerShell. Replace `procedural` with `gltf`, `passes`, `textures`, `controls`, `drawing`, `text`, `assets`, `interactive` or `custom-geometry` to build another example. Open `out/<example>/gallery/scene.html`.
+
 ## Test a scene in Blood
 
 Add a test to your Blood application to catch a placement error before you open the browser.
@@ -180,6 +196,9 @@ Open the URL Vite prints. After changing the scene, rerun `node build.mjs` and r
 | --- | --- |
 | Load the compiled scene and meshes | `await loadWorld('/scene.wasm')` |
 | Create the WebGL2 renderer | `makeRenderer(canvas, world)` |
+| Batch moving boxes, spheres and planes | `makeRenderer(canvas, { ...world, dynamic: true, trackedTransforms: true })` |
+| Move one object using a column-major matrix | `renderer.setMatrix(index, matrix)` |
+| Apply [graph transform edits](docs/graph.md) to a dynamic or direct renderer | `renderer.updateTransforms(report)` |
 | Use the authored camera | `world.camera(width / height)` |
 | Orbit and zoom | `world.camera(aspect, [yaw, pitch, distanceScale])` |
 | Draw color or object IDs | `renderer.draw(camera)` or `renderer.draw(camera, true)` |
@@ -204,9 +223,13 @@ For automated tests, `validate` exits with code 1 when a scene assertion fails. 
 - [Nested transforms](examples/nested/scene.blood) shows how groups affect child meshes.
 - [Camera framing](examples/framed/scene.blood) fits a group with a fixed margin.
 - [Agent skill](skills/blood-web3d/SKILL.md) and [JSON schema](schemas/report-v1.json) support automated scene editing.
-- [Performance measurements](BENCHMARK.md#fast-path) compare the renderer with Three.js across scene sizes and include a tuned Three.js baseline.
+- [Performance measurements](BENCHMARK.md) compare the renderer with Three.js across scene sizes and include a tuned Three.js baseline.
 
 ## Develop the package
+
+The [Three.js coverage matrix](docs/parity/README.md) maps the r188 exports to Blood APIs, tests and open issues. Run `npm run test:parity` after installing the development dependencies to generate a searchable offline report in `out/parity.html`.
+
+See [mutable scene graphs and Three.js conformance](docs/graph.md), [camera and transform math](docs/math.md) and [GPU resource management](docs/resources.md) for APIs in the development checkout.
 
 The commands below are for contributors. If you change the WebGL2 host or the Blood camera or mesh implementation, regenerate the bundled browser assets with `npm run pack:browser` and rerun `npm test`.
 
@@ -218,6 +241,23 @@ npm ci
 npx playwright install chromium --only-shell
 npm test
 npm run preview
+```
+
+### Browse the demo site
+
+Open the URL printed by `npm run preview`. Search the 15 interactive demos, filter them by category or download a standalone scene. The scene viewer includes the still life, nested objects, automatic framing and both pedestal examples. The viewer, Trade Winds, Golden Hour and the depth test support live switching between blood3d and Three.js.
+
+Run `npm run benchmark:live` with Chrome installed to compare moving geometry against Three.js instancing. See [benchmark results](BENCHMARK.md) for the scenes, timing method and limitations.
+
+Run `npm run benchmark:beach` or open **Trade Winds** in the gallery. Switch engines, pause the waves or scrub a 90-second simulated tide. **Run benchmark** compares both renderers at 1280 × 720 and offers a JSON download.
+
+**Benchmarks** includes frame times, spatial math, scene graph timings and the 30 agent trials. Run a short grid benchmark in the browser or use Golden Hour’s benchmark button for the street. Saved results use local measurements when available and fall back to the recorded samples in `web/recorded.json`. Download the selected dataset as JSON. **Comparisons** includes the glTF, texture, geometry and adaptive detail reports plus the searchable API coverage matrix.
+
+After the tests above, build and check the static GitHub Pages tree in a new folder. Replace `<BloodRoot>` with the installation directory containing Blood’s licenses.
+
+```sh
+node tools/build-pages.mjs out/site "<BloodRoot>"
+node tools/test-pages.mjs out/site --quick
 ```
 
 See the [development plan](PLAN.md), [release guide](RELEASE.md) and [changelog](CHANGELOG.md).

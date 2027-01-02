@@ -1,0 +1,66 @@
+namespace blood3d
+
+// XYZ triples are in world space. Sizes and dash lengths are CSS pixels.
+@derive(std.Json)
+pub struct Mark {
+    pub kind: str
+    pub positions: Vec<f32>
+    pub color: u32 = 0xffffff
+    pub width: f32 = 2.0
+    pub height: f32 = 0.0
+    pub angle: f32 = 0.0
+    pub dash: f32 = 0.0
+    pub gap: f32 = 0.0
+    pub phase: f32 = 0.0
+}
+
+@derive(std.Json)
+pub struct Drawing {
+    pub marks: Vec<Mark>
+}
+
+pub fn Drawing.validate(d: Drawing) fails { Diagnostic } {
+    let identifiers: u64 = 0
+    for i in 0..d.marks.len() {
+        let mark = d.marks[i]
+        let line = mark.kind == "line" || mark.kind == "segments"
+        let sprite = mark.kind == "sprite"
+        if !line && !sprite && mark.kind != "points" {
+            fail issue("drawing.kind", "mark $i", "Choose points, sprite, line or segments.")
+        }
+        let n = mark.positions.len() / 3
+        if n == 0 || mark.positions.len() % 3 != 0 || (line && n < 2) || (mark.kind == "segments" && n % 2 != 0) {
+            fail issue("drawing.length", "mark $i", "Supply XYZ triples, two or more for lines and pairs for segments.")
+        }
+        for value in mark.positions {
+            if !std.f32.is_finite(value) {
+                fail issue("drawing.position", "mark $i", "Use finite XYZ coordinates.")
+            }
+        }
+        if !std.f32.is_finite(mark.width) || mark.width <= 0.0 || mark.color > 0xffffff {
+            fail issue("drawing.style", "mark $i", "Use a positive finite pixel width and an RGB24 color.")
+        }
+        if !std.f32.is_finite(mark.height) || !std.f32.is_finite(mark.angle) || mark.height < 0.0 ||
+           (!sprite && (mark.height != 0.0 || mark.angle != 0.0)) {
+            fail issue("drawing.sprite", "mark $i", "Set finite angles and nonnegative heights on sprites only.")
+        }
+        if !std.f32.is_finite(mark.dash + mark.gap) || !std.f32.is_finite(mark.phase) ||
+           mark.dash < 0.0 || mark.gap < 0.0 || (mark.dash == 0.0) != (mark.gap == 0.0) ||
+           ((!line || mark.dash == 0.0) && (mark.dash != 0.0 || mark.phase != 0.0)) {
+            fail issue("drawing.dash", "mark $i", "For dashed lines, specify positive finite dash and gap lengths. Otherwise leave dash, gap and phase at zero.")
+        }
+        if mark.kind == "line" { identifiers += 1 }
+        else if mark.kind == "segments" { identifiers += n / 2 }
+        else { identifiers += n }
+        if identifiers > 0xffffff {
+            fail issue("drawing.pick_limit", "mark $i", "Use at most 16777215 pickable primitives.")
+        }
+    }
+}
+
+pub fn wireframe(mesh: Geometry, width: f32, color: u32) -> Drawing fails { Diagnostic } {
+    let xyz = mesh_edges(mesh)?
+    let d = Drawing { marks: [Mark { kind: "segments", positions: move xyz, width, color }] }
+    d.validate()?
+    move d
+}

@@ -1,0 +1,135 @@
+namespace blood3d
+
+priv fn gltf_local(v: std.json.Value,at: str) -> Vec<f32> fails { Diagnostic } {
+    if !child(v,"matrix").is_null() {
+        if !child(v,"translation").is_null() || !child(v,"rotation").is_null() || !child(v,"scale").is_null() {
+            fail gltf_error(at,"Choose matrix or TRS.")
+        }
+        return vec_or(v,"matrix",at,[])?
+    }
+    let p = vec_or(v,"translation",at,[0.0,0.0,0.0])?
+    let s = vec_or(v,"scale",at,[1.0,1.0,1.0])?
+    let r = vec_or(v,"rotation",at,[0.0,0.0,0.0,1.0])?
+    let q = math.Quat { x: r[0], y: r[1], z: r[2], w: r[3] }
+    if std.f32.abs(q.dot(q)-1.0) > 0.001 { fail gltf_error("$at/rotation","Expected a normalized quaternion.") }
+    let a = math.Mat4.from_scale_rotation_translation(math.Vec3.new(s[0],s[1],s[2]),q,math.Vec3.new(p[0],p[1],p[2]))
+    let out: Vec<f32> = []
+    for c in [a.x_axis,a.y_axis,a.z_axis,a.w_axis] {
+        out.push(c.x)
+        out.push(c.y)
+        out.push(c.z)
+        out.push(c.w)
+    }
+    move out
+}
+
+priv fn gltf_product(a: Vec<f32>, b: Vec<f32>) -> Vec<f32> {
+    let c: Vec<f32> = []
+    for i in 0..4 {
+        for j in 0..4 {
+            c.push(a[j]*b[4*i]+a[j+4]*b[4*i+1]+a[j+8]*b[4*i+2]+a[j+12]*b[4*i+3])
+        }
+    }
+    move c
+}
+
+// Iterative traversal validates every tree, including inactive nodes. Mesh
+// references stay shared. The active scene selects a subset of root trees.
+pub fn GltfModel.refresh(mut m: GltfModel) fails { Diagnostic } {
+    let path = "${m.path}#"
+    let n = m.nodes.len()
+    let parent = Vec.filled(n,n)
+    for i in 0..n {
+        let v = m.nodes[i]
+        if v.local.len() != 16 || v.local[3] != 0.0 || v.local[7] != 0.0 || v.local[11] != 0.0 || v.local[15] != 1.0 {
+            fail gltf_error("$path/nodes/$i/matrix","Expected an affine column-major 4 by 4 matrix.")
+        }
+        if v.mesh is .Some(mesh) && mesh >= m.meshes.len() { fail gltf_error("$path/nodes/$i/mesh","Unknown mesh.") }
+        for j in v.children {
+            if j >= n || parent[j] != n { fail gltf_error("$path/nodes/$i/children","Invalid or multiply parented child.") }
+            parent[j] = i
+        }
+    }
+    let roots: Vec<u64> = []
+    for i in 0..n { if parent[i] == n { roots.push(i) } }
+    if m.scenes.is_empty() { m.scenes.push(GltfScene { id: "scene-0", name: "", extras: "null", nodes: roots.clone() }) }
+    if m.scene >= m.scenes.len() { fail gltf_error("$path/scene","Unknown default scene.") }
+    let active = Vec.filled(n,false)
+    for i in 0..m.scenes.len() {
+        let used: Set<u64> = Set.new()
+        for j in m.scenes[i].nodes {
+            if j >= n || parent[j] != n || !used.insert(j) { fail gltf_error("$path/scenes/$i/nodes","Expected unique root nodes.") }
+            if i == m.scene { active[j] = true }
+        }
+    }
+    let seen: u64 = 0
+    while !roots.is_empty() {
+        let i = roots.pop() ?? break
+        let p = parent[i]
+        if p != n { active[i] = active[p] }
+        let world = if p == n { m.nodes[i].local.clone() } else { gltf_product(m.nodes[p].world,m.nodes[i].local) }
+        for x in world { if !std.f32.is_finite(x) { fail gltf_error("$path/nodes/$i","Nonfinite world matrix.") } }
+        m.nodes[i].world = move world
+        m.nodes[i].active = active[i]
+        for j in m.nodes[i].children { roots.push(j) }
+        seen += 1
+    }
+    if seen != n { fail gltf_error("$path/nodes","Cycle in node hierarchy.") }
+}
+
+priv fn gltf_records(root: std.json.Value, key: str, path: str, nodes: u64, data: Vec<GltfAccessor>) -> Vec<GltfRecord> fails { Diagnostic } {
+    let list = gltf_list(root,key,path)?
+    let result: Vec<GltfRecord> = []
+    for i in 0..list.len() {
+        let at = "$path/$key/$i"
+        let value = gltf_item(list,i,at)?
+        if key == "cameras" { gltf_camera(value,at)? }
+        if key == "skins" { gltf_skin(value,at,nodes,data)? }
+        if key == "animations" { gltf_animation(value,at,nodes,data)? }
+        result.push(GltfRecord { id: "$key-$i", name: gltf_text(value,"name",at)?, json: value.encode() })
+    }
+    move result
+}
+
+priv fn gltf_hierarchy(root: std.json.Value,path: str,mut m: GltfModel) fails { Diagnostic } {
+    let nodes = gltf_list(root,"nodes",path)?
+    for i in 0..nodes.len() {
+        let at = "$path/nodes/$i"
+        let v = gltf_item(nodes,i,at)?
+        let mesh = opt_index(v,"mesh",at,m.meshes.len())?
+        let camera = opt_index(v,"camera",at,m.cameras.len())?
+        let skin = opt_index(v,"skin",at,m.skins.len())?
+        m.nodes.push(GltfNode {
+            id: "node-$i", name: gltf_text(v,"name",at)?, extras: child(v,"extras").encode(), extensions: child(v,"extensions").encode()
+            mesh,camera,skin, weights: vec_or(v,"weights",at,[])?
+            children: gltf_indices(v,"children",at,nodes.len())?, local: gltf_local(v,at)?
+        })
+    }
+    let scenes = gltf_list(root,"scenes",path)?
+    for i in 0..scenes.len() {
+        let at = "$path/scenes/$i"
+        let v = gltf_item(scenes,i,at)?
+        m.scenes.push(GltfScene { id: "scene-$i", name: gltf_text(v,"name",at)?, extras: child(v,"extras").encode(),
+                                  nodes: gltf_indices(v,"nodes",at,nodes.len())? })
+    }
+    m.refresh()?
+}
+
+pub fn import_gltf(path: str, bytes: [u8], resources: Vec<AssetFile> = []) -> GltfModel fails { Diagnostic } {
+    let (root,bin) = gltf_document(path,bytes)?
+    let loc = "$path#"
+    let source = gltf_source(root,loc,move bin,resources)?
+    let nodes = gltf_list(root,"nodes",loc)?.len()
+    let m = GltfModel {
+        path: path.clone(),scene: uint(root,"scene",loc,0)?
+        extras: child(root,"extras").encode(), extensions: child(root,"extensions").encode()
+        accessors: gltf_accessors(root,loc,source)?
+    }
+    m.cameras = gltf_records(root,"cameras",loc,nodes,m.accessors)?
+    m.skins = gltf_records(root,"skins",loc,nodes,m.accessors)?
+    m.animations = gltf_records(root,"animations",loc,nodes,m.accessors)?
+    gltf_materials(root,loc,source,resources,mut m)?
+    gltf_meshes(root,loc,mut m)?
+    gltf_hierarchy(root,loc,mut m)?
+    move m
+}

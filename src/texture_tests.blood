@@ -1,0 +1,36 @@
+namespace blood3d
+
+test "texture validation checks texel widths, volume layers and filter semantics" {
+    let t = Texture { width: 1, height: 1, data: [0.0, 255.0, 64.0, 255.0], color_space: "srgb" }
+    t.validate()?
+    t.target = "array"
+    t.depth = 2
+    assert (try t.validate()).err() is .Some(e) && e.code == "texture.length"
+    t.data = [0.0, 255.0, 64.0, 255.0, 1.0, 2.0, 3.0, 256.0]
+    assert (try t.validate()).err() is .Some(e) && e.code == "texture.value"
+    t.format = "rgba32f"
+    assert (try t.validate()).err() is .Some(e) && e.code == "texture.color_space"
+    t.color_space = "linear"
+    t.validate()?
+    t.min_filter = "nearest-mipmap-linear"
+    assert (try t.validate()).err() is .Some(e) && e.code == "texture.filter"
+    t.format = "unsupported"
+    assert (try t.validate()).err() is .Some(e) && e.code == "texture.format"
+}
+
+test "normal data, UV selection and image assets are validated before export" {
+    let mesh = plane_geometry(1.0, 1.0, 1, 1)?
+    let image = Texture { images: ["fabric"], color_space: "srgb" }
+    let maps = TextureMaps { normal: .Some(TextureMap { texture: image.clone() }) }
+    assert (try maps.validate(mesh)).err() is .Some(e) && e.code == "texture.normal"
+    maps.normal = .None
+    maps.color = .Some(TextureMap { texture: image.clone(), uv: "uv2" })
+    assert (try maps.validate(mesh)).err() is .Some(e) && e.code == "geometry.missing_attribute"
+    maps.color = .Some(TextureMap { texture: move image })
+    let missing = try textured_html(mesh, maps, Camera {}, Lighting {})
+    assert missing.err() is .Some(e) && e.code == "texture.image_asset"
+    let page = texture_package(mesh,maps,Camera {}, Lighting {}, [
+        Asset { id: "fabric", url: "assets/fabric.png", kind: .Image, delivery: .File, data: [1,2,3] }
+    ])?
+    assert page.files.len() == 1 && page.html.contains("assets/fabric.png")
+}

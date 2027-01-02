@@ -1,0 +1,49 @@
+namespace blood3d
+
+// Recreate these local poses independently in test-conformance.mjs.
+@derive(std.Json)
+priv struct GraphFrame {
+    name: str
+    retained: Report
+    full: Report
+}
+
+priv fn graph_frame(g: SceneGraph, camera: Camera, name: str) -> GraphFrame {
+    GraphFrame { name: name.clone(), retained: g.report(camera, Lighting {}, 1),
+                 full: resolve(g.snapshot(camera, Lighting {})) }
+}
+
+priv fn graph_frames() -> Vec<GraphFrame> fails { Diagnostic } {
+    let g = SceneGraph.new()
+    let camera = Camera { eye: math.Vec3.new(0.0, 0.0, 6.0), target: math.Vec3.ZERO, aspect: 0.75 }
+    let rig = g.create(Node { id: "rig", position: math.Vec3.new(-1.0, 1.1, 0.0),
+                              scale: math.Vec3.new(1.4, 0.8, 1.0) })?
+    let joint = g.create(Node { id: "joint", parent: "rig", rotation: math.Vec3.new(0.25, 0.4, 0.3) })?
+    let _ = g.create(Node { id: "amber", shape: .Box, parent: "joint", color: 0xe58a3d,
+                             position: math.Vec3.new(-0.1, 0.3, 0.0) })?
+    let front = g.create(Node { id: "front", shape: .Box, color: 0x49a5d2,
+                                 position: math.Vec3.Z, size: math.Vec3.new(1.25, 1.25, 0.5) })?
+    let _ = g.create(Node { id: "rear", shape: .Box, color: 0xbc4783,
+                             position: math.Vec3.new(0.0, 0.0, -1.0), size: math.Vec3.new(0.9, 0.9, 0.9) })?
+    let _ = g.create(Node { id: "edge", shape: .Box, color: 0x69ce84,
+                             position: math.Vec3.new(2.5, -1.5, 0.0) })?
+    let _ = g.create(Node { id: "outside", shape: .Box, position: math.Vec3.new(8.0, 0.0, 0.0) })?
+    let frames: Vec<GraphFrame> = [graph_frame(g, camera, "occluded")]
+    g.set_local(rig, math.Vec3.new(1.0, 1.2, 0.0), math.Vec3.new(0.0, 0.0, -0.4),
+                math.Vec3.new(0.9, 1.4, 1.0))?
+    g.attach(front, joint)?
+    frames.push(graph_frame(g, camera, "revealed"))
+    move frames
+}
+
+@export("graph_probe")
+pub fn graph_probe(mut buffer: [u8]) -> u32 {
+    let json = graph_frames() catch { problem => {
+        let error = std.json.encode(problem)
+        if error.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, error) }
+        return error.len().to_u32()
+    } }
+    let data = std.json.encode(json)
+    if data.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, data) }
+    data.len().to_u32()
+}

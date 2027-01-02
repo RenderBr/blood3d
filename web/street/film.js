@@ -1,11 +1,12 @@
 import { programFor } from '../world.js'
+import { createResources } from '../resources.js'
 
 // Apply the same lens and film response after either renderer. A depth-independent
 // optical filter keeps the original scene geometry and object silhouettes intact.
 export function film(engine) {
   const gl=engine.gl
   const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight
-  const program=programFor(gl,{
+  const shaders={
     vertexShader:`precision highp float;
       out vec2 uv;
       void main(){
@@ -48,19 +49,23 @@ export function film(engine) {
         float grain=fract((bits.x+bits.y)*bits.z);
         pixel=vec4(c+(grain-.5)*.026,1.);
       }`
+  }
+  const resources=createResources(gl,scope=>{
+    const program=programFor(gl,shaders,scope)
+    const texture=scope.texture()
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D,texture)
+    gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(Math.max(width,height))),gl.RGB8,width,height)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+    gl.activeTexture(gl.TEXTURE0)
+    return {program,texture,image:gl.getUniformLocation(program,'image')}
   })
-  const texture=gl.createTexture()
-  gl.activeTexture(gl.TEXTURE1)
-  gl.bindTexture(gl.TEXTURE_2D,texture)
-  gl.texStorage2D(gl.TEXTURE_2D,1+Math.floor(Math.log2(Math.max(width,height))),gl.RGB8,width,height)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  gl.activeTexture(gl.TEXTURE0)
-  const image=gl.getUniformLocation(program,'image')
   const draw=engine.draw.bind(engine)
   const dispose=engine.dispose.bind(engine)
   engine.draw=c=>{
-    draw(c)
+    if (draw(c)===false || resources.state==='lost') return false
+    const {program,texture,image}=resources.current
     const previous=gl.getParameter(gl.CURRENT_PROGRAM)
     const active=gl.getParameter(gl.ACTIVE_TEXTURE)
     gl.activeTexture(gl.TEXTURE1)
@@ -75,6 +80,6 @@ export function film(engine) {
     gl.useProgram(previous)
     gl.activeTexture(active)
   }
-  engine.dispose=()=>{gl.deleteTexture(texture);gl.deleteProgram(program);dispose()}
+  engine.dispose=()=>{resources.dispose();dispose()}
   return engine
 }

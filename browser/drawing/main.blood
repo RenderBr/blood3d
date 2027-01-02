@@ -1,0 +1,46 @@
+namespace gallery
+
+// A star chart. The orbits are world-space loops with pixel-sized strokes.
+priv fn orbit(radius: f32, tilt: f32, dash: f32, tint: u32) -> blood3d.Mark {
+    let positions: Vec<f32> = []
+    for i in 0..=192 {
+        let t = (i % 192).to_f32() * 6.2831853 / 192.0
+        let x = radius * std.f32.cos(t)
+        let y = radius * 0.45 * std.f32.sin(t)
+        positions.push(x * std.f32.cos(tilt) - y * std.f32.sin(tilt))
+        positions.push(1.0 + x * std.f32.sin(tilt) + y * std.f32.cos(tilt))
+        positions.push(radius * 0.3 * std.f32.sin(t))
+    }
+    blood3d.Mark { kind: "line", positions: move positions, color: tint, width: 2.0,
+                   dash, gap: if dash == 0.0 { 0.0 } else { 6.0 } }
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let stars: Vec<f32> = []
+    for i in 1..=450 {
+        let t = i.to_f32()
+        stars.push(6.0 * std.f32.sin(17.33 * t))
+        stars.push(1.0 + 5.0 * std.f32.cos(3.877 * t))
+        stars.push(-1.5 + 0.5 * std.f32.sin(0.67 * t))
+    }
+    let diagram = blood3d.Drawing { marks: [
+        blood3d.Mark { kind: "points", positions: move stars, color: 0x7484c5, width: 2.0 },
+        orbit(2.4, 0.52, 5.0, 0x8898db),
+        orbit(1.78, -0.42, 0.0, 0x91d4e6),
+        orbit(1.11, 1.42, 0.0, 0xff9362),
+        blood3d.Mark { kind: "points", positions: [0.0,1.0,-0.01], color: 0x502d45, width: 74.0 },
+        blood3d.Mark { kind: "points", positions: [0.0,1.0,0.0], color: 0xff9661, width: 58.0 },
+        blood3d.Mark { kind: "points", positions: [0.0,1.0,0.01], color: 0xffe09c, width: 47.0 },
+        blood3d.Mark { kind: "points", positions: [1.56,0.303,0.2, -1.56,1.697,0.2],
+                       color: 0x8de7ff, width: 28.0 },
+        blood3d.Mark { kind: "points", positions: [1.56,0.303,0.2, -1.56,1.697,0.2],
+                       color: 0x3fa3ce, width: 18.0 },
+        blood3d.Mark { kind: "points", positions: [-0.16,-0.053,0.2], color: 0xff9362, width: 20.0 },
+        blood3d.Mark { kind: "sprite", positions: [2.0,2.145,0.2, -2.0,-0.145,0.2],
+                       width: 18.0, angle: 0.785398, color: 0xd5c6ff },
+        blood3d.Mark { kind: "segments", positions: [0.0,2.62,0.0, 0.0,2.9,0.0, -0.14,2.76,0.0, 0.14,2.76,0.0],
+                       width: 3.0, color: 0xffeac9 }
+    ] }
+    let page = blood3d.drawing_html(diagram, blood3d.Camera {}, blood3d.Lighting { background: 0x0e1430 })?
+    std.sys.write_text("scene.html", page)?
+}

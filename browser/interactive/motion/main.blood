@@ -1,0 +1,26 @@
+namespace motion
+
+// Two persistent floats hold the phase and direction.
+@export("app_state_size")
+pub fn app_state_size() -> u32 { 2 }
+
+@export("app_step")
+pub fn app_step(mut state: [f32], input: [f32], mut output: [f32]) -> u32 {
+    let .Some(e) = blood3d.read_input(input) else { return 0 }
+    if e.kind == .Init {
+        state[1] = 1.0
+    } else if e.kind == .Tick {
+        state[0] += state[1] * e.dt
+    } else {
+        let hit = (e.kind == .PointerDown || e.kind == .TouchStart) && e.picked == 0
+        if hit || (e.kind == .KeyDown && e.code == 32) { state[1] = -state[1] }
+        return 0
+    }
+    let box = blood3d.Node { id: "box", shape: .Box }
+    box.position.x = 1.4 * std.f32.sin(state[0])
+    box.position.y = 1.0 + 0.22 * std.f32.sin(2.0 * state[0])
+    box.rotation.y = state[0]
+    box.rotation.x = 0.4
+    let matrix = blood3d.local_matrix(box.position, box.rotation, box.scale)
+    if blood3d.write_model(mut output, 0, 0, matrix) { 1 } else { 0 }
+}

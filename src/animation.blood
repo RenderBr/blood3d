@@ -1,0 +1,65 @@
+namespace blood3d
+
+@derive(Copy, Eq)
+pub enum InputKind {
+    Tick, Resize, PointerDown, PointerMove, PointerUp, PointerCancel,
+    TouchStart, TouchMove, TouchEnd, TouchCancel, KeyDown, KeyUp, Init, Dispose
+}
+
+@derive(Copy)
+pub struct Input {
+    pub kind: InputKind
+    pub time: f32
+    pub dt: f32
+    pub x: f32
+    pub y: f32
+    pub width: f32
+    pub height: f32
+    pub picked: i32
+    pub pointer_id: f32
+    pub code: i32
+    pub buttons: u32
+}
+
+// Stable ABI shared by the standalone player and application Wasm.
+pub fn read_input(data: [f32]) -> Option<Input> {
+    if data.len() != 11 { return .None }
+    let kind: InputKind = match data[0].to_u32() {
+        0 => .Tick
+        1 => .Resize
+        2 => .PointerDown
+        3 => .PointerMove
+        4 => .PointerUp
+        5 => .PointerCancel
+        6 => .TouchStart
+        7 => .TouchMove
+        8 => .TouchEnd
+        9 => .TouchCancel
+        10 => .KeyDown
+        11 => .KeyUp
+        12 => .Init
+        13 => .Dispose
+        _ => return .None
+    }
+    .Some(Input { kind, time: data[1], dt: data[2], x: data[3], y: data[4],
+                  width: data[5], height: data[6], picked: data[7].to_i32(),
+                  pointer_id: data[8], code: data[9].to_i32(), buttons: data[10].to_u32() })
+}
+
+// A record contains one draw index and one column-major model matrix.
+// Write directly into host-owned memory without building a serialized scene.
+pub fn write_model(mut output: [f32], record: u32, draw: u32, model: math.Mat4) -> bool {
+    let base = record.to_u64() * 17
+    if base + 17 > output.len() || draw.to_u64() >= output.len() / 17 || !model.is_finite() { return false }
+    output[base] = draw.to_f32()
+    let axes: [math.Vec4; 4] = [model.x_axis, model.y_axis, model.z_axis, model.w_axis]
+    for i in 0..4 {
+        let a = axes[i]
+        let j = base + 1 + i * 4
+        output[j] = a.x
+        output[j+1] = a.y
+        output[j+2] = a.z
+        output[j+3] = a.w
+    }
+    true
+}

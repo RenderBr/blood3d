@@ -34,3 +34,10 @@ html:has(.site) { background:#0c0d14; }
   .site .engines button { padding:7px 8px; flex:auto; font-size:12px; }
   .site small { display:none; }
 }
+
+.site .github {display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:550;color:#d6d7e6}
+.site .github:hover {color:white}
+.site .brand {font-size:23px;letter-spacing:-1px}
+.site nav {margin-left:18px}
+@media(max-width:960px){.site nav {margin-left:0}}
+@media(max-width:600px){.site .brand {font-size:18px}.site nav a {font-size:13px}}

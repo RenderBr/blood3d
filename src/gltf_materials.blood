@@ -1,0 +1,139 @@
+namespace blood3d
+
+priv fn gltf_wrap(n: u64, at: str) -> str fails { Diagnostic } {
+    match n {
+        10497 => "repeat"
+        33071 => "clamp"
+        33648 => "mirror"
+        _ => fail gltf_error(at,"Unsupported sampler wrapping.")
+    }
+}
+
+priv fn gltf_filter(n: u64, at: str) -> str fails { Diagnostic } {
+    match n {
+        9728 => "nearest"
+        9729 => "linear"
+        9984 => "nearest-mipmap-nearest"
+        9985 => "linear-mipmap-nearest"
+        9986 => "nearest-mipmap-linear"
+        9987 => "linear-mipmap-linear"
+        _ => fail gltf_error(at,"Unsupported sampler filter.")
+    }
+}
+
+pub fn GltfModel.color_map(m: GltfModel, material: u64) -> TextureMap fails { Diagnostic } {
+    let at = "${m.path}#/materials/$material/baseColorTexture"
+    if material >= m.materials.len() { fail gltf_error(at,"Unknown material.") }
+    let .Some(map) = m.materials[material].base_color_texture else { fail gltf_error(at,"No base color map.") }
+    if map.texture >= m.textures.len() { fail gltf_error(at,"Unknown texture.") }
+    let t = m.textures[map.texture]
+    if t.source >= m.images.len() { fail gltf_error(at,"Unknown image.") }
+    let sampler = GltfSampler {}
+    if t.sampler is .Some(i) {
+        if i >= m.samplers.len() { fail gltf_error(at,"Unknown sampler.") }
+        sampler = m.samplers[i]
+    }
+    let image = Texture {
+        images: [m.images[t.source].id.clone()], color_space: "srgb"
+        wrap_s: gltf_wrap(sampler.wrap_s,at)?, wrap_t: gltf_wrap(sampler.wrap_t,at)?
+        mag_filter: gltf_filter(sampler.mag,at)?, min_filter: gltf_filter(sampler.min,at)?
+        mipmaps: sampler.min >= 9984
+    }
+    let uv = if map.tex_coord == 0 { "uv" } else { "uv${map.tex_coord}" }
+    TextureMap { texture: move image, uv: move uv, repeat: map.scale.clone(), offset: map.offset.clone(), rotation: map.rotation, gltf_transform: true }
+}
+
+priv fn gltf_binding(p: std.json.Value, key: str, loc: str, count: u64) -> Option<GltfMap> fails { Diagnostic } {
+    let v = child(p,key)
+    if v.is_null() { return .None }
+    let at = "$loc/$key"
+    let texture = gltf_index(v,"index",at,count)?
+    let base = uint(v,"texCoord",at,0)?
+    let x = child(child(v,"extensions"),"KHR_texture_transform")
+    if !x.is_null() && !x.is_object() { fail gltf_error(at,"Invalid texture transform.") }
+    .Some(GltfMap {
+        texture, tex_coord: uint(x,"texCoord",at,base)?
+        offset: vec_or(x,"offset",at,[0.0,0.0])?, scale: vec_or(x,"scale",at,[1.0,1.0])?
+        rotation: number_or(x,"rotation",at,0.0)?
+    })
+}
+
+priv fn gltf_materials(root: std.json.Value,path: str,source: GltfSource,resources: Vec<AssetFile>,mut m: GltfModel) fails { Diagnostic } {
+    let images = gltf_list(root,"images",path)?
+    for i in 0..images.len() {
+        let at = "$path/images/$i"
+        let v = gltf_item(images,i,at)?
+        let uri = gltf_text(v,"uri",at)?
+        let mime = gltf_text(v,"mimeType",at)?
+        let data: Vec<u8> = []
+        if opt_index(v,"bufferView",at,source.views.len())? is .Some(j) {
+            if !uri.is_empty() || mime.is_empty() { fail gltf_error(at,"Embedded images require a MIME type and no URI.") }
+            let view = source.views[j]
+            data = source.buffers[view.index].slice(view.offset,view.offset+view.length)
+        } else {
+            if uri.is_empty() { fail gltf_error(at,"Missing image source.") }
+            data = gltf_uri(uri,resources,at)?
+            if mime.is_empty() && uri.starts_with("data:") {
+                let end = uri.find(";") ?? uri.len()
+                mime = uri[5..end].clone()
+            }
+        }
+        if data.is_empty() { fail gltf_error(at,"Empty image.") }
+        m.images.push(GltfImage { id: "image-$i", name: gltf_text(v,"name",at)?, extras: child(v,"extras").encode(),
+                                 mime_type: move mime, uri: move uri, data: move data })
+    }
+    let samplers = gltf_list(root,"samplers",path)?
+    for i in 0..samplers.len() {
+        let at = "$path/samplers/$i"
+        let v = gltf_item(samplers,i,at)?
+        let s = GltfSampler { mag: uint(v,"magFilter",at,9729)?, min: uint(v,"minFilter",at,9987)?,
+                              wrap_s: uint(v,"wrapS",at,10497)?, wrap_t: uint(v,"wrapT",at,10497)? }
+        if s.mag != 9728 && s.mag != 9729 { fail gltf_error("$at/magFilter","Use linear or nearest.") }
+        let _ = gltf_wrap(s.wrap_s,at)?
+        let _ = gltf_wrap(s.wrap_t,at)?
+        let _ = gltf_filter(s.min,at)?
+        m.samplers.push(move s)
+    }
+    let textures = gltf_list(root,"textures",path)?
+    for i in 0..textures.len() {
+        let at = "$path/textures/$i"
+        let v = gltf_item(textures,i,at)?
+        let sampler = opt_index(v,"sampler",at,m.samplers.len())?
+        let index = gltf_index(v,"source",at,m.images.len())?
+        m.textures.push(GltfTexture { id: "texture-$i", name: gltf_text(v,"name",at)?, extras: child(v,"extras").encode(),
+                                     source: index,sampler,extensions: child(v,"extensions").encode() })
+    }
+    let materials = gltf_list(root,"materials",path)?
+    let n = m.textures.len()
+    for i in 0..materials.len() {
+        let at = "$path/materials/$i"
+        let v = gltf_item(materials,i,at)?
+        let pbr = child(v,"pbrMetallicRoughness")
+        let ext = child(v,"extensions")
+        let alpha = gltf_text(v,"alphaMode",at,"OPAQUE")?
+        if alpha != "OPAQUE" && alpha != "MASK" && alpha != "BLEND" { fail gltf_error("$at/alphaMode","Invalid alpha mode.") }
+        if !pbr.is_null() && !pbr.is_object() { fail gltf_error("$at/pbrMetallicRoughness","Expected PBR object.") }
+        let material = GltfMaterial {
+            id: "material-$i", name: gltf_text(v,"name",at)?, extras: child(v,"extras").encode(), extensions: ext.encode()
+            base_color: vec_or(pbr,"baseColorFactor",at,[1.0,1.0,1.0,1.0])?
+            base_color_texture: gltf_binding(pbr,"baseColorTexture","$at/pbrMetallicRoughness",n)?
+            metallic: number_or(pbr,"metallicFactor",at,1.0)?, roughness: number_or(pbr,"roughnessFactor",at,1.0)?
+            metallic_roughness_texture: gltf_binding(pbr,"metallicRoughnessTexture","$at/pbrMetallicRoughness",n)?
+            normal_texture: gltf_binding(v,"normalTexture",at,n)?
+            normal_scale: number_or(child(v,"normalTexture"),"scale",at,1.0)?
+            occlusion_texture: gltf_binding(v,"occlusionTexture",at,n)?
+            occlusion_strength: number_or(child(v,"occlusionTexture"),"strength",at,1.0)?
+            emissive: vec_or(v,"emissiveFactor",at,[0.0,0.0,0.0])?
+            emissive_texture: gltf_binding(v,"emissiveTexture",at,n)?
+            alpha_mode: move alpha, alpha_cutoff: number_or(v,"alphaCutoff",at,0.5)?
+            double_sided: gltf_bool(v,"doubleSided",at)?, unlit: !child(ext,"KHR_materials_unlit").is_null()
+        }
+        for c in material.base_color { if c < 0.0 || c > 1.0 { fail gltf_error(at,"Base color outside 0 to 1.") } }
+        for c in material.emissive { if c < 0.0 || c > 1.0 { fail gltf_error(at,"Emission outside 0 to 1.") } }
+        if material.roughness < 0.0 || material.roughness > 1.0 || material.metallic < 0.0 || material.metallic > 1.0 ||
+           material.occlusion_strength < 0.0 || material.occlusion_strength > 1.0 || material.alpha_cutoff < 0.0 {
+            fail gltf_error(at,"Invalid material factors.")
+        }
+        m.materials.push(move material)
+    }
+}

@@ -14,3 +14,19 @@ test "HTML reports invalid scenes" {
     let page = html(Scene { nodes: [Node { id: "", shape: .Box }] })
     assert page.contains("node.missing_id")
 }
+
+test "static exports omit optional modules and keep template markers in user IDs" {
+    let page = html(Scene { nodes: [Node { id: "__EXTENSION__ / __SCENE__", shape: .Box }] })
+    assert page.contains("__EXTENSION__ / __SCENE__")
+    assert !page.contains("function createPlayer(")
+    assert !page.contains("function makeGeometryRenderer(")
+}
+
+test "invalid app and mesh exports fail before producing an offline page" {
+    let bytes: [u8; 3] = [0, 97, 115]
+    let result = try interactive_html(Scene { nodes: [] }, bytes)
+    assert result.err() is .Some(problem) && problem.code == "app.invalid_module"
+    let mesh = Geometry { buffers: [], attributes: [] }
+    let invalid = try geometry_html(mesh, Camera {}, Lighting {})
+    assert invalid.err() is .Some(e) && e.code == "geometry.missing_attribute"
+}

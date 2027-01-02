@@ -1,0 +1,33 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let scene = blood3d.Scene { nodes: [
+        blood3d.Node { id: "Coral", shape: .Sphere, radius: 0.72, color: 0xff6b55 },
+        blood3d.Node { id: "Lagoon", shape: .Box, color: 0x28dbcc },
+        blood3d.Node { id: "Saffron", shape: .Box, color: 0xffbf51 },
+        blood3d.Node { id: "Iris", shape: .Sphere, radius: 0.42, color: 0xb798ff },
+        blood3d.Node { id: "Plinth", shape: .Box, color: 0x5360ac }
+    ] }
+    scene.nodes[0].position.y = 0.85
+    scene.nodes[0].position.z = 0.55
+    scene.nodes[1].position.x = -0.76
+    scene.nodes[1].position.y = 1.0
+    scene.nodes[1].position.z = -0.52
+    scene.nodes[1].size.y = 2.0
+    scene.nodes[1].size.x = 1.55
+    scene.nodes[1].rotation.y = 0.28
+    scene.nodes[2].position.x = 1.18
+    scene.nodes[2].position.y = 0.55
+    scene.nodes[2].size.y = 1.1
+    scene.nodes[2].rotation.y = -0.45
+    scene.nodes[3].position.x = 1.18
+    scene.nodes[3].position.y = 1.52
+    scene.nodes[4].position.y = -0.12
+    scene.nodes[4].size.x = 4.6
+    scene.nodes[4].size.y = 0.24
+    scene.nodes[4].size.z = 3.2
+    scene.camera.eye.y = 2.6
+    scene.lighting.ambient = 0.42
+    let page = blood3d.controls_html(move scene,blood3d.ControlOptions { mode: "drag" })?
+    std.sys.write_text("scene.html",page)?
+}

@@ -1,0 +1,102 @@
+namespace blood3d
+
+priv fn gesture(kind: InputKind, id: f32, x: f32, y: f32) -> Input {
+    Input { kind, x, y, width: 400.0, height: 300.0, picked: 0, pointer_id: id, code: 0,
+            buttons: 1, dt: 0.0, time: 0.0 }
+}
+
+test "touch gesture, mouse selection and ray hits agree in both projections" {
+    let graph = SceneGraph.new()
+    let _ = graph.create(Node { id: "front", shape: .Box, position: math.Vec3.new(0.0,1.0,1.0) })?
+    let _ = graph.create(Node { id: "back", shape: .Box, position: math.Vec3.new(0.0,1.0,-1.0) })?
+    let viewport = Viewport { width: 400.0, height: 300.0 }
+    let heights: [f32; 2] = [0.0,6.0]
+    for ortho_height in heights {
+        let c = Controls.new(Camera {},ControlOptions { ortho_height })?
+        let events: Vec<Input> = [
+            gesture(.TouchStart,1.0,0.4,0.5),gesture(.TouchStart,2.0,0.6,0.5),
+            gesture(.TouchMove,1.0,0.35,0.5),gesture(.TouchMove,2.0,0.65,0.5),
+            gesture(.TouchEnd,1.0,0.35,0.5),gesture(.TouchEnd,2.0,0.65,0.5)
+        ]
+        for event in events { let _ = c.input(event) }
+        let .Some(view) = c.view() else {
+            assert false
+            return
+        }
+        if ortho_height > 0.0 {
+            assert std.f32.abs(c.lens.zoom-1.5) < 0.001
+        } else {
+            assert std.f32.abs(c.camera.eye.distance(c.camera.target)-5.0/1.5) < 0.001
+        }
+        let ray = screen_ray(view,viewport,207.0,153.0)?
+        let hits = ray.graph(graph)?
+        assert hits.len() >= 2 && hits[0].id == "front" && hits[hits.len()-1].id == "back"
+        assert c.input(gesture(.PointerDown,3.0,207.0/400.0,153.0/300.0))
+        assert c.selected == 0
+        c.dispose()
+        assert c.view() is .None
+        assert !c.input(events[0])
+    }
+}
+
+test "camera modes orbit, pan, map, dolly, arcball and trackball" {
+    let start = Camera {}
+    let modes: [ControlMode; 6] = [.Orbit,.Pan,.Map,.Dolly,.Arcball,.Trackball]
+    for mode in modes {
+        let c = Controls { camera: start, mode }
+        assert c.input(gesture(.PointerDown,1.0,0.5,0.5))
+        assert c.input(gesture(.PointerMove,1.0,0.65,0.6))
+        assert c.camera.eye != start.eye
+        assert c.view() is .Some(_)
+        if mode == .Map { assert c.camera.target.y == start.target.y && c.camera.target.z < start.target.z }
+        if mode == .Pan { assert c.camera.target.y > start.target.y }
+        if mode == .Dolly { assert c.camera.eye.z > start.eye.z }
+        if mode == .Orbit || mode == .Arcball || mode == .Trackball {
+            assert c.camera.target == start.target
+            assert std.f32.abs(c.camera.eye.distance(c.camera.target)-5.0) < 0.0001
+        }
+    }
+}
+
+test "model drag transforms and pointer cancellation" {
+    let c = Controls { mode: .Drag }
+    assert c.input(gesture(.PointerDown,1.0,0.5,0.5))
+    assert c.input(gesture(.PointerMove,1.0,0.65,0.5))
+    let center = c.model.w_axis
+    assert center.x > 0.0
+    c.mode = .Transform
+    assert c.input(gesture(.PointerMove,1.0,0.75,0.5))
+    assert c.model.x_axis.z != 0.0 && c.model.w_axis == center
+    c.transform = .Scale
+    assert c.input(gesture(.PointerMove,1.0,0.75,0.4))
+    assert c.model.x_axis.truncate().length() > 1.1 && c.model.w_axis == center
+    c.cancel()
+    assert !c.input(gesture(.PointerMove,1.0,0.9,0.4))
+}
+
+test "custom bindings and first person, pointer lock and fly movement" {
+    let invalid = ControlOptions { bindings: ControlKeys { back: 87 } }
+    assert (try invalid.validate()).err() is .Some(e) && e.code == "controls.key"
+    let modes: [ControlMode; 3] = [.FirstPerson,.Fly,.PointerLock]
+    for mode in modes {
+        let c = Controls { mode, bindings: ControlKeys { forward: 90 } }
+        let start = c.camera.eye
+        c.look(0.1,-0.1)
+        assert c.camera.eye == start && c.camera.target.y > start.y
+        let key = gesture(.KeyDown,0.0,0.0,0.0)
+        let tick = gesture(.Tick,0.0,0.0,0.0)
+        tick.dt = 0.5
+        key.code = 87
+        let _ = c.input(key)
+        assert !c.input(tick)
+        key.code = 90
+        let _ = c.input(key)
+        assert c.input(tick)
+        assert std.f32.abs(c.camera.eye.distance(start)-1.5) < 0.0001
+        if mode == .Fly { assert c.camera.eye.y > start.y }
+        else { assert c.camera.eye.y == start.y }
+        key.kind = .KeyUp
+        let _ = c.input(key)
+        assert !c.input(tick)
+    }
+}

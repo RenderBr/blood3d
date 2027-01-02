@@ -1,0 +1,43 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    // Sweep a hollow profile along an open trefoil. Leave the ends apart so
+    // the interior wall is visible from the front and the camera can orbit it.
+    let center = blood3d.Point2 { x: 0.0, y: 0.0 }
+    let tau = 2.0 * std.f32.PI
+    let sides: u32 = 32
+    let steps: u64 = 192
+    let edge = blood3d.ellipse_path(center,0.24,0.24,0.0,tau,sides)?
+    let bore = blood3d.ellipse_path(center,0.16,0.16,0.0,tau,sides)?
+    let path: Vec<blood3d.Point3> = []
+    for i in 0..=steps {
+        let t = 0.16 + (tau-0.32) * i.to_f32()/steps.to_f32()
+        let (s,c) = std.f32.sin_cos(t)
+        let (s2,c2) = std.f32.sin_cos(2.0*t)
+        path.push(blood3d.Point3 {
+            x: 0.68 * (s + 2.0*s2)
+            y: 1.2 + 0.68 * (c - 2.0*c2)
+            z: -0.47 * std.f32.sin(3.0*t)
+        })
+    }
+    let mesh = blood3d.extrude_path(edge,[move bore],path)?
+    // Two caps, then one continuous strip per contour edge and per bore edge.
+    let caps = 12*sides.to_u64()
+    let strip = 6*steps
+    let wall = strip*sides.to_u64()
+    mesh.materials = [0xffca72,0x42d7ce,0x1b6888]
+    mesh.groups.push(blood3d.DrawGroup { start: 0, count: caps })
+    for i in 0..sides.to_u64() {
+        mesh.groups.push(blood3d.DrawGroup {
+            start: caps+i*strip
+            count: strip
+            material: if i%8 == 0 { 0 } else { 1 }
+        })
+    }
+    mesh.groups.push(blood3d.DrawGroup { start: caps+wall, count: wall, material: 2 })
+    let light = blood3d.Lighting { ambient: 0.12, directional: 1.1, background: 0x0c1324 }
+    let camera = blood3d.Camera {}
+    camera.eye.z = 5.6
+    let page = blood3d.geometry_html(mesh,camera,light)?
+    std.sys.write_text("scene.html",page)?
+}

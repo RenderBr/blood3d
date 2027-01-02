@@ -24,6 +24,7 @@ export function buildRunner(folder, target) {
   const geometry = target === 'report' || target === 'geometry'
   const symbols = geometry ? ['mesh', 'camera_frame'] : [target]
   if (target === 'report') symbols.push('report')
+  if (target === 'geometry') symbols.push('control_step')
   // Only the generated application needs a host entry point or Wasm exports.
   const host = wasm ? 'caps: []\n    ffi: Ffi { symbols: ' + JSON.stringify(symbols) + ' }'
     : 'caps: [.Stdio]\n    entry: "blood3d.main"'
@@ -35,6 +36,7 @@ export function buildRunner(folder, target) {
   }
   if (folder) files['src/entry.blood'] = readFileSync(resolve(folder, 'scene.blood'), 'utf8')
   if (geometry) files['src/geometry.blood'] = read('tools/geometry.blood')
+  if (target === 'geometry') files['src/control_step.blood'] = read('tools/control_step.blood')
   if (target !== 'geometry') files['src/runner.blood'] = read('tools/' + (target === 'report' ? 'wasm' : target) + '.blood')
   const hash = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 24)
   const cwd = join(root, 'out', 'runners', hash)

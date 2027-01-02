@@ -2,8 +2,8 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 // Portable comparison of real captures from the same timed run.
-export function writeLodReport(dir,data) {
-  const png=name=>'data:image/png;base64,'+readFileSync(join(dir,name+'.png')).toString('base64')
+export function writeLodReport(dir,data,images=dir) {
+  const png=name=>'data:image/png;base64,'+readFileSync(join(images,name+'.png')).toString('base64')
   const modes=[['blood','blood-web3d','Adaptive'],['three','Three.js','Adaptive'],
     ['bloodFull','blood-web3d','Full'],['threeFull','Three.js','Full']]
   const gpu=k=>data[k].gpu_ms?.median

@@ -1,0 +1,90 @@
+namespace blood3d
+
+// One unshared 107-float slab per canvas. The browser owns this allocation.
+// 0..16 camera and selection, 16..32 model, 32..40 gesture state,
+// 40..54 bindings, 64..96 view and projection, 96..107 Input.
+priv fn read_control_vector(s: [f32], i: u64) -> math.Vec3 {
+    math.Vec3.new(s[i],s[i+1],s[i+2])
+}
+
+priv fn read_control_column(s: [f32], i: u64) -> math.Vec4 {
+    math.Vec4.new(s[i],s[i+1],s[i+2],s[i+3])
+}
+
+priv fn write_control_matrix(mut s: [f32], start: u64, m: math.Mat4) {
+    let axes: [math.Vec4; 4] = [m.x_axis,m.y_axis,m.z_axis,m.w_axis]
+    for i in 0..4 {
+        let a = axes[i]
+        let j = start + 4*i
+        s[j] = a.x
+        s[j+1] = a.y
+        s[j+2] = a.z
+        s[j+3] = a.w
+    }
+}
+
+// Return flags 1 for repaint, 2 for a changed selected model and 4 for invalid input.
+@export("control_step")
+pub fn control_step(mut s: [f32]) -> u32 {
+    if s.len() != 107 { return 4 }
+    let modes: [ControlMode; 11] = [.Orbit,.Pan,.Dolly,.Map,.Drag,.Transform,.FirstPerson,
+                                     .Fly,.Trackball,.Arcball,.PointerLock]
+    let transforms: [TransformMode; 3] = [.Rotate,.Translate,.Scale]
+    for i in 40..44 {
+        let end: f32 = if i == 43 { 3.0 } else { 11.0 }
+        if !std.f32.is_finite(s[i]) || s[i] < 0.0 || s[i] >= end { return 4 }
+    }
+    let model = math.Mat4.from_cols(read_control_column(s,16),read_control_column(s,20),
+                                     read_control_column(s,24),read_control_column(s,28))
+    let c = Controls {
+        camera: Camera { eye: read_control_vector(s,0), target: read_control_vector(s,3), up: read_control_vector(s,6),
+                         fov_y: s[9], near: s[10], far: s[11], aspect: s[12] }
+        ortho_height: s[13], lens: Lens { zoom: s[14] }, selected: s[15].to_i32(), model
+        first: ControlContact { id: s[32], x: s[33], y: s[34] }
+        second: ControlContact { id: s[35], x: s[36], y: s[37] }
+        button: s[38].to_i32(), keys: s[39].to_u32()
+        mode: modes[s[40].to_u64()], middle: modes[s[41].to_u64()], secondary: modes[s[42].to_u64()]
+        transform: transforms[s[43].to_u64()], speed: s[44], sensitivity: s[45]
+        bindings: ControlKeys {
+            forward: s[46].to_i32(), back: s[47].to_i32(), left: s[48].to_i32(), right: s[49].to_i32()
+            rise: s[50].to_i32(), fall: s[51].to_i32(), roll_left: s[52].to_i32(), roll_right: s[53].to_i32()
+        }
+    }
+    let changed = true
+    if s[96] == 14.0 { c.dolly(s[99]) }
+    else if s[96] == 15.0 { c.look(s[99],s[100]) }
+    else if s[96] == 16.0 {
+        c.cancel()
+        changed = false
+    } else {
+        let .Some(event) = read_input(s[96..107]) else { return 4 }
+        changed = c.input(event)
+    }
+    s[32] = c.first.id
+    s[33] = c.first.x
+    s[34] = c.first.y
+    s[35] = c.second.id
+    s[36] = c.second.x
+    s[37] = c.second.y
+    s[38] = c.button.to_f32()
+    s[39] = c.keys.to_f32()
+    if !changed { return 0 }
+    let .Some(view) = c.view() else { return 4 }
+    if !c.model.is_finite() { return 4 }
+    let axes: [math.Vec3; 3] = [c.camera.eye,c.camera.target,c.camera.up]
+    for i in 0..3 {
+        s[3*i] = axes[i].x
+        s[3*i+1] = axes[i].y
+        s[3*i+2] = axes[i].z
+    }
+    s[12] = c.camera.aspect
+    s[14] = c.lens.zoom
+    s[15] = c.selected.to_f32()
+    write_control_matrix(mut s,64,view.view_matrix)
+    write_control_matrix(mut s,80,view.projection)
+    if c.model != model {
+        write_control_matrix(mut s,16,c.model)
+        return 3
+    }
+    1
+}

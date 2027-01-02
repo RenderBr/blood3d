@@ -13,7 +13,19 @@ function fail(error) {
 }
 
 async function start() {
-  const world = await loadWorld('./world.wasm')
+  const picker = el('example')
+  const query = new URLSearchParams(location.search)
+  const browsing = location.pathname.replace(/\/$/,'').endsWith('/viewer')
+  const scene = browsing && [...picker.options].some(o=>o.value===query.get('scene')) ? query.get('scene') : ''
+  picker.hidden = !browsing
+  picker.value = scene
+  picker.onchange = () => {
+    const dest = new URL(location.href)
+    if (picker.value) dest.searchParams.set('scene',picker.value)
+    else dest.searchParams.delete('scene')
+    location.assign(dest)
+  }
+  const world = await loadWorld(scene ? './showcase/'+scene+'.wasm' : './world.wasm')
   const draws = drawsFor(world.scene)
   const plan = compileDraws(world, draws)
   let renderer = makeRenderer(canvas, plan, draws)
@@ -43,6 +55,7 @@ async function start() {
     el('size').textContent = w + ' × ' + h
   }
   function render(measure = true) {
+    if (renderer.state === 'lost') return
     const frame = world.camera(canvas.width / canvas.height, pose)
     if (measure) {
       draw(frame, true)
@@ -101,7 +114,16 @@ async function start() {
     world.dispose()
   }
   window.addEventListener('pagehide', event => { if (!event.persisted) dispose() }, { once: true })
-  canvas.addEventListener('webglcontextlost', () => fail(new Error('WebGL context lost. Reload the scene.')))
+  canvas.addEventListener('webglcontextlost', () => {
+    document.body.dataset.frame = 'lost'
+    el('status').textContent = 'WebGL context lost. Waiting for restoration.'
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    // Renderer selection can change the order of context listeners.
+    requestAnimationFrame(() => {
+      try { render() } catch (error) { fail(error) }
+    })
+  })
   if (headless) {
     window.captureFrame = capture
     resize(320, 240)

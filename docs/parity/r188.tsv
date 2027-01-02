@@ -1,0 +1,2175 @@
+Reference	Alias	Issue	v0.1.2	Status	Blood equivalent or limitation	Proof
+three#ACESFilmicToneMapping	three/webgpu#ACESFilmicToneMapping	#16	missing	missing	-	-
+three#AddEquation	three/webgpu#AddEquation	#14	missing	missing	-	-
+three#AddOperation	three/webgpu#AddOperation	#16	missing	missing	-	-
+three#AdditiveAnimationBlendMode	three/webgpu#AdditiveAnimationBlendMode	#20	missing	missing	-	-
+three#AdditiveBlending	three/webgpu#AdditiveBlending	#14	missing	missing	-	-
+three#AgXToneMapping	three/webgpu#AgXToneMapping	#16	missing	missing	-	-
+three#AlphaFormat	three/webgpu#AlphaFormat	#11	missing	missing	-	-
+three#AlwaysCompare	three/webgpu#AlwaysCompare	#14	missing	missing	-	-
+three#AlwaysDepth	three/webgpu#AlwaysDepth	#14	missing	missing	-	-
+three#AlwaysStencilFunc	three/webgpu#AlwaysStencilFunc	#14	missing	experimental	StencilState.func always	passes
+three#AmbientLight	three/webgpu#AmbientLight	#15	partial	partial	Lighting.ambient scalar	render
+three#AnimationAction	three/webgpu#AnimationAction	#20	missing	missing	-	-
+three#AnimationClip	three/webgpu#AnimationClip	#20	missing	missing	-	-
+three#AnimationLoader	three/webgpu#AnimationLoader	#20	missing	missing	-	-
+three#AnimationMixer	three/webgpu#AnimationMixer	#20	missing	missing	-	-
+three#AnimationObjectGroup	three/webgpu#AnimationObjectGroup	#20	missing	missing	-	-
+three#AnimationUtils	three/webgpu#AnimationUtils	#20	missing	missing	-	-
+three#ArcCurve	three/webgpu#ArcCurve	#9	missing	experimental	ellipse_path with equal radii	blood
+three#ArrayCamera	three/webgpu#ArrayCamera	#4	missing	experimental	CameraTile and camera_at (view selection only)	math
+three#ArrowHelper	three/webgpu#ArrowHelper	#31	missing	missing	-	-
+three#AttachedBindMode	three/webgpu#AttachedBindMode	#21	missing	missing	-	-
+three#Audio	three/webgpu#Audio	#26	missing	missing	-	-
+three#AudioAnalyser	three/webgpu#AudioAnalyser	#26	missing	missing	-	-
+three#AudioContext	three/webgpu#AudioContext	#26	missing	missing	-	-
+three#AudioListener	three/webgpu#AudioListener	#26	missing	missing	-	-
+three#AudioLoader	three/webgpu#AudioLoader	#26	missing	missing	-	-
+three#AxesHelper	three/webgpu#AxesHelper	#31	missing	missing	-	-
+three#BackSide	three/webgpu#BackSide	#14	missing	experimental	DrawState.cull front	passes
+three#BasicDepthPacking	three/webgpu#BasicDepthPacking	#14	missing	missing	-	-
+three#BasicShadowMap	three/webgpu#BasicShadowMap	#15	missing	missing	-	-
+three#BatchedMesh	three/webgpu#BatchedMesh	#22	missing	missing	-	-
+three#BezierInterpolant	three/webgpu#BezierInterpolant	#20	missing	missing	-	-
+three#Bone	three/webgpu#Bone	#21	missing	missing	-	-
+three#BooleanKeyframeTrack	three/webgpu#BooleanKeyframeTrack	#20	missing	missing	-	-
+three#Box2	three/webgpu#Box2	#4	missing	missing	-	-
+three#Box3	three/webgpu#Box3	#4	partial	partial	Resolved world AABB	scene
+three#Box3Helper	three/webgpu#Box3Helper	#31	missing	missing	-	-
+three#BoxGeometry	three/webgpu#BoxGeometry	#9	partial	experimental	box_geometry (segmented sides)	procedural
+three#BoxHelper	three/webgpu#BoxHelper	#31	missing	missing	-	-
+three#BufferAttribute	three/webgpu#BufferAttribute	#8	missing	experimental	Attribute and typed VertexBuffer streams	geometry
+three#BufferGeometry	three/webgpu#BufferGeometry	#8	missing	experimental	Geometry bounds, generators, groups, indices and partial updates	geometry
+three#BufferGeometryLoader	three/webgpu#BufferGeometryLoader	#28	missing	missing	-	-
+three#ByteType	three/webgpu#ByteType	#11	missing	missing	-	-
+three#Cache	three/webgpu#Cache	#10	missing	experimental	Manager-local byte, image and JSON caches	assets
+three#Camera	three/webgpu#Camera	#4	partial	partial	Camera look-at and clipping	scene
+three#CameraHelper	three/webgpu#CameraHelper	#31	missing	missing	-	-
+three#CanvasTexture	three/webgpu#CanvasTexture	#11	missing	experimental	refreshTexture (canvas)	mapping
+three#CapsuleGeometry	three/webgpu#CapsuleGeometry	#9	missing	experimental	capsule_geometry	blood
+three#CatmullRomCurve3	three/webgpu#CatmullRomCurve3	#9	missing	experimental	catmull_rom_path uniform interpolation only	blood
+three#CineonToneMapping	three/webgpu#CineonToneMapping	#16	missing	missing	-	-
+three#CircleGeometry	three/webgpu#CircleGeometry	#9	missing	experimental	circle_geometry (full disc)	procedural
+three#ClampToEdgeWrapping	three/webgpu#ClampToEdgeWrapping	#11	missing	experimental	Texture wrap_s clamp	textures
+three#Clock	three/webgpu#Clock	#6	missing	experimental	Input.time and Input.dt at 60 Hz	interactive
+three#Color	three/webgpu#Color	#4	partial	experimental	rgb_channels and rgb24 (no color space conversion)	math
+three#ColorKeyframeTrack	three/webgpu#ColorKeyframeTrack	#20	missing	missing	-	-
+three#ColorManagement	three/webgpu#ColorManagement	#11	missing	experimental	Texture.color_space and TextureMaps.output (linear and sRGB)	mapping
+three#Compatibility	three/webgpu#Compatibility	#31	missing	missing	-	-
+three#CompressedArrayTexture	three/webgpu#CompressedArrayTexture	#11	missing	missing	-	-
+three#CompressedCubeTexture	three/webgpu#CompressedCubeTexture	#11	missing	missing	-	-
+three#CompressedTexture	three/webgpu#CompressedTexture	#11	missing	missing	-	-
+three#CompressedTextureLoader	three/webgpu#CompressedTextureLoader	#28	missing	missing	-	-
+three#ConeGeometry	three/webgpu#ConeGeometry	#9	missing	experimental	cone_geometry (full sweep)	procedural
+three#ConstantAlphaFactor	three/webgpu#ConstantAlphaFactor	#14	missing	missing	-	-
+three#ConstantColorFactor	three/webgpu#ConstantColorFactor	#14	missing	missing	-	-
+three#Controls	three/webgpu#Controls	#12	missing	experimental	ControlOptions and createControls	controls
+three#CubeCamera	three/webgpu#CubeCamera	#4	missing	experimental	cube_views (matrices only)	math
+three#CubeDepthTexture	three/webgpu#CubeDepthTexture	#11	missing	missing	-	-
+three#CubeReflectionMapping	three/webgpu#CubeReflectionMapping	#11	missing	missing	-	-
+three#CubeRefractionMapping	three/webgpu#CubeRefractionMapping	#11	missing	missing	-	-
+three#CubeTexture	three/webgpu#CubeTexture	#11	missing	experimental	Texture target cube	mapping
+three#CubeTextureLoader	three/webgpu#CubeTextureLoader	#28	missing	missing	-	-
+three#CubicBezierCurve	three/webgpu#CubicBezierCurve	#9	missing	experimental	Path2.cubic_to	blood
+three#CubicBezierCurve3	three/webgpu#CubicBezierCurve3	#9	missing	experimental	cubic_bezier_path samples	procedural
+three#CubicInterpolant	three/webgpu#CubicInterpolant	#20	missing	missing	-	-
+three#CullFaceBack	three/webgpu#CullFaceBack	#14	missing	experimental	DrawState.cull back	passes
+three#CullFaceFront	three/webgpu#CullFaceFront	#14	missing	experimental	DrawState.cull front	passes
+three#CullFaceFrontBack	three/webgpu#CullFaceFrontBack	#14	missing	missing	-	-
+three#CullFaceNone	three/webgpu#CullFaceNone	#14	missing	experimental	DrawState.cull none	passes
+three#Curve	three/webgpu#Curve	#9	missing	missing	-	-
+three#CurvePath	three/webgpu#CurvePath	#9	missing	missing	-	-
+three#CustomBlending	three/webgpu#CustomBlending	#14	missing	missing	-	-
+three#CustomToneMapping	three/webgpu#CustomToneMapping	#16	missing	missing	-	-
+three#CylinderGeometry	three/webgpu#CylinderGeometry	#9	missing	experimental	cylinder_geometry (full sweep)	procedural
+three#Cylindrical	three/webgpu#Cylindrical	#4	missing	missing	-	-
+three#Data3DTexture	three/webgpu#Data3DTexture	#11	missing	experimental	Texture target 3d	textures
+three#DataArrayTexture	three/webgpu#DataArrayTexture	#11	missing	experimental	Texture target array	textures
+three#DataTexture	three/webgpu#DataTexture	#11	missing	experimental	Texture.data (numeric 2D)	textures
+three#DataTextureLoader	three/webgpu#DataTextureLoader	#28	missing	missing	-	-
+three#DataUtils	three/webgpu#DataUtils	#11	missing	missing	-	-
+three#DecrementStencilOp	three/webgpu#DecrementStencilOp	#14	missing	missing	-	-
+three#DecrementWrapStencilOp	three/webgpu#DecrementWrapStencilOp	#14	missing	missing	-	-
+three#DefaultLoadingManager	three/webgpu#DefaultLoadingManager	#10	missing	missing	-	-
+three#DepthFormat	three/webgpu#DepthFormat	#11	missing	experimental	Texture format depth16	textures
+three#DepthStencilFormat	three/webgpu#DepthStencilFormat	#11	missing	missing	-	-
+three#DepthTexture	three/webgpu#DepthTexture	#11	missing	experimental	Texture format depth16	textures
+three#DetachedBindMode	three/webgpu#DetachedBindMode	#21	missing	missing	-	-
+three#DirectionalLight	three/webgpu#DirectionalLight	#15	partial	partial	Lighting.directional and toward_light	render
+three#DirectionalLightHelper	three/webgpu#DirectionalLightHelper	#31	missing	missing	-	-
+three#DiscreteInterpolant	three/webgpu#DiscreteInterpolant	#20	missing	missing	-	-
+three#DodecahedronGeometry	three/webgpu#DodecahedronGeometry	#9	missing	experimental	platonic_geometry	blood
+three#DoubleSide	three/webgpu#DoubleSide	#14	missing	experimental	DrawState.cull none	passes
+three#DstAlphaFactor	three/webgpu#DstAlphaFactor	#14	missing	missing	-	-
+three#DstColorFactor	three/webgpu#DstColorFactor	#14	missing	missing	-	-
+three#DynamicCopyUsage	three/webgpu#DynamicCopyUsage	#8	missing	missing	-	-
+three#DynamicDrawUsage	three/webgpu#DynamicDrawUsage	#8	missing	missing	-	-
+three#DynamicReadUsage	three/webgpu#DynamicReadUsage	#8	missing	missing	-	-
+three#EdgesGeometry	three/webgpu#EdgesGeometry	#9	missing	missing	-	-
+three#EllipseCurve	three/webgpu#EllipseCurve	#9	missing	experimental	ellipse_path samples	blood
+three#EqualCompare	three/webgpu#EqualCompare	#14	missing	missing	-	-
+three#EqualDepth	three/webgpu#EqualDepth	#14	missing	missing	-	-
+three#EqualStencilFunc	three/webgpu#EqualStencilFunc	#14	missing	experimental	StencilState.func equal	passes
+three#EquirectangularReflectionMapping	three/webgpu#EquirectangularReflectionMapping	#11	missing	missing	-	-
+three#EquirectangularRefractionMapping	three/webgpu#EquirectangularRefractionMapping	#11	missing	missing	-	-
+three#Euler	three/webgpu#Euler	#4	partial	experimental	Node.rotation_order and euler_angles	math
+three#EventDispatcher	three/webgpu#EventDispatcher	#6	missing	missing	-	-
+three#ExternalTexture	three/webgpu#ExternalTexture	#11	missing	missing	-	-
+three#ExtrudeGeometry	three/webgpu#ExtrudeGeometry	#9	missing	experimental	extrude_geometry and extrude_path, no bevels	blood
+three#FileLoader	three/webgpu#FileLoader	#10	missing	experimental	load and dependency, bytes or JSON	assets
+three#Float16BufferAttribute	three/webgpu#Float16BufferAttribute	#8	missing	missing	-	-
+three#Float32BufferAttribute	three/webgpu#Float32BufferAttribute	#8	missing	experimental	VertexBuffer f32	geometry
+three#FloatType	three/webgpu#FloatType	#11	missing	experimental	Texture r32f and rgba32f	textures
+three#Fog	three/webgpu#Fog	#15	missing	missing	-	-
+three#FogExp2	three/webgpu#FogExp2	#15	missing	missing	-	-
+three#FramebufferTexture	three/webgpu#FramebufferTexture	#11	missing	missing	-	-
+three#FrontSide	three/webgpu#FrontSide	#14	missing	experimental	DrawState.cull back	passes
+three#Frustum	three/webgpu#Frustum	#4	partial	partial	Bounds classification	render
+three#FrustumArray	three/webgpu#FrustumArray	#4	missing	missing	-	-
+three#GLBufferAttribute	three/webgpu#GLBufferAttribute	#8	missing	missing	-	-
+three#GLSL1	three/webgpu#GLSL1	#18	missing	missing	-	-
+three#GLSL3	three/webgpu#GLSL3	#18	missing	missing	-	-
+three#GreaterCompare	three/webgpu#GreaterCompare	#14	missing	missing	-	-
+three#GreaterDepth	three/webgpu#GreaterDepth	#14	missing	missing	-	-
+three#GreaterEqualCompare	three/webgpu#GreaterEqualCompare	#14	missing	missing	-	-
+three#GreaterEqualDepth	three/webgpu#GreaterEqualDepth	#14	missing	missing	-	-
+three#GreaterEqualStencilFunc	three/webgpu#GreaterEqualStencilFunc	#14	missing	missing	-	-
+three#GreaterStencilFunc	three/webgpu#GreaterStencilFunc	#14	missing	missing	-	-
+three#GridHelper	three/webgpu#GridHelper	#31	missing	missing	-	-
+three#Group	three/webgpu#Group	#5	partial	experimental	Group traversal and incremental world bounds	conformance
+three#HTMLTexture	three/webgpu#HTMLTexture	#11	missing	missing	-	-
+three#HalfFloatType	three/webgpu#HalfFloatType	#11	missing	missing	-	-
+three#HemisphereLight	three/webgpu#HemisphereLight	#15	missing	missing	-	-
+three#HemisphereLightHelper	three/webgpu#HemisphereLightHelper	#31	missing	missing	-	-
+three#IcosahedronGeometry	three/webgpu#IcosahedronGeometry	#9	missing	experimental	platonic_geometry	blood
+three#ImageBitmapLoader	three/webgpu#ImageBitmapLoader	#10	missing	experimental	makeAssetManager image decoding	assets
+three#ImageLoader	three/webgpu#ImageLoader	#10	missing	experimental	Bitmap decoding only	assets
+three#ImageUtils	three/webgpu#ImageUtils	#11	missing	missing	-	-
+three#IncrementStencilOp	three/webgpu#IncrementStencilOp	#14	missing	missing	-	-
+three#IncrementWrapStencilOp	three/webgpu#IncrementWrapStencilOp	#14	missing	missing	-	-
+three#InstancedBufferAttribute	three/webgpu#InstancedBufferAttribute	#8	missing	experimental	Attribute.divisor	geometry
+three#InstancedBufferGeometry	three/webgpu#InstancedBufferGeometry	#8	missing	experimental	Geometry.instances	geometry
+three#InstancedInterleavedBuffer	three/webgpu#InstancedInterleavedBuffer	#8	missing	experimental	Interleaved attributes with a shared divisor	geometry
+three#InstancedMesh	three/webgpu#InstancedMesh	#22	missing	partial	Automatic batching of compatible primitives only	render
+three#Int16BufferAttribute	three/webgpu#Int16BufferAttribute	#8	missing	experimental	VertexBuffer i16	geometry
+three#Int32BufferAttribute	three/webgpu#Int32BufferAttribute	#8	missing	experimental	VertexBuffer i32	geometry
+three#Int8BufferAttribute	three/webgpu#Int8BufferAttribute	#8	missing	experimental	VertexBuffer i8	geometry
+three#IntType	three/webgpu#IntType	#11	missing	missing	-	-
+three#InterleavedBuffer	three/webgpu#InterleavedBuffer	#8	missing	experimental	VertexBuffer with shared scalar stride	geometry
+three#InterleavedBufferAttribute	three/webgpu#InterleavedBufferAttribute	#8	missing	experimental	Attribute.offset and stride	geometry
+three#Interpolant	three/webgpu#Interpolant	#20	missing	missing	-	-
+three#InterpolateBezier	three/webgpu#InterpolateBezier	#20	missing	missing	-	-
+three#InterpolateDiscrete	three/webgpu#InterpolateDiscrete	#20	missing	missing	-	-
+three#InterpolateLinear	three/webgpu#InterpolateLinear	#20	missing	missing	-	-
+three#InterpolateSmooth	three/webgpu#InterpolateSmooth	#20	missing	missing	-	-
+three#InterpolationSamplingMode	three/webgpu#InterpolationSamplingMode	#20	missing	missing	-	-
+three#InterpolationSamplingType	three/webgpu#InterpolationSamplingType	#20	missing	missing	-	-
+three#InvertStencilOp	three/webgpu#InvertStencilOp	#14	missing	missing	-	-
+three#KeepStencilOp	three/webgpu#KeepStencilOp	#14	missing	experimental	StencilState.pass_op keep	passes
+three#KeyframeTrack	three/webgpu#KeyframeTrack	#20	missing	missing	-	-
+three#LOD	three/webgpu#LOD	#22	missing	missing	-	-
+three#LatheGeometry	three/webgpu#LatheGeometry	#9	missing	experimental	lathe_geometry	blood
+three#Layers	three/webgpu#Layers	#4	missing	experimental	CameraView.includes_layers (mask test only)	math
+three#LessCompare	three/webgpu#LessCompare	#14	missing	missing	-	-
+three#LessDepth	three/webgpu#LessDepth	#14	missing	experimental	DrawState.depth_func less	passes
+three#LessEqualCompare	three/webgpu#LessEqualCompare	#14	missing	missing	-	-
+three#LessEqualDepth	three/webgpu#LessEqualDepth	#14	missing	experimental	DrawState.depth_func lequal	passes
+three#LessEqualStencilFunc	three/webgpu#LessEqualStencilFunc	#14	missing	missing	-	-
+three#LessStencilFunc	three/webgpu#LessStencilFunc	#14	missing	missing	-	-
+three#Light	three/webgpu#Light	#15	missing	missing	-	-
+three#LightProbe	three/webgpu#LightProbe	#15	missing	missing	-	-
+three#LightShadow	three/webgpu#LightShadow	#15	missing	missing	-	-
+three#Line	three/webgpu#Line	#9	missing	experimental	Drawing line strips	drawing
+three#Line3	three/webgpu#Line3	#4	missing	missing	-	-
+three#LineBasicMaterial	three/webgpu#LineBasicMaterial	#16	missing	missing	-	-
+three#LineCurve	three/webgpu#LineCurve	#9	missing	experimental	Path2.line_to	blood
+three#LineCurve3	three/webgpu#LineCurve3	#9	missing	experimental	line_path samples	blood
+three#LineDashedMaterial	three/webgpu#LineDashedMaterial	#16	missing	missing	-	-
+three#LineLoop	three/webgpu#LineLoop	#9	missing	missing	-	-
+three#LineSegments	three/webgpu#LineSegments	#9	missing	experimental	Drawing segments	drawing
+three#LinearFilter	three/webgpu#LinearFilter	#11	missing	experimental	Texture linear	textures
+three#LinearInterpolant	three/webgpu#LinearInterpolant	#20	missing	missing	-	-
+three#LinearMipMapLinearFilter	three/webgpu#LinearMipMapLinearFilter	#11	missing	missing	-	-
+three#LinearMipMapNearestFilter	three/webgpu#LinearMipMapNearestFilter	#11	missing	missing	-	-
+three#LinearMipmapLinearFilter	three/webgpu#LinearMipmapLinearFilter	#11	missing	experimental	Texture linear-mipmap-linear	textures
+three#LinearMipmapNearestFilter	three/webgpu#LinearMipmapNearestFilter	#11	missing	missing	-	-
+three#LinearSRGBColorSpace	three/webgpu#LinearSRGBColorSpace	#11	missing	experimental	Texture.color_space linear	mapping
+three#LinearToneMapping	three/webgpu#LinearToneMapping	#16	missing	missing	-	-
+three#LinearTransfer	three/webgpu#LinearTransfer	#11	missing	missing	-	-
+three#Loader	three/webgpu#Loader	#10	missing	missing	-	-
+three#LoaderUtils	three/webgpu#LoaderUtils	#10	missing	missing	-	-
+three#LoadingManager	three/webgpu#LoadingManager	#10	missing	experimental	makeAssetManager and AssetPlan	assets
+three#LoopOnce	three/webgpu#LoopOnce	#20	missing	missing	-	-
+three#LoopPingPong	three/webgpu#LoopPingPong	#20	missing	missing	-	-
+three#LoopRepeat	three/webgpu#LoopRepeat	#20	missing	missing	-	-
+three#MOUSE	three/webgpu#MOUSE	#12	missing	missing	-	-
+three#Material	three/webgpu#Material	#16	missing	missing	-	-
+three#MaterialBlending	three/webgpu#MaterialBlending	#16	missing	missing	-	-
+three#MaterialLoader	three/webgpu#MaterialLoader	#28	missing	missing	-	-
+three#MathUtils	three/webgpu#MathUtils	#4	missing	missing	-	-
+three#Matrix2	three/webgpu#Matrix2	#4	missing	missing	-	-
+three#Matrix3	three/webgpu#Matrix3	#4	missing	missing	-	-
+three#Matrix4	three/webgpu#Matrix4	#4	partial	experimental	Trs.compose and decompose	math
+three#MaxEquation	three/webgpu#MaxEquation	#14	missing	missing	-	-
+three#Mesh	three/webgpu#Mesh	#5	partial	partial	Node with built-in shape only	render
+three#MeshBasicMaterial	three/webgpu#MeshBasicMaterial	#16	partial	partial	Material.Unlit solid color	render
+three#MeshDepthMaterial	three/webgpu#MeshDepthMaterial	#16	missing	missing	-	-
+three#MeshDistanceMaterial	three/webgpu#MeshDistanceMaterial	#16	missing	missing	-	-
+three#MeshLambertMaterial	three/webgpu#MeshLambertMaterial	#16	partial	partial	Material.Diffuse solid color	render
+three#MeshMatcapMaterial	three/webgpu#MeshMatcapMaterial	#16	missing	missing	-	-
+three#MeshNormalMaterial	three/webgpu#MeshNormalMaterial	#16	missing	missing	-	-
+three#MeshPhongMaterial	three/webgpu#MeshPhongMaterial	#16	missing	missing	-	-
+three#MeshPhysicalMaterial	three/webgpu#MeshPhysicalMaterial	#16	missing	missing	-	-
+three#MeshStandardMaterial	three/webgpu#MeshStandardMaterial	#16	missing	missing	-	-
+three#MeshToonMaterial	three/webgpu#MeshToonMaterial	#16	missing	missing	-	-
+three#MinEquation	three/webgpu#MinEquation	#14	missing	missing	-	-
+three#MirroredRepeatWrapping	three/webgpu#MirroredRepeatWrapping	#11	missing	experimental	Texture wrap_t mirror	textures
+three#MixOperation	three/webgpu#MixOperation	#16	missing	missing	-	-
+three#MultiplyBlending	three/webgpu#MultiplyBlending	#14	missing	missing	-	-
+three#MultiplyOperation	three/webgpu#MultiplyOperation	#16	missing	missing	-	-
+three#NearestFilter	three/webgpu#NearestFilter	#11	missing	experimental	Texture nearest	textures
+three#NearestMipMapLinearFilter	three/webgpu#NearestMipMapLinearFilter	#11	missing	missing	-	-
+three#NearestMipMapNearestFilter	three/webgpu#NearestMipMapNearestFilter	#11	missing	missing	-	-
+three#NearestMipmapLinearFilter	three/webgpu#NearestMipmapLinearFilter	#11	missing	missing	-	-
+three#NearestMipmapNearestFilter	three/webgpu#NearestMipmapNearestFilter	#11	missing	missing	-	-
+three#NeutralToneMapping	three/webgpu#NeutralToneMapping	#16	missing	missing	-	-
+three#NeverCompare	three/webgpu#NeverCompare	#14	missing	missing	-	-
+three#NeverDepth	three/webgpu#NeverDepth	#14	missing	missing	-	-
+three#NeverStencilFunc	three/webgpu#NeverStencilFunc	#14	missing	missing	-	-
+three#NoBlending	three/webgpu#NoBlending	#14	missing	experimental	DrawState.blend none	passes
+three#NoColorSpace	three/webgpu#NoColorSpace	#11	missing	missing	-	-
+three#NoNormalPacking	three/webgpu#NoNormalPacking	#14	missing	missing	-	-
+three#NoToneMapping	three/webgpu#NoToneMapping	#16	missing	missing	-	-
+three#NormalAnimationBlendMode	three/webgpu#NormalAnimationBlendMode	#20	missing	missing	-	-
+three#NormalBlending	three/webgpu#NormalBlending	#14	missing	experimental	DrawState.blend alpha	passes
+three#NormalGAPacking	three/webgpu#NormalGAPacking	#14	missing	missing	-	-
+three#NormalRGPacking	three/webgpu#NormalRGPacking	#14	missing	missing	-	-
+three#NotEqualCompare	three/webgpu#NotEqualCompare	#14	missing	missing	-	-
+three#NotEqualDepth	three/webgpu#NotEqualDepth	#14	missing	missing	-	-
+three#NotEqualStencilFunc	three/webgpu#NotEqualStencilFunc	#14	missing	missing	-	-
+three#NumberKeyframeTrack	three/webgpu#NumberKeyframeTrack	#20	missing	missing	-	-
+three#Object3D	three/webgpu#Object3D	#5	partial	experimental	SceneGraph handles, local TRS, parent edits and events	conformance
+three#ObjectLoader	three/webgpu#ObjectLoader	#28	missing	missing	-	-
+three#ObjectSpaceNormalMap	three/webgpu#ObjectSpaceNormalMap	#14	missing	missing	-	-
+three#OctahedronGeometry	three/webgpu#OctahedronGeometry	#9	missing	experimental	platonic_geometry	blood
+three#OneFactor	three/webgpu#OneFactor	#14	missing	missing	-	-
+three#OneMinusConstantAlphaFactor	three/webgpu#OneMinusConstantAlphaFactor	#14	missing	missing	-	-
+three#OneMinusConstantColorFactor	three/webgpu#OneMinusConstantColorFactor	#14	missing	missing	-	-
+three#OneMinusDstAlphaFactor	three/webgpu#OneMinusDstAlphaFactor	#14	missing	missing	-	-
+three#OneMinusDstColorFactor	three/webgpu#OneMinusDstColorFactor	#14	missing	missing	-	-
+three#OneMinusSrcAlphaFactor	three/webgpu#OneMinusSrcAlphaFactor	#14	missing	missing	-	-
+three#OneMinusSrcColorFactor	three/webgpu#OneMinusSrcColorFactor	#14	missing	missing	-	-
+three#OrthographicCamera	three/webgpu#OrthographicCamera	#4	missing	experimental	orthographic_view (math only)	math
+three#PCFShadowMap	three/webgpu#PCFShadowMap	#15	missing	missing	-	-
+three#PCFSoftShadowMap	three/webgpu#PCFSoftShadowMap	#15	missing	missing	-	-
+three#PMREMGenerator		#15	missing	missing	-	-
+three#Path	three/webgpu#Path	#9	missing	experimental	Path2 connected samples	blood
+three#PerspectiveCamera	three/webgpu#PerspectiveCamera	#4	partial	partial	Camera perspective and framing	scene
+three#Plane	three/webgpu#Plane	#4	missing	missing	-	-
+three#PlaneGeometry	three/webgpu#PlaneGeometry	#9	partial	experimental	plane_geometry (XY grid)	procedural
+three#PlaneHelper	three/webgpu#PlaneHelper	#31	missing	missing	-	-
+three#PointLight	three/webgpu#PointLight	#15	missing	missing	-	-
+three#PointLightHelper	three/webgpu#PointLightHelper	#31	missing	missing	-	-
+three#Points	three/webgpu#Points	#9	missing	experimental	Drawing point clouds	drawing
+three#PointsMaterial	three/webgpu#PointsMaterial	#16	missing	missing	-	-
+three#PolarGridHelper	three/webgpu#PolarGridHelper	#31	missing	missing	-	-
+three#PolyhedronGeometry	three/webgpu#PolyhedronGeometry	#9	missing	experimental	polyhedron_geometry	blood
+three#PositionalAudio	three/webgpu#PositionalAudio	#26	missing	missing	-	-
+three#PropertyBinding	three/webgpu#PropertyBinding	#20	missing	missing	-	-
+three#PropertyMixer	three/webgpu#PropertyMixer	#20	missing	missing	-	-
+three#QuadraticBezierCurve	three/webgpu#QuadraticBezierCurve	#9	missing	experimental	Path2.quadratic_to	blood
+three#QuadraticBezierCurve3	three/webgpu#QuadraticBezierCurve3	#9	missing	experimental	quadratic_bezier_path samples	blood
+three#Quaternion	three/webgpu#Quaternion	#4	partial	experimental	quaternion and Trs.interpolate	math
+three#QuaternionKeyframeTrack	three/webgpu#QuaternionKeyframeTrack	#20	missing	missing	-	-
+three#QuaternionLinearInterpolant	three/webgpu#QuaternionLinearInterpolant	#20	missing	missing	-	-
+three#R11_EAC_Format	three/webgpu#R11_EAC_Format	#11	missing	missing	-	-
+three#RED_GREEN_RGTC2_Format	three/webgpu#RED_GREEN_RGTC2_Format	#11	missing	missing	-	-
+three#RED_RGTC1_Format	three/webgpu#RED_RGTC1_Format	#11	missing	missing	-	-
+three#REVISION	three/webgpu#REVISION	#31	missing	missing	-	-
+three#RG11_EAC_Format	three/webgpu#RG11_EAC_Format	#11	missing	missing	-	-
+three#RGBADepthPacking	three/webgpu#RGBADepthPacking	#14	missing	missing	-	-
+three#RGBAFormat	three/webgpu#RGBAFormat	#11	missing	experimental	Texture rgba8 and rgba32f	textures
+three#RGBAIntegerFormat	three/webgpu#RGBAIntegerFormat	#11	missing	missing	-	-
+three#RGBA_ASTC_10x10_Format	three/webgpu#RGBA_ASTC_10x10_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_10x5_Format	three/webgpu#RGBA_ASTC_10x5_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_10x6_Format	three/webgpu#RGBA_ASTC_10x6_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_10x8_Format	three/webgpu#RGBA_ASTC_10x8_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_12x10_Format	three/webgpu#RGBA_ASTC_12x10_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_12x12_Format	three/webgpu#RGBA_ASTC_12x12_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_4x4_Format	three/webgpu#RGBA_ASTC_4x4_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_5x4_Format	three/webgpu#RGBA_ASTC_5x4_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_5x5_Format	three/webgpu#RGBA_ASTC_5x5_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_6x5_Format	three/webgpu#RGBA_ASTC_6x5_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_6x6_Format	three/webgpu#RGBA_ASTC_6x6_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_8x5_Format	three/webgpu#RGBA_ASTC_8x5_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_8x6_Format	three/webgpu#RGBA_ASTC_8x6_Format	#11	missing	missing	-	-
+three#RGBA_ASTC_8x8_Format	three/webgpu#RGBA_ASTC_8x8_Format	#11	missing	missing	-	-
+three#RGBA_BPTC_Format	three/webgpu#RGBA_BPTC_Format	#11	missing	missing	-	-
+three#RGBA_ETC2_EAC_Format	three/webgpu#RGBA_ETC2_EAC_Format	#11	missing	missing	-	-
+three#RGBA_PVRTC_2BPPV1_Format	three/webgpu#RGBA_PVRTC_2BPPV1_Format	#11	missing	missing	-	-
+three#RGBA_PVRTC_4BPPV1_Format	three/webgpu#RGBA_PVRTC_4BPPV1_Format	#11	missing	missing	-	-
+three#RGBA_S3TC_DXT1_Format	three/webgpu#RGBA_S3TC_DXT1_Format	#11	missing	missing	-	-
+three#RGBA_S3TC_DXT3_Format	three/webgpu#RGBA_S3TC_DXT3_Format	#11	missing	missing	-	-
+three#RGBA_S3TC_DXT5_Format	three/webgpu#RGBA_S3TC_DXT5_Format	#11	missing	missing	-	-
+three#RGBDepthPacking	three/webgpu#RGBDepthPacking	#14	missing	missing	-	-
+three#RGBFormat	three/webgpu#RGBFormat	#11	missing	experimental	Texture rgb8	textures
+three#RGBIntegerFormat	three/webgpu#RGBIntegerFormat	#11	missing	missing	-	-
+three#RGB_BPTC_SIGNED_Format	three/webgpu#RGB_BPTC_SIGNED_Format	#11	missing	missing	-	-
+three#RGB_BPTC_UNSIGNED_Format	three/webgpu#RGB_BPTC_UNSIGNED_Format	#11	missing	missing	-	-
+three#RGB_ETC1_Format	three/webgpu#RGB_ETC1_Format	#11	missing	missing	-	-
+three#RGB_ETC2_Format	three/webgpu#RGB_ETC2_Format	#11	missing	missing	-	-
+three#RGB_PVRTC_2BPPV1_Format	three/webgpu#RGB_PVRTC_2BPPV1_Format	#11	missing	missing	-	-
+three#RGB_PVRTC_4BPPV1_Format	three/webgpu#RGB_PVRTC_4BPPV1_Format	#11	missing	missing	-	-
+three#RGB_S3TC_DXT1_Format	three/webgpu#RGB_S3TC_DXT1_Format	#11	missing	missing	-	-
+three#RGDepthPacking	three/webgpu#RGDepthPacking	#14	missing	missing	-	-
+three#RGFormat	three/webgpu#RGFormat	#11	missing	missing	-	-
+three#RGIntegerFormat	three/webgpu#RGIntegerFormat	#11	missing	missing	-	-
+three#RawShaderMaterial	three/webgpu#RawShaderMaterial	#18	missing	missing	-	-
+three#Ray	three/webgpu#Ray	#4	missing	missing	-	-
+three#Raycaster	three/webgpu#Raycaster	#12	missing	experimental	screen_ray and Raycaster.graph, geometry, drawing	raycast
+three#RectAreaLight	three/webgpu#RectAreaLight	#15	missing	missing	-	-
+three#RedFormat	three/webgpu#RedFormat	#11	missing	experimental	Texture r8	textures
+three#RedIntegerFormat	three/webgpu#RedIntegerFormat	#11	missing	missing	-	-
+three#ReinhardToneMapping	three/webgpu#ReinhardToneMapping	#16	missing	missing	-	-
+three#RenderObjectRefreshType	three/webgpu#RenderObjectRefreshType	#11	missing	missing	-	-
+three#RenderTarget	three/webgpu#RenderTarget	#14	missing	experimental	makeRenderTarget and RenderPass	targets
+three#RenderTarget3D	three/webgpu#RenderTarget3D	#14	missing	missing	-	-
+three#RepeatWrapping	three/webgpu#RepeatWrapping	#11	missing	experimental	Texture wrap_s repeat	textures
+three#ReplaceStencilOp	three/webgpu#ReplaceStencilOp	#14	missing	experimental	StencilState.pass_op replace	passes
+three#ReverseSubtractEquation	three/webgpu#ReverseSubtractEquation	#14	missing	missing	-	-
+three#RingGeometry	three/webgpu#RingGeometry	#9	missing	experimental	ring_geometry (one radial band)	procedural
+three#SIGNED_R11_EAC_Format	three/webgpu#SIGNED_R11_EAC_Format	#11	missing	missing	-	-
+three#SIGNED_RED_GREEN_RGTC2_Format	three/webgpu#SIGNED_RED_GREEN_RGTC2_Format	#11	missing	missing	-	-
+three#SIGNED_RED_RGTC1_Format	three/webgpu#SIGNED_RED_RGTC1_Format	#11	missing	missing	-	-
+three#SIGNED_RG11_EAC_Format	three/webgpu#SIGNED_RG11_EAC_Format	#11	missing	missing	-	-
+three#SRGBColorSpace	three/webgpu#SRGBColorSpace	#11	missing	experimental	Texture.color_space srgb	mapping
+three#SRGBTransfer	three/webgpu#SRGBTransfer	#11	missing	missing	-	-
+three#Scene	three/webgpu#Scene	#5	partial	experimental	Scene and retained SceneGraph reports	conformance
+three#ShaderChunk		#18	missing	missing	-	-
+three#ShaderLib		#18	missing	missing	-	-
+three#ShaderMaterial	three/webgpu#ShaderMaterial	#18	missing	missing	-	-
+three#ShadowMaterial	three/webgpu#ShadowMaterial	#16	missing	missing	-	-
+three#Shape	three/webgpu#Shape	#9	missing	experimental	Point2 contours and holes	blood
+three#ShapeGeometry	three/webgpu#ShapeGeometry	#9	missing	experimental	shape_geometry (polygon with holes)	procedural
+three#ShapePath	three/webgpu#ShapePath	#9	missing	missing	-	-
+three#ShapeUtils	three/webgpu#ShapeUtils	#9	missing	missing	-	-
+three#ShortType	three/webgpu#ShortType	#11	missing	missing	-	-
+three#Skeleton	three/webgpu#Skeleton	#21	missing	missing	-	-
+three#SkeletonHelper	three/webgpu#SkeletonHelper	#31	missing	missing	-	-
+three#SkinnedMesh	three/webgpu#SkinnedMesh	#21	missing	missing	-	-
+three#Source	three/webgpu#Source	#11	missing	missing	-	-
+three#Sphere	three/webgpu#Sphere	#4	missing	missing	-	-
+three#SphereGeometry	three/webgpu#SphereGeometry	#9	partial	experimental	sphere_geometry (full sphere)	procedural
+three#Spherical	three/webgpu#Spherical	#4	missing	missing	-	-
+three#SphericalHarmonics3	three/webgpu#SphericalHarmonics3	#15	missing	missing	-	-
+three#SplineCurve	three/webgpu#SplineCurve	#9	missing	experimental	Path2.spline_to with uniform interpolation	blood
+three#SpotLight	three/webgpu#SpotLight	#15	missing	missing	-	-
+three#SpotLightHelper	three/webgpu#SpotLightHelper	#31	missing	missing	-	-
+three#Sprite	three/webgpu#Sprite	#9	missing	experimental	Solid camera-facing Drawing marks	drawing
+three#SpriteMaterial	three/webgpu#SpriteMaterial	#16	missing	missing	-	-
+three#SrcAlphaFactor	three/webgpu#SrcAlphaFactor	#14	missing	missing	-	-
+three#SrcAlphaSaturateFactor	three/webgpu#SrcAlphaSaturateFactor	#14	missing	missing	-	-
+three#SrcColorFactor	three/webgpu#SrcColorFactor	#14	missing	missing	-	-
+three#StaticCopyUsage	three/webgpu#StaticCopyUsage	#8	missing	missing	-	-
+three#StaticDrawUsage	three/webgpu#StaticDrawUsage	#8	missing	missing	-	-
+three#StaticReadUsage	three/webgpu#StaticReadUsage	#8	missing	missing	-	-
+three#StereoCamera	three/webgpu#StereoCamera	#4	missing	experimental	stereo_views (matrices only)	math
+three#StreamCopyUsage	three/webgpu#StreamCopyUsage	#8	missing	missing	-	-
+three#StreamDrawUsage	three/webgpu#StreamDrawUsage	#8	missing	missing	-	-
+three#StreamReadUsage	three/webgpu#StreamReadUsage	#8	missing	missing	-	-
+three#StringKeyframeTrack	three/webgpu#StringKeyframeTrack	#20	missing	missing	-	-
+three#SubtractEquation	three/webgpu#SubtractEquation	#14	missing	missing	-	-
+three#SubtractiveBlending	three/webgpu#SubtractiveBlending	#14	missing	missing	-	-
+three#TOUCH	three/webgpu#TOUCH	#12	missing	missing	-	-
+three#TangentSpaceNormalMap	three/webgpu#TangentSpaceNormalMap	#14	missing	missing	-	-
+three#TetrahedronGeometry	three/webgpu#TetrahedronGeometry	#9	missing	experimental	platonic_geometry	blood
+three#Texture	three/webgpu#Texture	#11	missing	experimental	Texture, acquireTexture and texture_package	textures
+three#TextureLoader	three/webgpu#TextureLoader	#28	missing	missing	-	-
+three#TextureSource	three/webgpu#TextureSource	#11	missing	missing	-	-
+three#TextureUtils	three/webgpu#TextureUtils	#11	missing	missing	-	-
+three#Timer	three/webgpu#Timer	#6	missing	experimental	Fixed simulation ticks, pause, resume and replay	interactive
+three#TimestampQuery	three/webgpu#TimestampQuery	#14	missing	missing	-	-
+three#TorusGeometry	three/webgpu#TorusGeometry	#9	missing	experimental	torus_geometry (full sweep)	procedural
+three#TorusKnotGeometry	three/webgpu#TorusKnotGeometry	#9	missing	experimental	torus_knot_geometry with closed frames	blood
+three#Triangle	three/webgpu#Triangle	#4	missing	missing	-	-
+three#TriangleFanDrawMode	three/webgpu#TriangleFanDrawMode	#14	missing	missing	-	-
+three#TriangleStripDrawMode	three/webgpu#TriangleStripDrawMode	#14	missing	missing	-	-
+three#TrianglesDrawMode	three/webgpu#TrianglesDrawMode	#14	missing	missing	-	-
+three#TubeGeometry	three/webgpu#TubeGeometry	#9	missing	experimental	tube_geometry along an open path	blood
+three#UVMapping	three/webgpu#UVMapping	#11	missing	experimental	TextureMap.uv, uvMatrix	mapping
+three#Uint16BufferAttribute	three/webgpu#Uint16BufferAttribute	#8	missing	experimental	VertexBuffer u16	geometry
+three#Uint32BufferAttribute	three/webgpu#Uint32BufferAttribute	#8	missing	experimental	VertexBuffer u32	geometry
+three#Uint8BufferAttribute	three/webgpu#Uint8BufferAttribute	#8	missing	experimental	VertexBuffer u8	geometry
+three#Uint8ClampedBufferAttribute	three/webgpu#Uint8ClampedBufferAttribute	#8	missing	missing	-	-
+three#Uniform	three/webgpu#Uniform	#18	missing	missing	-	-
+three#UniformsGroup	three/webgpu#UniformsGroup	#18	missing	missing	-	-
+three#UniformsLib		#18	missing	missing	-	-
+three#UniformsUtils		#18	missing	missing	-	-
+three#UnsignedByteType	three/webgpu#UnsignedByteType	#11	missing	experimental	Texture rgba8, rgb8, rg8 and r8	textures
+three#UnsignedInt101111Type	three/webgpu#UnsignedInt101111Type	#11	missing	missing	-	-
+three#UnsignedInt248Type	three/webgpu#UnsignedInt248Type	#11	missing	missing	-	-
+three#UnsignedInt5999Type	three/webgpu#UnsignedInt5999Type	#11	missing	missing	-	-
+three#UnsignedIntType	three/webgpu#UnsignedIntType	#11	missing	missing	-	-
+three#UnsignedShort4444Type	three/webgpu#UnsignedShort4444Type	#11	missing	missing	-	-
+three#UnsignedShort5551Type	three/webgpu#UnsignedShort5551Type	#11	missing	missing	-	-
+three#UnsignedShortType	three/webgpu#UnsignedShortType	#11	missing	missing	-	-
+three#VSMShadowMap	three/webgpu#VSMShadowMap	#15	missing	missing	-	-
+three#Vector2	three/webgpu#Vector2	#4	missing	missing	-	-
+three#Vector3	three/webgpu#Vector3	#4	partial	partial	math.Vec3 in Node and Camera	scene
+three#Vector4	three/webgpu#Vector4	#4	missing	missing	-	-
+three#VectorKeyframeTrack	three/webgpu#VectorKeyframeTrack	#20	missing	missing	-	-
+three#VideoFrameTexture	three/webgpu#VideoFrameTexture	#11	missing	missing	-	-
+three#VideoTexture	three/webgpu#VideoTexture	#11	missing	experimental	acquireTexture.refresh (video)	textures
+three#WebGL3DRenderTarget	three/webgpu#WebGL3DRenderTarget	#14	missing	missing	-	-
+three#WebGLArrayRenderTarget	three/webgpu#WebGLArrayRenderTarget	#14	missing	missing	-	-
+three#WebGLCoordinateSystem	three/webgpu#WebGLCoordinateSystem	#14	missing	missing	-	-
+three#WebGLCubeRenderTarget		#14	missing	experimental	makeRenderTarget with cube faces and mip levels	targets
+three#WebGLRenderTarget	three/webgpu#WebGLRenderTarget	#14	missing	experimental	makeRenderTarget (RGBA8 and sampleable depth)	targets
+three#WebGLRenderer		#7	partial	partial	makeRenderer color and ID passes + recovery	resources
+three#WebGLUtils		#31	missing	missing	-	-
+three#WebGPUCoordinateSystem	three/webgpu#WebGPUCoordinateSystem	#14	missing	missing	-	-
+three#WebXRController	three/webgpu#WebXRController	#25	missing	missing	-	-
+three#WireframeGeometry	three/webgpu#WireframeGeometry	#9	missing	experimental	wireframe from triangle indices	drawing
+three#WrapAroundEnding	three/webgpu#WrapAroundEnding	#20	missing	missing	-	-
+three#ZeroCurvatureEnding	three/webgpu#ZeroCurvatureEnding	#20	missing	missing	-	-
+three#ZeroFactor	three/webgpu#ZeroFactor	#14	missing	missing	-	-
+three#ZeroSlopeEnding	three/webgpu#ZeroSlopeEnding	#20	missing	missing	-	-
+three#ZeroStencilOp	three/webgpu#ZeroStencilOp	#14	missing	missing	-	-
+three#createCanvasElement	three/webgpu#createCanvasElement	#6	missing	missing	-	-
+three#error	three/webgpu#error	#31	missing	missing	-	-
+three#getConsoleFunction	three/webgpu#getConsoleFunction	#31	missing	missing	-	-
+three#log	three/webgpu#log	#31	missing	missing	-	-
+three#setConsoleFunction	three/webgpu#setConsoleFunction	#31	missing	missing	-	-
+three#warn	three/webgpu#warn	#31	missing	missing	-	-
+three#warnOnce	three/webgpu#warnOnce	#31	missing	missing	-	-
+three/webgpu#AONode		#24	missing	missing	-	-
+three/webgpu#AmbientLightNode		#24	missing	missing	-	-
+three/webgpu#AnalyticLightNode		#24	missing	missing	-	-
+three/webgpu#ArrayElementNode		#24	missing	missing	-	-
+three/webgpu#ArrayNode		#24	missing	missing	-	-
+three/webgpu#AssignNode		#24	missing	missing	-	-
+three/webgpu#AtomicFunctionNode		#24	missing	missing	-	-
+three/webgpu#AttributeNode		#24	missing	missing	-	-
+three/webgpu#Backend		#23	missing	missing	-	-
+three/webgpu#BarrierNode		#24	missing	missing	-	-
+three/webgpu#BasicEnvironmentNode		#24	missing	missing	-	-
+three/webgpu#BasicLightMapNode		#24	missing	missing	-	-
+three/webgpu#BasicNodeLibrary		#24	missing	missing	-	-
+three/webgpu#BitcastNode		#24	missing	missing	-	-
+three/webgpu#BitcountNode		#24	missing	missing	-	-
+three/webgpu#BlendMode		#23	missing	missing	-	-
+three/webgpu#BufferAttributeNode		#24	missing	missing	-	-
+three/webgpu#BufferNode		#24	missing	missing	-	-
+three/webgpu#BuiltinNode		#24	missing	missing	-	-
+three/webgpu#BumpMapNode		#24	missing	missing	-	-
+three/webgpu#BundleGroup		#23	missing	missing	-	-
+three/webgpu#BypassNode		#24	missing	missing	-	-
+three/webgpu#CanvasTarget		#23	missing	missing	-	-
+three/webgpu#ClippingGroup		#23	missing	missing	-	-
+three/webgpu#ClippingNode		#24	missing	missing	-	-
+three/webgpu#CodeNode		#24	missing	missing	-	-
+three/webgpu#ColorSpaceNode		#24	missing	missing	-	-
+three/webgpu#ComputeBuiltinNode		#24	missing	missing	-	-
+three/webgpu#ComputeNode		#24	missing	missing	-	-
+three/webgpu#ConditionalNode		#24	missing	missing	-	-
+three/webgpu#ConstNode		#24	missing	missing	-	-
+three/webgpu#ContextNode		#24	missing	missing	-	-
+three/webgpu#ConvertNode		#24	missing	missing	-	-
+three/webgpu#CubeMapNode		#24	missing	missing	-	-
+three/webgpu#CubeRenderTarget		#23	missing	missing	-	-
+three/webgpu#CubeTextureNode		#24	missing	missing	-	-
+three/webgpu#DebugNode		#24	missing	missing	-	-
+three/webgpu#DeferredNode		#24	missing	missing	-	-
+three/webgpu#DirectRenderPipeline		#23	missing	missing	-	-
+three/webgpu#DirectionalLightNode		#24	missing	missing	-	-
+three/webgpu#EnvironmentNode		#24	missing	missing	-	-
+three/webgpu#EventNode		#24	missing	missing	-	-
+three/webgpu#ExpressionNode		#24	missing	missing	-	-
+three/webgpu#FlipNode		#24	missing	missing	-	-
+three/webgpu#FrontFacingNode		#24	missing	missing	-	-
+three/webgpu#FunctionCallNode		#24	missing	missing	-	-
+three/webgpu#FunctionNode		#24	missing	missing	-	-
+three/webgpu#FunctionOverloadingNode		#24	missing	missing	-	-
+three/webgpu#GLSLNodeBuilder		#24	missing	missing	-	-
+three/webgpu#GLSLNodeParser		#24	missing	missing	-	-
+three/webgpu#GPUTimer		#23	missing	missing	-	-
+three/webgpu#HemisphereLightNode		#24	missing	missing	-	-
+three/webgpu#IESSpotLight		#23	missing	missing	-	-
+three/webgpu#IESSpotLightNode		#24	missing	missing	-	-
+three/webgpu#IndexNode		#24	missing	missing	-	-
+three/webgpu#IndirectStorageBufferAttribute		#24	missing	missing	-	-
+three/webgpu#InputNode		#24	missing	missing	-	-
+three/webgpu#InspectorBase		#23	missing	missing	-	-
+three/webgpu#InspectorNode		#24	missing	missing	-	-
+three/webgpu#IrradianceNode		#24	missing	missing	-	-
+three/webgpu#IsolateNode		#24	missing	missing	-	-
+three/webgpu#JoinNode		#24	missing	missing	-	-
+three/webgpu#LightProbeNode		#24	missing	missing	-	-
+three/webgpu#Lighting		#23	missing	missing	-	-
+three/webgpu#LightingContextNode		#24	missing	missing	-	-
+three/webgpu#LightingModel		#23	missing	missing	-	-
+three/webgpu#LightingNode		#24	missing	missing	-	-
+three/webgpu#LightsNode		#24	missing	missing	-	-
+three/webgpu#Line2NodeMaterial		#24	missing	missing	-	-
+three/webgpu#LineBasicNodeMaterial		#24	missing	missing	-	-
+three/webgpu#LineDashedNodeMaterial		#24	missing	missing	-	-
+three/webgpu#LoopNode		#24	missing	missing	-	-
+three/webgpu#MRTNode		#24	missing	missing	-	-
+three/webgpu#MaterialNode		#24	missing	missing	-	-
+three/webgpu#MaterialReferenceNode		#24	missing	missing	-	-
+three/webgpu#MathNode		#24	missing	missing	-	-
+three/webgpu#MaxMipLevelNode		#24	missing	missing	-	-
+three/webgpu#MemberNode		#24	missing	missing	-	-
+three/webgpu#MeshBasicNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshLambertNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshMatcapNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshNormalNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshPhongNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshPhysicalNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshSSSNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshStandardNodeMaterial		#24	missing	missing	-	-
+three/webgpu#MeshToonNodeMaterial		#24	missing	missing	-	-
+three/webgpu#ModelNode		#24	missing	missing	-	-
+three/webgpu#Node		#24	missing	missing	-	-
+three/webgpu#NodeAccess		#24	missing	missing	-	-
+three/webgpu#NodeAttribute		#24	missing	missing	-	-
+three/webgpu#NodeBuilder		#24	missing	missing	-	-
+three/webgpu#NodeCache		#24	missing	missing	-	-
+three/webgpu#NodeCode		#24	missing	missing	-	-
+three/webgpu#NodeError		#24	missing	missing	-	-
+three/webgpu#NodeFrame		#24	missing	missing	-	-
+three/webgpu#NodeFunctionInput		#24	missing	missing	-	-
+three/webgpu#NodeLoader		#24	missing	missing	-	-
+three/webgpu#NodeMaterial		#24	missing	missing	-	-
+three/webgpu#NodeMaterialInstance		#24	missing	missing	-	-
+three/webgpu#NodeMaterialLoader		#24	missing	missing	-	-
+three/webgpu#NodeMaterialObserver		#24	missing	missing	-	-
+three/webgpu#NodeObjectLoader		#24	missing	missing	-	-
+three/webgpu#NodeShaderStage		#24	missing	missing	-	-
+three/webgpu#NodeType		#24	missing	missing	-	-
+three/webgpu#NodeUniform		#24	missing	missing	-	-
+three/webgpu#NodeUpdateType		#24	missing	missing	-	-
+three/webgpu#NodeUtils		#24	missing	missing	-	-
+three/webgpu#NodeVar		#24	missing	missing	-	-
+three/webgpu#NodeVarying		#24	missing	missing	-	-
+three/webgpu#NormalMapNode		#24	missing	missing	-	-
+three/webgpu#Object3DNode		#24	missing	missing	-	-
+three/webgpu#OperatorNode		#24	missing	missing	-	-
+three/webgpu#OutputStructNode		#24	missing	missing	-	-
+three/webgpu#OverrideContextNode		#24	missing	missing	-	-
+three/webgpu#PMREMGenerator		#23	missing	missing	-	-
+three/webgpu#PMREMNode		#24	missing	missing	-	-
+three/webgpu#PackFloatNode		#24	missing	missing	-	-
+three/webgpu#Packed4x8IntegerNode		#24	missing	missing	-	-
+three/webgpu#ParameterNode		#24	missing	missing	-	-
+three/webgpu#PassNode		#24	missing	missing	-	-
+three/webgpu#PhongLightingModel		#23	missing	missing	-	-
+three/webgpu#PhysicalLightingModel		#23	missing	missing	-	-
+three/webgpu#PointLightNode		#24	missing	missing	-	-
+three/webgpu#PointShadowNode		#24	missing	missing	-	-
+three/webgpu#PointUVNode		#24	missing	missing	-	-
+three/webgpu#PointsNodeMaterial		#24	missing	missing	-	-
+three/webgpu#PostProcessing		#23	missing	missing	-	-
+three/webgpu#ProjectorLight		#23	missing	missing	-	-
+three/webgpu#ProjectorLightNode		#24	missing	missing	-	-
+three/webgpu#PropertyNode		#24	missing	missing	-	-
+three/webgpu#QuadMesh		#23	missing	missing	-	-
+three/webgpu#RTTNode		#24	missing	missing	-	-
+three/webgpu#RangeNode		#24	missing	missing	-	-
+three/webgpu#ReadbackBuffer		#23	missing	missing	-	-
+three/webgpu#RectAreaLightNode		#24	missing	missing	-	-
+three/webgpu#ReferenceAttributeNode		#24	missing	missing	-	-
+three/webgpu#ReferenceBaseNode		#24	missing	missing	-	-
+three/webgpu#ReferenceNode		#24	missing	missing	-	-
+three/webgpu#ReflectorNode		#24	missing	missing	-	-
+three/webgpu#RenderOutputNode		#24	missing	missing	-	-
+three/webgpu#RenderPipeline		#23	missing	missing	-	-
+three/webgpu#Renderer		#23	missing	missing	-	-
+three/webgpu#RendererReferenceNode		#24	missing	missing	-	-
+three/webgpu#RendererUtils		#23	missing	missing	-	-
+three/webgpu#RotateNode		#24	missing	missing	-	-
+three/webgpu#SampleNode		#24	missing	missing	-	-
+three/webgpu#SetNode		#24	missing	missing	-	-
+three/webgpu#ShadowBaseNode		#24	missing	missing	-	-
+three/webgpu#ShadowNode		#24	missing	missing	-	-
+three/webgpu#ShadowNodeMaterial		#24	missing	missing	-	-
+three/webgpu#SplitNode		#24	missing	missing	-	-
+three/webgpu#SpotLightNode		#24	missing	missing	-	-
+three/webgpu#SpriteNodeMaterial		#24	missing	missing	-	-
+three/webgpu#StackNode		#24	missing	missing	-	-
+three/webgpu#StackTrace		#23	missing	missing	-	-
+three/webgpu#StandardDrawingPipeline		#23	missing	missing	-	-
+three/webgpu#StandardNodeLibrary		#24	missing	missing	-	-
+three/webgpu#Storage3DTexture		#24	missing	missing	-	-
+three/webgpu#StorageArrayTexture		#24	missing	missing	-	-
+three/webgpu#StorageBufferAttribute		#24	missing	missing	-	-
+three/webgpu#StorageBufferNode		#24	missing	missing	-	-
+three/webgpu#StorageInstancedBufferAttribute		#24	missing	missing	-	-
+three/webgpu#StorageStructNode		#24	missing	missing	-	-
+three/webgpu#StorageTexture		#24	missing	missing	-	-
+three/webgpu#StorageTexture3DNode		#24	missing	missing	-	-
+three/webgpu#StorageTextureNode		#24	missing	missing	-	-
+three/webgpu#StructNode		#24	missing	missing	-	-
+three/webgpu#StructTypeNode		#24	missing	missing	-	-
+three/webgpu#SubBuildNode		#24	missing	missing	-	-
+three/webgpu#SubgroupFunctionNode		#24	missing	missing	-	-
+three/webgpu#TSL		#24	missing	missing	-	-
+three/webgpu#TempNode		#24	missing	missing	-	-
+three/webgpu#Texture3DNode		#24	missing	missing	-	-
+three/webgpu#TextureNode		#24	missing	missing	-	-
+three/webgpu#TextureSizeNode		#24	missing	missing	-	-
+three/webgpu#ToneMappingNode		#24	missing	missing	-	-
+three/webgpu#ToonOutlinePassNode		#24	missing	missing	-	-
+three/webgpu#UniformArrayNode		#24	missing	missing	-	-
+three/webgpu#UniformGroupNode		#24	missing	missing	-	-
+three/webgpu#UniformNode		#24	missing	missing	-	-
+three/webgpu#UnpackFloatNode		#24	missing	missing	-	-
+three/webgpu#UserDataNode		#24	missing	missing	-	-
+three/webgpu#VarNode		#24	missing	missing	-	-
+three/webgpu#VaryingNode		#24	missing	missing	-	-
+three/webgpu#VelocityNode		#24	missing	missing	-	-
+three/webgpu#VertexColorNode		#24	missing	missing	-	-
+three/webgpu#ViewportDepthNode		#24	missing	missing	-	-
+three/webgpu#ViewportDepthTextureNode		#24	missing	missing	-	-
+three/webgpu#ViewportSharedTextureNode		#24	missing	missing	-	-
+three/webgpu#ViewportTextureNode		#24	missing	missing	-	-
+three/webgpu#VolumeNodeMaterial		#24	missing	missing	-	-
+three/webgpu#WGSLNodeBuilder		#24	missing	missing	-	-
+three/webgpu#WebGLBackend		#23	missing	missing	-	-
+three/webgpu#WebGLCapabilities		#23	missing	missing	-	-
+three/webgpu#WebGPUBackend		#23	missing	missing	-	-
+three/webgpu#WebGPURenderer		#23	missing	missing	-	-
+three/webgpu#WorkgroupInfoNode		#24	missing	missing	-	-
+three/webgpu#defaultBuildStages		#24	missing	missing	-	-
+three/webgpu#defaultShaderStages		#24	missing	missing	-	-
+three/webgpu#shaderStages		#24	missing	missing	-	-
+three/webgpu#vectorComponents		#24	missing	missing	-	-
+three/tsl#BRDF_EON		#24	missing	missing	-	-
+three/tsl#BRDF_GGX		#24	missing	missing	-	-
+three/tsl#BRDF_Lambert		#24	missing	missing	-	-
+three/tsl#BRDF_Sheen		#24	missing	missing	-	-
+three/tsl#BasicPointShadowFilter		#24	missing	missing	-	-
+three/tsl#BasicShadowFilter		#24	missing	missing	-	-
+three/tsl#Break		#24	missing	missing	-	-
+three/tsl#Const		#24	missing	missing	-	-
+three/tsl#Continue		#24	missing	missing	-	-
+three/tsl#DFGLUT		#24	missing	missing	-	-
+three/tsl#D_GGX		#24	missing	missing	-	-
+three/tsl#D_GGX_Anisotropic		#24	missing	missing	-	-
+three/tsl#Discard		#24	missing	missing	-	-
+three/tsl#EON_DirectionalAlbedo		#24	missing	missing	-	-
+three/tsl#EPSILON		#24	missing	missing	-	-
+three/tsl#EnvironmentBRDF		#24	missing	missing	-	-
+three/tsl#EnvironmentBRDF_MultiScattering		#24	missing	missing	-	-
+three/tsl#F_Schlick		#24	missing	missing	-	-
+three/tsl#Fn		#24	missing	missing	-	-
+three/tsl#HALF_PI		#24	missing	missing	-	-
+three/tsl#INFINITY		#24	missing	missing	-	-
+three/tsl#If		#24	missing	missing	-	-
+three/tsl#LTC_Evaluate		#24	missing	missing	-	-
+three/tsl#LTC_Evaluate_Volume		#24	missing	missing	-	-
+three/tsl#LTC_Uv		#24	missing	missing	-	-
+three/tsl#Loop		#24	missing	missing	-	-
+three/tsl#NodeAccess		#24	missing	missing	-	-
+three/tsl#NodeShaderStage		#24	missing	missing	-	-
+three/tsl#NodeType		#24	missing	missing	-	-
+three/tsl#NodeUpdateType		#24	missing	missing	-	-
+three/tsl#OnAfterObjectUpdate		#24	missing	missing	-	-
+three/tsl#OnAfterRenderPipeline		#24	missing	missing	-	-
+three/tsl#OnBeforeFrameUpdate		#24	missing	missing	-	-
+three/tsl#OnBeforeMaterialUpdate		#24	missing	missing	-	-
+three/tsl#OnBeforeObjectUpdate		#24	missing	missing	-	-
+three/tsl#OnBeforeRenderPipeline		#24	missing	missing	-	-
+three/tsl#OnFrameUpdate		#24	missing	missing	-	-
+three/tsl#OnMaterialUpdate		#24	missing	missing	-	-
+three/tsl#OnObjectUpdate		#24	missing	missing	-	-
+three/tsl#PCFShadowFilter		#24	missing	missing	-	-
+three/tsl#PI		#24	missing	missing	-	-
+three/tsl#PI2		#24	missing	missing	-	-
+three/tsl#PointShadowFilter		#24	missing	missing	-	-
+three/tsl#Return		#24	missing	missing	-	-
+three/tsl#Schlick_to_F0		#24	missing	missing	-	-
+three/tsl#ShaderNode		#24	missing	missing	-	-
+three/tsl#Stack		#24	missing	missing	-	-
+three/tsl#Switch		#24	missing	missing	-	-
+three/tsl#TBNViewMatrix		#24	missing	missing	-	-
+three/tsl#TWO_PI		#24	missing	missing	-	-
+three/tsl#VSMShadowFilter		#24	missing	missing	-	-
+three/tsl#V_GGX_SmithCorrelated		#24	missing	missing	-	-
+three/tsl#V_GGX_SmithCorrelated_Anisotropic		#24	missing	missing	-	-
+three/tsl#Var		#24	missing	missing	-	-
+three/tsl#abs		#24	missing	missing	-	-
+three/tsl#acesFilmicToneMapping		#24	missing	missing	-	-
+three/tsl#acos		#24	missing	missing	-	-
+three/tsl#acosh		#24	missing	missing	-	-
+three/tsl#add		#24	missing	missing	-	-
+three/tsl#addMethodChaining		#24	missing	missing	-	-
+three/tsl#addNodeElement		#24	missing	missing	-	-
+three/tsl#agxToneMapping		#24	missing	missing	-	-
+three/tsl#all		#24	missing	missing	-	-
+three/tsl#alphaT		#24	missing	missing	-	-
+three/tsl#ambientOcclusion		#24	missing	missing	-	-
+three/tsl#and		#24	missing	missing	-	-
+three/tsl#anisotropy		#24	missing	missing	-	-
+three/tsl#anisotropyB		#24	missing	missing	-	-
+three/tsl#anisotropyT		#24	missing	missing	-	-
+three/tsl#any		#24	missing	missing	-	-
+three/tsl#array		#24	missing	missing	-	-
+three/tsl#asin		#24	missing	missing	-	-
+three/tsl#asinh		#24	missing	missing	-	-
+three/tsl#assign		#24	missing	missing	-	-
+three/tsl#atan		#24	missing	missing	-	-
+three/tsl#atanh		#24	missing	missing	-	-
+three/tsl#atomicAdd		#24	missing	missing	-	-
+three/tsl#atomicAnd		#24	missing	missing	-	-
+three/tsl#atomicExchange		#24	missing	missing	-	-
+three/tsl#atomicFunc		#24	missing	missing	-	-
+three/tsl#atomicLoad		#24	missing	missing	-	-
+three/tsl#atomicMax		#24	missing	missing	-	-
+three/tsl#atomicMin		#24	missing	missing	-	-
+three/tsl#atomicOr		#24	missing	missing	-	-
+three/tsl#atomicStore		#24	missing	missing	-	-
+three/tsl#atomicSub		#24	missing	missing	-	-
+three/tsl#atomicXor		#24	missing	missing	-	-
+three/tsl#attenuationColor		#24	missing	missing	-	-
+three/tsl#attenuationDistance		#24	missing	missing	-	-
+three/tsl#attribute		#24	missing	missing	-	-
+three/tsl#attributeArray		#24	missing	missing	-	-
+three/tsl#backgroundBlurriness		#24	missing	missing	-	-
+three/tsl#backgroundIntensity		#24	missing	missing	-	-
+three/tsl#backgroundRotation		#24	missing	missing	-	-
+three/tsl#batch		#24	missing	missing	-	-
+three/tsl#batchColor		#24	missing	missing	-	-
+three/tsl#batchIndirectIndex		#24	missing	missing	-	-
+three/tsl#bentNormalView		#24	missing	missing	-	-
+three/tsl#billboarding		#24	missing	missing	-	-
+three/tsl#bitAnd		#24	missing	missing	-	-
+three/tsl#bitNot		#24	missing	missing	-	-
+three/tsl#bitOr		#24	missing	missing	-	-
+three/tsl#bitXor		#24	missing	missing	-	-
+three/tsl#bitangentGeometry		#24	missing	missing	-	-
+three/tsl#bitangentLocal		#24	missing	missing	-	-
+three/tsl#bitangentView		#24	missing	missing	-	-
+three/tsl#bitangentViewFrame		#24	missing	missing	-	-
+three/tsl#bitangentWorld		#24	missing	missing	-	-
+three/tsl#bitcast		#24	missing	missing	-	-
+three/tsl#blendBurn		#24	missing	missing	-	-
+three/tsl#blendColor		#24	missing	missing	-	-
+three/tsl#blendDodge		#24	missing	missing	-	-
+three/tsl#blendOverlay		#24	missing	missing	-	-
+three/tsl#blendScreen		#24	missing	missing	-	-
+three/tsl#bool		#24	missing	missing	-	-
+three/tsl#buffer		#24	missing	missing	-	-
+three/tsl#bufferAttribute		#24	missing	missing	-	-
+three/tsl#builtin		#24	missing	missing	-	-
+three/tsl#builtinAOContext		#24	missing	missing	-	-
+three/tsl#builtinIndirectDiffuseContext		#24	missing	missing	-	-
+three/tsl#builtinIndirectSpecularContext		#24	missing	missing	-	-
+three/tsl#builtinShadowContext		#24	missing	missing	-	-
+three/tsl#bumpMap		#24	missing	missing	-	-
+three/tsl#bvec2		#24	missing	missing	-	-
+three/tsl#bvec3		#24	missing	missing	-	-
+three/tsl#bvec4		#24	missing	missing	-	-
+three/tsl#bypass		#24	missing	missing	-	-
+three/tsl#cache		#24	missing	missing	-	-
+three/tsl#call		#24	missing	missing	-	-
+three/tsl#cameraFar		#24	missing	missing	-	-
+three/tsl#cameraIndex		#24	missing	missing	-	-
+three/tsl#cameraNear		#24	missing	missing	-	-
+three/tsl#cameraNormalMatrix		#24	missing	missing	-	-
+three/tsl#cameraPosition		#24	missing	missing	-	-
+three/tsl#cameraProjectionMatrix		#24	missing	missing	-	-
+three/tsl#cameraProjectionMatrixInverse		#24	missing	missing	-	-
+three/tsl#cameraViewMatrix		#24	missing	missing	-	-
+three/tsl#cameraViewport		#24	missing	missing	-	-
+three/tsl#cameraWorldMatrix		#24	missing	missing	-	-
+three/tsl#cbrt		#24	missing	missing	-	-
+three/tsl#cdl		#24	missing	missing	-	-
+three/tsl#ceil		#24	missing	missing	-	-
+three/tsl#checker		#24	missing	missing	-	-
+three/tsl#cineonToneMapping		#24	missing	missing	-	-
+three/tsl#clamp		#24	missing	missing	-	-
+three/tsl#clearcoat		#24	missing	missing	-	-
+three/tsl#clearcoatNormalView		#24	missing	missing	-	-
+three/tsl#clearcoatRoughness		#24	missing	missing	-	-
+three/tsl#clipSpace		#24	missing	missing	-	-
+three/tsl#clipping		#24	missing	missing	-	-
+three/tsl#clippingAlpha		#24	missing	missing	-	-
+three/tsl#code		#24	missing	missing	-	-
+three/tsl#color		#24	missing	missing	-	-
+three/tsl#colorSpaceToWorking		#24	missing	missing	-	-
+three/tsl#colorToDirection		#24	missing	missing	-	-
+three/tsl#compute		#24	missing	missing	-	-
+three/tsl#computeKernel		#24	missing	missing	-	-
+three/tsl#computeSkinning		#24	missing	missing	-	-
+three/tsl#context		#24	missing	missing	-	-
+three/tsl#convert		#24	missing	missing	-	-
+three/tsl#convertColorSpace		#24	missing	missing	-	-
+three/tsl#convertToTexture		#24	missing	missing	-	-
+three/tsl#cos		#24	missing	missing	-	-
+three/tsl#cosh		#24	missing	missing	-	-
+three/tsl#countLeadingZeros		#24	missing	missing	-	-
+three/tsl#countOneBits		#24	missing	missing	-	-
+three/tsl#countTrailingZeros		#24	missing	missing	-	-
+three/tsl#cross		#24	missing	missing	-	-
+three/tsl#cubeTexture		#24	missing	missing	-	-
+three/tsl#cubeTextureBase		#24	missing	missing	-	-
+three/tsl#dFdx		#24	missing	missing	-	-
+three/tsl#dFdy		#24	missing	missing	-	-
+three/tsl#dashSize		#24	missing	missing	-	-
+three/tsl#debug		#24	missing	missing	-	-
+three/tsl#decrement		#24	missing	missing	-	-
+three/tsl#decrementBefore		#24	missing	missing	-	-
+three/tsl#defaultBuildStages		#24	missing	missing	-	-
+three/tsl#defaultShaderStages		#24	missing	missing	-	-
+three/tsl#defined		#24	missing	missing	-	-
+three/tsl#degrees		#24	missing	missing	-	-
+three/tsl#deltaTime		#24	missing	missing	-	-
+three/tsl#densityFogFactor		#24	missing	missing	-	-
+three/tsl#depth		#24	missing	missing	-	-
+three/tsl#depthPass		#24	missing	missing	-	-
+three/tsl#depthToViewZ		#24	missing	missing	-	-
+three/tsl#determinant		#24	missing	missing	-	-
+three/tsl#difference		#24	missing	missing	-	-
+three/tsl#diffuseColor		#24	missing	missing	-	-
+three/tsl#diffuseContribution		#24	missing	missing	-	-
+three/tsl#diffuseRoughness		#24	missing	missing	-	-
+three/tsl#directPointLight		#24	missing	missing	-	-
+three/tsl#directionToColor		#24	missing	missing	-	-
+three/tsl#directionToFaceDirection		#24	missing	missing	-	-
+three/tsl#dispersion		#24	missing	missing	-	-
+three/tsl#distance		#24	missing	missing	-	-
+three/tsl#dither		#24	missing	missing	-	-
+three/tsl#div		#24	missing	missing	-	-
+three/tsl#dot		#24	missing	missing	-	-
+three/tsl#dot4I8Packed		#24	missing	missing	-	-
+three/tsl#dot4U8Packed		#24	missing	missing	-	-
+three/tsl#drawIndex		#24	missing	missing	-	-
+three/tsl#dynamicBufferAttribute		#24	missing	missing	-	-
+three/tsl#element		#24	missing	missing	-	-
+three/tsl#emissive		#24	missing	missing	-	-
+three/tsl#equal		#24	missing	missing	-	-
+three/tsl#equirectDirection		#24	missing	missing	-	-
+three/tsl#equirectUV		#24	missing	missing	-	-
+three/tsl#exp		#24	missing	missing	-	-
+three/tsl#exp2		#24	missing	missing	-	-
+three/tsl#exponentialHeightFogFactor		#24	missing	missing	-	-
+three/tsl#expression		#24	missing	missing	-	-
+three/tsl#faceDirection		#24	missing	missing	-	-
+three/tsl#faceForward		#24	missing	missing	-	-
+three/tsl#faceforward		#24	missing	missing	-	-
+three/tsl#float		#24	missing	missing	-	-
+three/tsl#floatBitsToInt		#24	missing	missing	-	-
+three/tsl#floatBitsToUint		#24	missing	missing	-	-
+three/tsl#floor		#24	missing	missing	-	-
+three/tsl#fog		#24	missing	missing	-	-
+three/tsl#fract		#24	missing	missing	-	-
+three/tsl#frameGroup		#24	missing	missing	-	-
+three/tsl#frameId		#24	missing	missing	-	-
+three/tsl#frontFacing		#24	missing	missing	-	-
+three/tsl#fwidth		#24	missing	missing	-	-
+three/tsl#gain		#24	missing	missing	-	-
+three/tsl#gapSize		#24	missing	missing	-	-
+three/tsl#getConstNodeType		#24	missing	missing	-	-
+three/tsl#getCurrentStack		#24	missing	missing	-	-
+three/tsl#getDistanceAttenuation		#24	missing	missing	-	-
+three/tsl#getGeometryRoughness		#24	missing	missing	-	-
+three/tsl#getNormalFromDepth		#24	missing	missing	-	-
+three/tsl#getParallaxCorrectNormal		#24	missing	missing	-	-
+three/tsl#getRoughness		#24	missing	missing	-	-
+three/tsl#getScreenPosition		#24	missing	missing	-	-
+three/tsl#getScreenPositionAndDepth		#24	missing	missing	-	-
+three/tsl#getScreenPositionFromClip		#24	missing	missing	-	-
+three/tsl#getShIrradianceAt		#24	missing	missing	-	-
+three/tsl#getViewPosition		#24	missing	missing	-	-
+three/tsl#globalId		#24	missing	missing	-	-
+three/tsl#glsl		#24	missing	missing	-	-
+three/tsl#glslFn		#24	missing	missing	-	-
+three/tsl#grayscale		#24	missing	missing	-	-
+three/tsl#greaterThan		#24	missing	missing	-	-
+three/tsl#greaterThanEqual		#24	missing	missing	-	-
+three/tsl#hardwareClipping		#24	missing	missing	-	-
+three/tsl#hash		#24	missing	missing	-	-
+three/tsl#highpModelNormalViewMatrix		#24	missing	missing	-	-
+three/tsl#highpModelViewMatrix		#24	missing	missing	-	-
+three/tsl#hue		#24	missing	missing	-	-
+three/tsl#increment		#24	missing	missing	-	-
+three/tsl#incrementBefore		#24	missing	missing	-	-
+three/tsl#inspect		#24	missing	missing	-	-
+three/tsl#instance		#24	missing	missing	-	-
+three/tsl#instanceColor		#24	missing	missing	-	-
+three/tsl#instanceIndex		#24	missing	missing	-	-
+three/tsl#instancedArray		#24	missing	missing	-	-
+three/tsl#instancedBufferAttribute		#24	missing	missing	-	-
+three/tsl#instancedDynamicBufferAttribute		#24	missing	missing	-	-
+three/tsl#instancedMesh		#24	missing	missing	-	-
+three/tsl#int		#24	missing	missing	-	-
+three/tsl#intBitsToFloat		#24	missing	missing	-	-
+three/tsl#interleavedGradientNoise		#24	missing	missing	-	-
+three/tsl#inverse		#24	missing	missing	-	-
+three/tsl#inverseSqrt		#24	missing	missing	-	-
+three/tsl#inversesqrt		#24	missing	missing	-	-
+three/tsl#invocationLocalIndex		#24	missing	missing	-	-
+three/tsl#invocationSubgroupIndex		#24	missing	missing	-	-
+three/tsl#ior		#24	missing	missing	-	-
+three/tsl#iridescence		#24	missing	missing	-	-
+three/tsl#iridescenceIOR		#24	missing	missing	-	-
+three/tsl#iridescenceThickness		#24	missing	missing	-	-
+three/tsl#isBackgroundDepth		#24	missing	missing	-	-
+three/tsl#isDepthInFront		#24	missing	missing	-	-
+three/tsl#isolate		#24	missing	missing	-	-
+three/tsl#ivec2		#24	missing	missing	-	-
+three/tsl#ivec3		#24	missing	missing	-	-
+three/tsl#ivec4		#24	missing	missing	-	-
+three/tsl#js		#24	missing	missing	-	-
+three/tsl#label		#24	missing	missing	-	-
+three/tsl#length		#24	missing	missing	-	-
+three/tsl#lengthSq		#24	missing	missing	-	-
+three/tsl#lessThan		#24	missing	missing	-	-
+three/tsl#lessThanEqual		#24	missing	missing	-	-
+three/tsl#lightPosition		#24	missing	missing	-	-
+three/tsl#lightProjectionUV		#24	missing	missing	-	-
+three/tsl#lightShadowMatrix		#24	missing	missing	-	-
+three/tsl#lightTargetDirection		#24	missing	missing	-	-
+three/tsl#lightTargetPosition		#24	missing	missing	-	-
+three/tsl#lightViewPosition		#24	missing	missing	-	-
+three/tsl#lightingContext		#24	missing	missing	-	-
+three/tsl#lights		#24	missing	missing	-	-
+three/tsl#linearDepth		#24	missing	missing	-	-
+three/tsl#linearToneMapping		#24	missing	missing	-	-
+three/tsl#localId		#24	missing	missing	-	-
+three/tsl#lodDither		#24	missing	missing	-	-
+three/tsl#lodTransition		#24	missing	missing	-	-
+three/tsl#lodTransitionState		#24	missing	missing	-	-
+three/tsl#log		#24	missing	missing	-	-
+three/tsl#log2		#24	missing	missing	-	-
+three/tsl#logarithmicDepthToViewZ		#24	missing	missing	-	-
+three/tsl#luminance		#24	missing	missing	-	-
+three/tsl#mat2		#24	missing	missing	-	-
+three/tsl#mat3		#24	missing	missing	-	-
+three/tsl#mat4		#24	missing	missing	-	-
+three/tsl#matcapUV		#24	missing	missing	-	-
+three/tsl#materialAO		#24	missing	missing	-	-
+three/tsl#materialAlphaTest		#24	missing	missing	-	-
+three/tsl#materialAnisotropy		#24	missing	missing	-	-
+three/tsl#materialAnisotropyVector		#24	missing	missing	-	-
+three/tsl#materialAttenuationColor		#24	missing	missing	-	-
+three/tsl#materialAttenuationDistance		#24	missing	missing	-	-
+three/tsl#materialClearcoat		#24	missing	missing	-	-
+three/tsl#materialClearcoatNormal		#24	missing	missing	-	-
+three/tsl#materialClearcoatRoughness		#24	missing	missing	-	-
+three/tsl#materialColor		#24	missing	missing	-	-
+three/tsl#materialDiffuseRoughness		#24	missing	missing	-	-
+three/tsl#materialDispersion		#24	missing	missing	-	-
+three/tsl#materialEmissive		#24	missing	missing	-	-
+three/tsl#materialEnvIntensity		#24	missing	missing	-	-
+three/tsl#materialEnvRotation		#24	missing	missing	-	-
+three/tsl#materialIOR		#24	missing	missing	-	-
+three/tsl#materialIridescence		#24	missing	missing	-	-
+three/tsl#materialIridescenceIOR		#24	missing	missing	-	-
+three/tsl#materialIridescenceThickness		#24	missing	missing	-	-
+three/tsl#materialLightMap		#24	missing	missing	-	-
+three/tsl#materialLineDashOffset		#24	missing	missing	-	-
+three/tsl#materialLineDashSize		#24	missing	missing	-	-
+three/tsl#materialLineGapSize		#24	missing	missing	-	-
+three/tsl#materialLineScale		#24	missing	missing	-	-
+three/tsl#materialLineWidth		#24	missing	missing	-	-
+three/tsl#materialMetalness		#24	missing	missing	-	-
+three/tsl#materialNormal		#24	missing	missing	-	-
+three/tsl#materialOpacity		#24	missing	missing	-	-
+three/tsl#materialPointSize		#24	missing	missing	-	-
+three/tsl#materialReference		#24	missing	missing	-	-
+three/tsl#materialReflectivity		#24	missing	missing	-	-
+three/tsl#materialRefractionRatio		#24	missing	missing	-	-
+three/tsl#materialRetroreflectivity		#24	missing	missing	-	-
+three/tsl#materialRotation		#24	missing	missing	-	-
+three/tsl#materialRoughness		#24	missing	missing	-	-
+three/tsl#materialSheen		#24	missing	missing	-	-
+three/tsl#materialSheenRoughness		#24	missing	missing	-	-
+three/tsl#materialShininess		#24	missing	missing	-	-
+three/tsl#materialSpecular		#24	missing	missing	-	-
+three/tsl#materialSpecularColor		#24	missing	missing	-	-
+three/tsl#materialSpecularIntensity		#24	missing	missing	-	-
+three/tsl#materialSpecularStrength		#24	missing	missing	-	-
+three/tsl#materialThickness		#24	missing	missing	-	-
+three/tsl#materialTransmission		#24	missing	missing	-	-
+three/tsl#max		#24	missing	missing	-	-
+three/tsl#maxMipLevel		#24	missing	missing	-	-
+three/tsl#mediumpModelViewMatrix		#24	missing	missing	-	-
+three/tsl#metalness		#24	missing	missing	-	-
+three/tsl#min		#24	missing	missing	-	-
+three/tsl#mix		#24	missing	missing	-	-
+three/tsl#mixElement		#24	missing	missing	-	-
+three/tsl#mod		#24	missing	missing	-	-
+three/tsl#modelDirection		#24	missing	missing	-	-
+three/tsl#modelNormalMatrix		#24	missing	missing	-	-
+three/tsl#modelPosition		#24	missing	missing	-	-
+three/tsl#modelRadius		#24	missing	missing	-	-
+three/tsl#modelScale		#24	missing	missing	-	-
+three/tsl#modelViewMatrix		#24	missing	missing	-	-
+three/tsl#modelViewPosition		#24	missing	missing	-	-
+three/tsl#modelViewProjection		#24	missing	missing	-	-
+three/tsl#modelWorldMatrix		#24	missing	missing	-	-
+three/tsl#modelWorldMatrixInverse		#24	missing	missing	-	-
+three/tsl#morphColor		#24	missing	missing	-	-
+three/tsl#morphReference		#24	missing	missing	-	-
+three/tsl#mrt		#24	missing	missing	-	-
+three/tsl#mul		#24	missing	missing	-	-
+three/tsl#mx_aastep		#24	missing	missing	-	-
+three/tsl#mx_add		#24	missing	missing	-	-
+three/tsl#mx_atan2		#24	missing	missing	-	-
+three/tsl#mx_cell_noise_float		#24	missing	missing	-	-
+three/tsl#mx_cell_noise_vec3		#24	missing	missing	-	-
+three/tsl#mx_contrast		#24	missing	missing	-	-
+three/tsl#mx_divide		#24	missing	missing	-	-
+three/tsl#mx_fractal_noise_float		#24	missing	missing	-	-
+three/tsl#mx_fractal_noise_float_2d		#24	missing	missing	-	-
+three/tsl#mx_fractal_noise_vec2		#24	missing	missing	-	-
+three/tsl#mx_fractal_noise_vec3		#24	missing	missing	-	-
+three/tsl#mx_fractal_noise_vec4		#24	missing	missing	-	-
+three/tsl#mx_frame		#24	missing	missing	-	-
+three/tsl#mx_heighttonormal		#24	missing	missing	-	-
+three/tsl#mx_hsvtorgb		#24	missing	missing	-	-
+three/tsl#mx_ifequal		#24	missing	missing	-	-
+three/tsl#mx_ifgreater		#24	missing	missing	-	-
+three/tsl#mx_ifgreatereq		#24	missing	missing	-	-
+three/tsl#mx_invert		#24	missing	missing	-	-
+three/tsl#mx_modulo		#24	missing	missing	-	-
+three/tsl#mx_multiply		#24	missing	missing	-	-
+three/tsl#mx_noise_float		#24	missing	missing	-	-
+three/tsl#mx_noise_vec3		#24	missing	missing	-	-
+three/tsl#mx_noise_vec4		#24	missing	missing	-	-
+three/tsl#mx_place2d		#24	missing	missing	-	-
+three/tsl#mx_power		#24	missing	missing	-	-
+three/tsl#mx_ramp4		#24	missing	missing	-	-
+three/tsl#mx_ramplr		#24	missing	missing	-	-
+three/tsl#mx_ramptb		#24	missing	missing	-	-
+three/tsl#mx_rgbtohsv		#24	missing	missing	-	-
+three/tsl#mx_rotate2d		#24	missing	missing	-	-
+three/tsl#mx_rotate3d		#24	missing	missing	-	-
+three/tsl#mx_safepower		#24	missing	missing	-	-
+three/tsl#mx_separate		#24	missing	missing	-	-
+three/tsl#mx_smoothstep		#24	missing	missing	-	-
+three/tsl#mx_splitlr		#24	missing	missing	-	-
+three/tsl#mx_splittb		#24	missing	missing	-	-
+three/tsl#mx_srgb_texture_to_lin_rec709		#24	missing	missing	-	-
+three/tsl#mx_subtract		#24	missing	missing	-	-
+three/tsl#mx_timer		#24	missing	missing	-	-
+three/tsl#mx_transform_uv		#24	missing	missing	-	-
+three/tsl#mx_unifiednoise2d		#24	missing	missing	-	-
+three/tsl#mx_unifiednoise3d		#24	missing	missing	-	-
+three/tsl#mx_worley_noise_float		#24	missing	missing	-	-
+three/tsl#mx_worley_noise_float_2d		#24	missing	missing	-	-
+three/tsl#mx_worley_noise_float_3d		#24	missing	missing	-	-
+three/tsl#mx_worley_noise_vec2		#24	missing	missing	-	-
+three/tsl#mx_worley_noise_vec3		#24	missing	missing	-	-
+three/tsl#mx_worley_noise_vec3_style		#24	missing	missing	-	-
+three/tsl#negate		#24	missing	missing	-	-
+three/tsl#negateOnBackSide		#24	missing	missing	-	-
+three/tsl#neutralToneMapping		#24	missing	missing	-	-
+three/tsl#nodeArray		#24	missing	missing	-	-
+three/tsl#nodeImmutable		#24	missing	missing	-	-
+three/tsl#nodeObject		#24	missing	missing	-	-
+three/tsl#nodeObjectAssignable		#24	missing	missing	-	-
+three/tsl#nodeObjects		#24	missing	missing	-	-
+three/tsl#nodeProxy		#24	missing	missing	-	-
+three/tsl#nodeProxyAssignable		#24	missing	missing	-	-
+three/tsl#nodeProxyConstructor		#24	missing	missing	-	-
+three/tsl#normalFlat		#24	missing	missing	-	-
+three/tsl#normalGeometry		#24	missing	missing	-	-
+three/tsl#normalLocal		#24	missing	missing	-	-
+three/tsl#normalMap		#24	missing	missing	-	-
+three/tsl#normalView		#24	missing	missing	-	-
+three/tsl#normalViewGeometry		#24	missing	missing	-	-
+three/tsl#normalWorld		#24	missing	missing	-	-
+three/tsl#normalWorldGeometry		#24	missing	missing	-	-
+three/tsl#normalize		#24	missing	missing	-	-
+three/tsl#not		#24	missing	missing	-	-
+three/tsl#notEqual		#24	missing	missing	-	-
+three/tsl#numWorkgroups		#24	missing	missing	-	-
+three/tsl#objectDirection		#24	missing	missing	-	-
+three/tsl#objectGroup		#24	missing	missing	-	-
+three/tsl#objectPosition		#24	missing	missing	-	-
+three/tsl#objectRadius		#24	missing	missing	-	-
+three/tsl#objectScale		#24	missing	missing	-	-
+three/tsl#objectViewPosition		#24	missing	missing	-	-
+three/tsl#objectWorldMatrix		#24	missing	missing	-	-
+three/tsl#oneMinus		#24	missing	missing	-	-
+three/tsl#or		#24	missing	missing	-	-
+three/tsl#orthographicDepthToViewZ		#24	missing	missing	-	-
+three/tsl#orthonormalBasis		#24	missing	missing	-	-
+three/tsl#oscSawtooth		#24	missing	missing	-	-
+three/tsl#oscSine		#24	missing	missing	-	-
+three/tsl#oscSquare		#24	missing	missing	-	-
+three/tsl#oscTriangle		#24	missing	missing	-	-
+three/tsl#output		#24	missing	missing	-	-
+three/tsl#outputStruct		#24	missing	missing	-	-
+three/tsl#overloadingFn		#24	missing	missing	-	-
+three/tsl#overrideNode		#24	missing	missing	-	-
+three/tsl#overrideNodes		#24	missing	missing	-	-
+three/tsl#pack4xI8		#24	missing	missing	-	-
+three/tsl#pack4xI8Clamp		#24	missing	missing	-	-
+three/tsl#pack4xU8		#24	missing	missing	-	-
+three/tsl#pack4xU8Clamp		#24	missing	missing	-	-
+three/tsl#packHalf2x16		#24	missing	missing	-	-
+three/tsl#packNormalToOctahedral		#24	missing	missing	-	-
+three/tsl#packNormalToRGB		#24	missing	missing	-	-
+three/tsl#packSnorm2x16		#24	missing	missing	-	-
+three/tsl#packSnorm4x8		#24	missing	missing	-	-
+three/tsl#packUnorm2x16		#24	missing	missing	-	-
+three/tsl#packUnorm4x8		#24	missing	missing	-	-
+three/tsl#parabola		#24	missing	missing	-	-
+three/tsl#parallaxDirection		#24	missing	missing	-	-
+three/tsl#parallaxUV		#24	missing	missing	-	-
+three/tsl#parameter		#24	missing	missing	-	-
+three/tsl#pass		#24	missing	missing	-	-
+three/tsl#passTexture		#24	missing	missing	-	-
+three/tsl#pcurve		#24	missing	missing	-	-
+three/tsl#perspectiveDepthToViewZ		#24	missing	missing	-	-
+three/tsl#pmremTexture		#24	missing	missing	-	-
+three/tsl#pointShadow		#24	missing	missing	-	-
+three/tsl#pointUV		#24	missing	missing	-	-
+three/tsl#pointWidth		#24	missing	missing	-	-
+three/tsl#positionGeometry		#24	missing	missing	-	-
+three/tsl#positionLocal		#24	missing	missing	-	-
+three/tsl#positionPrevious		#24	missing	missing	-	-
+three/tsl#positionView		#24	missing	missing	-	-
+three/tsl#positionViewDirection		#24	missing	missing	-	-
+three/tsl#positionWorld		#24	missing	missing	-	-
+three/tsl#positionWorldDirection		#24	missing	missing	-	-
+three/tsl#posterize		#24	missing	missing	-	-
+three/tsl#pow		#24	missing	missing	-	-
+three/tsl#pow2		#24	missing	missing	-	-
+three/tsl#pow3		#24	missing	missing	-	-
+three/tsl#pow4		#24	missing	missing	-	-
+three/tsl#premultiplyAlpha		#24	missing	missing	-	-
+three/tsl#projectionDepth		#24	missing	missing	-	-
+three/tsl#property		#24	missing	missing	-	-
+three/tsl#quadBroadcast		#24	missing	missing	-	-
+three/tsl#quadSwapDiagonal		#24	missing	missing	-	-
+three/tsl#quadSwapX		#24	missing	missing	-	-
+three/tsl#quadSwapY		#24	missing	missing	-	-
+three/tsl#radians		#24	missing	missing	-	-
+three/tsl#rand		#24	missing	missing	-	-
+three/tsl#range		#24	missing	missing	-	-
+three/tsl#rangeFogFactor		#24	missing	missing	-	-
+three/tsl#reciprocal		#24	missing	missing	-	-
+three/tsl#reference		#24	missing	missing	-	-
+three/tsl#referenceAttribute		#24	missing	missing	-	-
+three/tsl#referenceBuffer		#24	missing	missing	-	-
+three/tsl#reflect		#24	missing	missing	-	-
+three/tsl#reflectVector		#24	missing	missing	-	-
+three/tsl#reflectView		#24	missing	missing	-	-
+three/tsl#reflector		#24	missing	missing	-	-
+three/tsl#refract		#24	missing	missing	-	-
+three/tsl#refractVector		#24	missing	missing	-	-
+three/tsl#refractView		#24	missing	missing	-	-
+three/tsl#reinhardToneMapping		#24	missing	missing	-	-
+three/tsl#remap		#24	missing	missing	-	-
+three/tsl#remapClamp		#24	missing	missing	-	-
+three/tsl#renderGroup		#24	missing	missing	-	-
+three/tsl#renderOutput		#24	missing	missing	-	-
+three/tsl#rendererReference		#24	missing	missing	-	-
+three/tsl#replaceDefaultUV		#24	missing	missing	-	-
+three/tsl#retroreflectivity		#24	missing	missing	-	-
+three/tsl#rotate		#24	missing	missing	-	-
+three/tsl#rotateUV		#24	missing	missing	-	-
+three/tsl#roughness		#24	missing	missing	-	-
+three/tsl#round		#24	missing	missing	-	-
+three/tsl#rtt		#24	missing	missing	-	-
+three/tsl#sRGBTransferEOTF		#24	missing	missing	-	-
+three/tsl#sRGBTransferOETF		#24	missing	missing	-	-
+three/tsl#safeHalfFloat		#24	missing	missing	-	-
+three/tsl#sample		#24	missing	missing	-	-
+three/tsl#sampler		#24	missing	missing	-	-
+three/tsl#samplerComparison		#24	missing	missing	-	-
+three/tsl#saturate		#24	missing	missing	-	-
+three/tsl#saturation		#24	missing	missing	-	-
+three/tsl#screenCoordinate		#24	missing	missing	-	-
+three/tsl#screenDPR		#24	missing	missing	-	-
+three/tsl#screenSize		#24	missing	missing	-	-
+three/tsl#screenUV		#24	missing	missing	-	-
+three/tsl#select		#24	missing	missing	-	-
+three/tsl#setCurrentStack		#24	missing	missing	-	-
+three/tsl#setName		#24	missing	missing	-	-
+three/tsl#shaderStages		#24	missing	missing	-	-
+three/tsl#shadow		#24	missing	missing	-	-
+three/tsl#shadowPositionWorld		#24	missing	missing	-	-
+three/tsl#shapeCircle		#24	missing	missing	-	-
+three/tsl#sharedUniformGroup		#24	missing	missing	-	-
+three/tsl#sheen		#24	missing	missing	-	-
+three/tsl#sheenRoughness		#24	missing	missing	-	-
+three/tsl#shiftLeft		#24	missing	missing	-	-
+three/tsl#shiftRight		#24	missing	missing	-	-
+three/tsl#shininess		#24	missing	missing	-	-
+three/tsl#sign		#24	missing	missing	-	-
+three/tsl#sin		#24	missing	missing	-	-
+three/tsl#sinc		#24	missing	missing	-	-
+three/tsl#sinh		#24	missing	missing	-	-
+three/tsl#skinning		#24	missing	missing	-	-
+three/tsl#smoothstep		#24	missing	missing	-	-
+three/tsl#smoothstepElement		#24	missing	missing	-	-
+three/tsl#specularColor		#24	missing	missing	-	-
+three/tsl#specularColorBlended		#24	missing	missing	-	-
+three/tsl#specularF90		#24	missing	missing	-	-
+three/tsl#spherizeUV		#24	missing	missing	-	-
+three/tsl#split		#24	missing	missing	-	-
+three/tsl#spritesheetUV		#24	missing	missing	-	-
+three/tsl#sqrt		#24	missing	missing	-	-
+three/tsl#stack		#24	missing	missing	-	-
+three/tsl#step		#24	missing	missing	-	-
+three/tsl#stepElement		#24	missing	missing	-	-
+three/tsl#storage		#24	missing	missing	-	-
+three/tsl#storageBarrier		#24	missing	missing	-	-
+three/tsl#storageStruct		#24	missing	missing	-	-
+three/tsl#storageTexture		#24	missing	missing	-	-
+three/tsl#storageTexture3D		#24	missing	missing	-	-
+three/tsl#struct		#24	missing	missing	-	-
+three/tsl#sub		#24	missing	missing	-	-
+three/tsl#subBuild		#24	missing	missing	-	-
+three/tsl#subgroupAdd		#24	missing	missing	-	-
+three/tsl#subgroupAll		#24	missing	missing	-	-
+three/tsl#subgroupAnd		#24	missing	missing	-	-
+three/tsl#subgroupAny		#24	missing	missing	-	-
+three/tsl#subgroupBallot		#24	missing	missing	-	-
+three/tsl#subgroupBroadcast		#24	missing	missing	-	-
+three/tsl#subgroupBroadcastFirst		#24	missing	missing	-	-
+three/tsl#subgroupElect		#24	missing	missing	-	-
+three/tsl#subgroupExclusiveAdd		#24	missing	missing	-	-
+three/tsl#subgroupExclusiveMul		#24	missing	missing	-	-
+three/tsl#subgroupInclusiveAdd		#24	missing	missing	-	-
+three/tsl#subgroupInclusiveMul		#24	missing	missing	-	-
+three/tsl#subgroupIndex		#24	missing	missing	-	-
+three/tsl#subgroupMax		#24	missing	missing	-	-
+three/tsl#subgroupMin		#24	missing	missing	-	-
+three/tsl#subgroupMul		#24	missing	missing	-	-
+three/tsl#subgroupOr		#24	missing	missing	-	-
+three/tsl#subgroupShuffle		#24	missing	missing	-	-
+three/tsl#subgroupShuffleDown		#24	missing	missing	-	-
+three/tsl#subgroupShuffleUp		#24	missing	missing	-	-
+three/tsl#subgroupShuffleXor		#24	missing	missing	-	-
+three/tsl#subgroupSize		#24	missing	missing	-	-
+three/tsl#subgroupXor		#24	missing	missing	-	-
+three/tsl#tan		#24	missing	missing	-	-
+three/tsl#tangentGeometry		#24	missing	missing	-	-
+three/tsl#tangentLocal		#24	missing	missing	-	-
+three/tsl#tangentView		#24	missing	missing	-	-
+three/tsl#tangentViewFrame		#24	missing	missing	-	-
+three/tsl#tangentWorld		#24	missing	missing	-	-
+three/tsl#tanh		#24	missing	missing	-	-
+three/tsl#texture		#24	missing	missing	-	-
+three/tsl#texture3D		#24	missing	missing	-	-
+three/tsl#texture3DLevel		#24	missing	missing	-	-
+three/tsl#texture3DLoad		#24	missing	missing	-	-
+three/tsl#textureBarrier		#24	missing	missing	-	-
+three/tsl#textureBicubic		#24	missing	missing	-	-
+three/tsl#textureBicubicLevel		#24	missing	missing	-	-
+three/tsl#textureLevel		#24	missing	missing	-	-
+three/tsl#textureLoad		#24	missing	missing	-	-
+three/tsl#textureMatrix		#24	missing	missing	-	-
+three/tsl#textureSize		#24	missing	missing	-	-
+three/tsl#textureStore		#24	missing	missing	-	-
+three/tsl#thickness		#24	missing	missing	-	-
+three/tsl#time		#24	missing	missing	-	-
+three/tsl#toneMapping		#24	missing	missing	-	-
+three/tsl#toneMappingExposure		#24	missing	missing	-	-
+three/tsl#toonOutlinePass		#24	missing	missing	-	-
+three/tsl#transformDirection		#24	missing	missing	-	-
+three/tsl#transformNormal		#24	missing	missing	-	-
+three/tsl#transformNormalByInverseViewMatrix		#24	missing	missing	-	-
+three/tsl#transformNormalByViewMatrix		#24	missing	missing	-	-
+three/tsl#transformNormalToView		#24	missing	missing	-	-
+three/tsl#transmission		#24	missing	missing	-	-
+three/tsl#transpose		#24	missing	missing	-	-
+three/tsl#triNoise3D		#24	missing	missing	-	-
+three/tsl#triplanarTexture		#24	missing	missing	-	-
+three/tsl#triplanarTextures		#24	missing	missing	-	-
+three/tsl#trunc		#24	missing	missing	-	-
+three/tsl#uint		#24	missing	missing	-	-
+three/tsl#uintBitsToFloat		#24	missing	missing	-	-
+three/tsl#uniform		#24	missing	missing	-	-
+three/tsl#uniformArray		#24	missing	missing	-	-
+three/tsl#uniformCubeTexture		#24	missing	missing	-	-
+three/tsl#uniformFlow		#24	missing	missing	-	-
+three/tsl#uniformGroup		#24	missing	missing	-	-
+three/tsl#uniformTexture		#24	missing	missing	-	-
+three/tsl#unpack4xI8		#24	missing	missing	-	-
+three/tsl#unpack4xU8		#24	missing	missing	-	-
+three/tsl#unpackHalf2x16		#24	missing	missing	-	-
+three/tsl#unpackNormal		#24	missing	missing	-	-
+three/tsl#unpackOctahedralToNormal		#24	missing	missing	-	-
+three/tsl#unpackRGBToNormal		#24	missing	missing	-	-
+three/tsl#unpackSnorm2x16		#24	missing	missing	-	-
+three/tsl#unpackSnorm4x8		#24	missing	missing	-	-
+three/tsl#unpackUnorm2x16		#24	missing	missing	-	-
+three/tsl#unpackUnorm4x8		#24	missing	missing	-	-
+three/tsl#unpremultiplyAlpha		#24	missing	missing	-	-
+three/tsl#userData		#24	missing	missing	-	-
+three/tsl#uv		#24	missing	missing	-	-
+three/tsl#uvec2		#24	missing	missing	-	-
+three/tsl#uvec3		#24	missing	missing	-	-
+three/tsl#uvec4		#24	missing	missing	-	-
+three/tsl#varying		#24	missing	missing	-	-
+three/tsl#varyingProperty		#24	missing	missing	-	-
+three/tsl#vec2		#24	missing	missing	-	-
+three/tsl#vec3		#24	missing	missing	-	-
+three/tsl#vec4		#24	missing	missing	-	-
+three/tsl#vectorComponents		#24	missing	missing	-	-
+three/tsl#velocity		#24	missing	missing	-	-
+three/tsl#velocityViewZ		#24	missing	missing	-	-
+three/tsl#vertexColor		#24	missing	missing	-	-
+three/tsl#vertexIndex		#24	missing	missing	-	-
+three/tsl#vertexStage		#24	missing	missing	-	-
+three/tsl#vibrance		#24	missing	missing	-	-
+three/tsl#viewZToLogarithmicDepth		#24	missing	missing	-	-
+three/tsl#viewZToOrthographicDepth		#24	missing	missing	-	-
+three/tsl#viewZToPerspectiveDepth		#24	missing	missing	-	-
+three/tsl#viewZToReversedOrthographicDepth		#24	missing	missing	-	-
+three/tsl#viewZToReversedPerspectiveDepth		#24	missing	missing	-	-
+three/tsl#viewport		#24	missing	missing	-	-
+three/tsl#viewportCoordinate		#24	missing	missing	-	-
+three/tsl#viewportDepthTexture		#24	missing	missing	-	-
+three/tsl#viewportLinearDepth		#24	missing	missing	-	-
+three/tsl#viewportMipTexture		#24	missing	missing	-	-
+three/tsl#viewportOpaqueMipTexture		#24	missing	missing	-	-
+three/tsl#viewportSafeUV		#24	missing	missing	-	-
+three/tsl#viewportSharedTexture		#24	missing	missing	-	-
+three/tsl#viewportSize		#24	missing	missing	-	-
+three/tsl#viewportTexture		#24	missing	missing	-	-
+three/tsl#viewportUV		#24	missing	missing	-	-
+three/tsl#vogelDiskSample		#24	missing	missing	-	-
+three/tsl#wgsl		#24	missing	missing	-	-
+three/tsl#wgslFn		#24	missing	missing	-	-
+three/tsl#workgroupArray		#24	missing	missing	-	-
+three/tsl#workgroupBarrier		#24	missing	missing	-	-
+three/tsl#workgroupId		#24	missing	missing	-	-
+three/tsl#workingLuminanceCoefficients		#24	missing	missing	-	-
+three/tsl#workingToColorSpace		#24	missing	missing	-	-
+three/tsl#xor		#24	missing	missing	-	-
+three/addons/animation/AnimationClipCreator.js#AnimationClipCreator	three/addons#AnimationClipCreator	#20	missing	missing	-	-
+three/addons/animation/CCDIKSolver.js#CCDIKHelper	three/addons#CCDIKHelper	#20	missing	missing	-	-
+three/addons/animation/CCDIKSolver.js#CCDIKSolver	three/addons#CCDIKSolver	#20	missing	missing	-	-
+three/addons/capabilities/WebGL.js#default	three/addons#WebGL	#23	missing	missing	-	-
+three/addons/capabilities/WebGPU.js#default		#23	missing	missing	-	-
+three/addons/controls/ArcballControls.js#ArcballControls	three/addons#ArcballControls	#12	missing	experimental	ControlOptions mode arcball	controls
+three/addons/controls/DragControls.js#DragControls	three/addons#DragControls	#12	missing	experimental	ControlOptions mode drag	controls
+three/addons/controls/FirstPersonControls.js#FirstPersonControls	three/addons#FirstPersonControls	#12	missing	experimental	ControlOptions mode first-person	controls
+three/addons/controls/FlyControls.js#FlyControls	three/addons#FlyControls	#12	missing	experimental	ControlOptions mode fly	controls
+three/addons/controls/MapControls.js#MapControls	three/addons#MapControls	#12	missing	experimental	ControlOptions mode map	controls
+three/addons/controls/OrbitControls.js#OrbitControls	three/addons#OrbitControls	#12	partial	experimental	ControlOptions mode orbit	controls
+three/addons/controls/PointerLockControls.js#PointerLockControls	three/addons#PointerLockControls	#12	missing	experimental	ControlOptions mode pointer-lock	controls
+three/addons/controls/TrackballControls.js#TrackballControls	three/addons#TrackballControls	#12	missing	experimental	ControlOptions mode trackball	controls
+three/addons/controls/TransformControls.js#TransformControls	three/addons#TransformControls	#12	missing	experimental	ControlOptions mode transform	controls
+three/addons/controls/TransformControls.js#TransformControlsGizmo	three/addons#TransformControlsGizmo	#12	missing	missing	-	-
+three/addons/controls/TransformControls.js#TransformControlsPlane	three/addons#TransformControlsPlane	#12	missing	missing	-	-
+three/addons/csm/CSM.js#CSM	three/addons#CSM	#15	missing	missing	-	-
+three/addons/csm/CSMFrustum.js#CSMFrustum	three/addons#CSMFrustum	#15	missing	missing	-	-
+three/addons/csm/CSMHelper.js#CSMHelper	three/addons#CSMHelper	#15	missing	missing	-	-
+three/addons/csm/CSMShader.js#CSMShader	three/addons#CSMShader	#15	missing	missing	-	-
+three/addons/csm/CSMShadowNode.js#CSMShadowNode		#15	missing	missing	-	-
+three/addons/curves/CurveExtras.js#CinquefoilKnot	three/addons#Curves.CinquefoilKnot	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#DecoratedTorusKnot4a	three/addons#Curves.DecoratedTorusKnot4a	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#DecoratedTorusKnot4b	three/addons#Curves.DecoratedTorusKnot4b	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#DecoratedTorusKnot5a	three/addons#Curves.DecoratedTorusKnot5a	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#DecoratedTorusKnot5c	three/addons#Curves.DecoratedTorusKnot5c	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#FigureEightPolynomialKnot	three/addons#Curves.FigureEightPolynomialKnot	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#GrannyKnot	three/addons#Curves.GrannyKnot	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#HeartCurve	three/addons#Curves.HeartCurve	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#HelixCurve	three/addons#Curves.HelixCurve	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#KnotCurve	three/addons#Curves.KnotCurve	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#TorusKnot	three/addons#Curves.TorusKnot	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#TrefoilKnot	three/addons#Curves.TrefoilKnot	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#TrefoilPolynomialKnot	three/addons#Curves.TrefoilPolynomialKnot	#9	missing	missing	-	-
+three/addons/curves/CurveExtras.js#VivianiCurve	three/addons#Curves.VivianiCurve	#9	missing	missing	-	-
+three/addons/curves/NURBSCurve.js#NURBSCurve	three/addons#NURBSCurve	#9	missing	missing	-	-
+three/addons/curves/NURBSSurface.js#NURBSSurface	three/addons#NURBSSurface	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcBSplineDerivatives	three/addons#NURBSUtils.calcBSplineDerivatives	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcBSplinePoint	three/addons#NURBSUtils.calcBSplinePoint	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcBasisFunctionDerivatives	three/addons#NURBSUtils.calcBasisFunctionDerivatives	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcBasisFunctions	three/addons#NURBSUtils.calcBasisFunctions	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcKoverI	three/addons#NURBSUtils.calcKoverI	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcNURBSDerivatives	three/addons#NURBSUtils.calcNURBSDerivatives	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcRationalCurveDerivatives	three/addons#NURBSUtils.calcRationalCurveDerivatives	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcSurfacePoint	three/addons#NURBSUtils.calcSurfacePoint	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#calcVolumePoint	three/addons#NURBSUtils.calcVolumePoint	#9	missing	missing	-	-
+three/addons/curves/NURBSUtils.js#findSpan	three/addons#NURBSUtils.findSpan	#9	missing	missing	-	-
+three/addons/curves/NURBSVolume.js#NURBSVolume	three/addons#NURBSVolume	#9	missing	missing	-	-
+three/addons/effects/AnaglyphEffect.js#AnaglyphEffect	three/addons#AnaglyphEffect	#19	missing	missing	-	-
+three/addons/effects/AsciiEffect.js#AsciiEffect	three/addons#AsciiEffect	#19	missing	missing	-	-
+three/addons/effects/OutlineEffect.js#OutlineEffect	three/addons#OutlineEffect	#19	missing	missing	-	-
+three/addons/effects/ParallaxBarrierEffect.js#ParallaxBarrierEffect	three/addons#ParallaxBarrierEffect	#19	missing	missing	-	-
+three/addons/effects/StereoEffect.js#StereoEffect	three/addons#StereoEffect	#19	missing	missing	-	-
+three/addons/environments/ColorEnvironment.js#ColorEnvironment	three/addons#ColorEnvironment	#15	missing	missing	-	-
+three/addons/environments/DebugEnvironment.js#DebugEnvironment	three/addons#DebugEnvironment	#15	missing	missing	-	-
+three/addons/environments/RoomEnvironment.js#RoomEnvironment	three/addons#RoomEnvironment	#15	missing	missing	-	-
+three/addons/exporters/DRACOExporter.js#DRACOExporter	three/addons#DRACOExporter	#29	missing	missing	-	-
+three/addons/exporters/EXRExporter.js#EXRExporter	three/addons#EXRExporter	#29	missing	missing	-	-
+three/addons/exporters/EXRExporter.js#NO_COMPRESSION	three/addons#NO_COMPRESSION	#29	missing	missing	-	-
+three/addons/exporters/EXRExporter.js#PIZ_COMPRESSION	three/addons#PIZ_COMPRESSION	#29	missing	missing	-	-
+three/addons/exporters/EXRExporter.js#RLE_COMPRESSION	three/addons#RLE_COMPRESSION	#29	missing	missing	-	-
+three/addons/exporters/EXRExporter.js#ZIPS_COMPRESSION	three/addons#ZIPS_COMPRESSION	#29	missing	missing	-	-
+three/addons/exporters/EXRExporter.js#ZIP_COMPRESSION	three/addons#ZIP_COMPRESSION	#29	missing	missing	-	-
+three/addons/exporters/GLTFExporter.js#GLTFExporter	three/addons#GLTFExporter	#29	missing	missing	-	-
+three/addons/exporters/KTX2Exporter.js#KTX2Exporter	three/addons#KTX2Exporter	#29	missing	missing	-	-
+three/addons/exporters/OBJExporter.js#OBJExporter	three/addons#OBJExporter	#29	missing	missing	-	-
+three/addons/exporters/PLYExporter.js#PLYExporter	three/addons#PLYExporter	#29	missing	missing	-	-
+three/addons/exporters/STLExporter.js#STLExporter	three/addons#STLExporter	#29	missing	missing	-	-
+three/addons/exporters/USDZExporter.js#USDZExporter	three/addons#USDZExporter	#29	missing	missing	-	-
+three/addons/generators/CityGenerator.js#CityGenerator		#32	missing	missing	-	-
+three/addons/generators/CityGenerator.js#createBuildingMaterial		#32	missing	missing	-	-
+three/addons/generators/CityGenerator.js#createRoadMaterial		#32	missing	missing	-	-
+three/addons/generators/ForestGenerator.js#ForestGenerator		#32	missing	missing	-	-
+three/addons/generators/ForestGenerator.js#createForestMaterial		#32	missing	missing	-	-
+three/addons/generators/TerrainGenerator.js#TerrainGenerator		#32	missing	missing	-	-
+three/addons/generators/TreeGenerator.js#TreeGenerator		#32	missing	missing	-	-
+three/addons/generators/TreeGenerator.js#createTreeMaterial		#32	missing	missing	-	-
+three/addons/generators/city/BenchGenerator.js#BenchGenerator		#32	missing	missing	-	-
+three/addons/generators/city/CarGenerator.js#CarGenerator		#32	missing	missing	-	-
+three/addons/generators/city/CityGeneratorUtils.js#bumpNormal		#32	missing	missing	-	-
+three/addons/generators/city/CityGeneratorUtils.js#part		#32	missing	missing	-	-
+three/addons/generators/city/HydrantGenerator.js#HydrantGenerator		#32	missing	missing	-	-
+three/addons/generators/city/InstancedMeshGenerator.js#InstancedMeshGenerator		#32	missing	missing	-	-
+three/addons/generators/city/InstancedMeshGenerator.js#createInstances		#32	missing	missing	-	-
+three/addons/generators/city/InstancedMeshGenerator.js#updateInstances		#32	missing	missing	-	-
+three/addons/generators/city/PersonGenerator.js#PersonGenerator		#32	missing	missing	-	-
+three/addons/generators/city/SidewalkGenerator.js#SidewalkGenerator		#32	missing	missing	-	-
+three/addons/generators/city/SkyscraperGenerator.js#SkyscraperGenerator		#32	missing	missing	-	-
+three/addons/generators/city/SkyscraperGenerator.js#buildingPalette		#32	missing	missing	-	-
+three/addons/generators/city/SkyscraperGenerator.js#createSkyscraperMaterial		#32	missing	missing	-	-
+three/addons/generators/city/SkyscraperGenerator.js#pickBuildingColor		#32	missing	missing	-	-
+three/addons/generators/city/StreetTreeGenerator.js#StreetTreeGenerator		#32	missing	missing	-	-
+three/addons/generators/city/StreetlightGenerator.js#StreetlightGenerator		#32	missing	missing	-	-
+three/addons/generators/city/TrafficlightGenerator.js#TrafficlightGenerator		#32	missing	missing	-	-
+three/addons/generators/city/TrashcanGenerator.js#TrashcanGenerator		#32	missing	missing	-	-
+three/addons/geometries/BoxLineGeometry.js#BoxLineGeometry	three/addons#BoxLineGeometry	#9	missing	missing	-	-
+three/addons/geometries/ConvexGeometry.js#ConvexGeometry	three/addons#ConvexGeometry	#9	missing	missing	-	-
+three/addons/geometries/DecalGeometry.js#DecalGeometry	three/addons#DecalGeometry	#9	missing	missing	-	-
+three/addons/geometries/DecalGeometry.js#DecalVertex	three/addons#DecalVertex	#9	missing	missing	-	-
+three/addons/geometries/LoftGeometry.js#LoftGeometry	three/addons#LoftGeometry	#9	missing	missing	-	-
+three/addons/geometries/ParametricFunctions.js#klein	three/addons#klein	#9	missing	missing	-	-
+three/addons/geometries/ParametricFunctions.js#mobius	three/addons#mobius	#9	missing	missing	-	-
+three/addons/geometries/ParametricFunctions.js#mobius3d	three/addons#mobius3d	#9	missing	missing	-	-
+three/addons/geometries/ParametricFunctions.js#plane	three/addons#plane	#9	missing	missing	-	-
+three/addons/geometries/ParametricGeometry.js#ParametricGeometry	three/addons#ParametricGeometry	#9	missing	missing	-	-
+three/addons/geometries/RoundedBoxGeometry.js#RoundedBoxGeometry	three/addons#RoundedBoxGeometry	#9	missing	missing	-	-
+three/addons/geometries/TeapotGeometry.js#TeapotGeometry	three/addons#TeapotGeometry	#9	missing	missing	-	-
+three/addons/geometries/TextGeometry.js#TextGeometry	three/addons#TextGeometry	#9	missing	experimental	text_geometry from polygon outlines, flat only	examples
+three/addons/gpgpu/BitonicSort.js#BitonicSort		#24	missing	missing	-	-
+three/addons/gpgpu/BitonicSort.js#getBitonicDisperseIndices		#24	missing	missing	-	-
+three/addons/gpgpu/BitonicSort.js#getBitonicFlipIndices		#24	missing	missing	-	-
+three/addons/gpgpu/CountingSort.js#CountingSort		#24	missing	missing	-	-
+three/addons/gpgpu/PrefixSum.js#PrefixSum		#24	missing	missing	-	-
+three/addons/helpers/AnimationPathHelper.js#AnimationPathHelper	three/addons#AnimationPathHelper	#31	missing	missing	-	-
+three/addons/helpers/LightProbeGridHelper.js#LightProbeGridHelper		#31	missing	missing	-	-
+three/addons/helpers/LightProbeGridHelperWebGL.js#LightProbeGridHelperWebGL		#31	missing	missing	-	-
+three/addons/helpers/LightProbeHelper.js#LightProbeHelper	three/addons#LightProbeHelper	#31	missing	missing	-	-
+three/addons/helpers/LightProbeHelperGPU.js#LightProbeHelper		#31	missing	missing	-	-
+three/addons/helpers/OctreeHelper.js#OctreeHelper	three/addons#OctreeHelper	#31	missing	missing	-	-
+three/addons/helpers/PositionalAudioHelper.js#PositionalAudioHelper	three/addons#PositionalAudioHelper	#31	missing	missing	-	-
+three/addons/helpers/RapierHelper.js#RapierHelper	three/addons#RapierHelper	#31	missing	missing	-	-
+three/addons/helpers/RectAreaLightHelper.js#RectAreaLightHelper	three/addons#RectAreaLightHelper	#31	missing	missing	-	-
+three/addons/helpers/TextureHelper.js#TextureHelper	three/addons#TextureHelper	#31	missing	missing	-	-
+three/addons/helpers/TextureHelperGPU.js#TextureHelper		#31	missing	missing	-	-
+three/addons/helpers/VertexNormalsHelper.js#VertexNormalsHelper	three/addons#VertexNormalsHelper	#31	missing	missing	-	-
+three/addons/helpers/VertexTangentsHelper.js#VertexTangentsHelper	three/addons#VertexTangentsHelper	#31	missing	missing	-	-
+three/addons/helpers/ViewHelper.js#ViewHelper	three/addons#ViewHelper	#31	missing	missing	-	-
+three/addons/inspector/Extension.js#Extension		#31	missing	missing	-	-
+three/addons/inspector/Inspector.js#Inspector		#31	missing	missing	-	-
+three/addons/inspector/Inspector.js#getItem		#31	missing	missing	-	-
+three/addons/inspector/Inspector.js#setItem		#31	missing	missing	-	-
+three/addons/inspector/RendererInspector.js#RendererInspector		#31	missing	missing	-	-
+three/addons/inspector/Storage.js#getItem		#31	missing	missing	-	-
+three/addons/inspector/Storage.js#setItem		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/ColorGrading.js#ColorGrading		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/ColorWheel.js#ColorWheel		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/CurveEditor.js#CurveEditor		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUT3DStyle.js#LUT3DStyle		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#LUT_PRESETS		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#applyColorTransform		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#createDefaultParams		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#evaluateSpline		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#exportCubeFormat		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#exportLUTCanvas		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#generate3DLUTData		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#hsvToRgb		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#parseCubeFormat		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#rgbToHsv		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/LUTMath.js#sample3DLUT		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/BrightnessModule.js#BrightnessModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js#ColorWheelModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/ContrastModule.js#ContrastModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/CurvesModule.js#CurvesModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js#ExposureHueModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/ExposureModule.js#ExposureModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/HueModule.js#HueModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js#ImportedCubeModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/Module.js#Module		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/OutputModule.js#OutputModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/RendererModule.js#RendererModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js#SatVibranceModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/SaturationModule.js#SaturationModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/VibranceModule.js#VibranceModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js#WhiteBalanceModule		#31	missing	missing	-	-
+three/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js#default		#31	missing	missing	-	-
+three/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js#TSLGraphLoader		#31	missing	missing	-	-
+three/addons/inspector/tabs/Console.js#Console		#31	missing	missing	-	-
+three/addons/inspector/tabs/Memory.js#Memory		#31	missing	missing	-	-
+three/addons/inspector/tabs/Parameters.js#Parameters		#31	missing	missing	-	-
+three/addons/inspector/tabs/Performance.js#Performance		#31	missing	missing	-	-
+three/addons/inspector/tabs/Settings.js#Settings		#31	missing	missing	-	-
+three/addons/inspector/tabs/Timeline.js#Timeline		#31	missing	missing	-	-
+three/addons/inspector/tabs/Viewer.js#Viewer		#31	missing	missing	-	-
+three/addons/inspector/ui/Graph.js#Graph		#31	missing	missing	-	-
+three/addons/inspector/ui/Item.js#Item		#31	missing	missing	-	-
+three/addons/inspector/ui/List.js#List		#31	missing	missing	-	-
+three/addons/inspector/ui/Profiler.js#Profiler		#31	missing	missing	-	-
+three/addons/inspector/ui/Style.js#Style		#31	missing	missing	-	-
+three/addons/inspector/ui/Tab.js#Tab		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#Value		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueButton		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueCheckbox		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueColor		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueNumber		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueSelect		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueSlider		#31	missing	missing	-	-
+three/addons/inspector/ui/Values.js#ValueString		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#createValueSpan		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#formatBytes		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#getText		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#hideTooltip		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#info		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#setText		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#showTooltip		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#splitCamelCase		#31	missing	missing	-	-
+three/addons/inspector/ui/utils.js#splitPath		#31	missing	missing	-	-
+three/addons/interaction/InteractionManager.js#InteractionManager		#12	missing	missing	-	-
+three/addons/interactive/HTMLMesh.js#HTMLMesh	three/addons#HTMLMesh	#30	missing	missing	-	-
+three/addons/interactive/InteractiveGroup.js#InteractiveGroup	three/addons#InteractiveGroup	#30	missing	missing	-	-
+three/addons/interactive/SelectionBox.js#SelectionBox	three/addons#SelectionBox	#12	missing	missing	-	-
+three/addons/interactive/SelectionHelper.js#SelectionHelper	three/addons#SelectionHelper	#12	missing	missing	-	-
+three/addons/libs/basis/basis_transcoder.js		#27	vendor	vendor	-	-
+three/addons/libs/basis/basis_transcoder.wasm		#27	vendor	vendor	-	-
+three/addons/libs/chevrotain.module.min.js		#27	vendor	vendor	-	-
+three/addons/libs/demuxer_mp4.js		#27	vendor	vendor	-	-
+three/addons/libs/draco/draco_decoder.js		#27	vendor	vendor	-	-
+three/addons/libs/draco/draco_decoder.wasm		#27	vendor	vendor	-	-
+three/addons/libs/draco/draco_wasm_wrapper.js		#27	vendor	vendor	-	-
+three/addons/libs/draco/gltf/draco_decoder.js		#27	vendor	vendor	-	-
+three/addons/libs/draco/gltf/draco_decoder.wasm		#27	vendor	vendor	-	-
+three/addons/libs/draco/gltf/draco_wasm_wrapper.js		#27	vendor	vendor	-	-
+three/addons/libs/fflate.module.js		#27	vendor	vendor	-	-
+three/addons/libs/ktx-parse.module.js		#27	vendor	vendor	-	-
+three/addons/libs/lil-gui.module.min.js		#27	vendor	vendor	-	-
+three/addons/libs/meshopt_clusterizer.module.js		#27	vendor	vendor	-	-
+three/addons/libs/meshopt_decoder.module.js		#27	vendor	vendor	-	-
+three/addons/libs/meshopt_simplifier.module.js		#27	vendor	vendor	-	-
+three/addons/libs/mikktspace.module.js		#27	vendor	vendor	-	-
+three/addons/libs/motion-controllers.module.js		#27	vendor	vendor	-	-
+three/addons/libs/potpack.module.js		#27	vendor	vendor	-	-
+three/addons/libs/stats.module.js		#27	vendor	vendor	-	-
+three/addons/libs/tween.module.js		#27	vendor	vendor	-	-
+three/addons/libs/utif.module.js		#27	vendor	vendor	-	-
+three/addons/libs/zstddec.module.js		#27	vendor	vendor	-	-
+three/addons/lighting/ClusteredLighting.js#ClusteredLighting		#15	missing	missing	-	-
+three/addons/lighting/DynamicLighting.js#DynamicLighting		#15	missing	missing	-	-
+three/addons/lighting/DynamicLighting.js#default		#15	missing	missing	-	-
+three/addons/lighting/LightMapper.js#LightMapper		#15	missing	missing	-	-
+three/addons/lighting/LightProbeGrid.js#LightProbeGrid		#15	missing	missing	-	-
+three/addons/lighting/LightProbeGridUtils.js#replaceSunLights		#15	missing	missing	-	-
+three/addons/lighting/LightProbeGridUtils.js#restoreSunLights		#15	missing	missing	-	-
+three/addons/lighting/LightProbeGridVoxelBaker.js#LightProbeGridVoxelBaker		#15	missing	missing	-	-
+three/addons/lighting/LightProbeGridWebGL.js#LightProbeGridWebGL		#15	missing	missing	-	-
+three/addons/lighting/RayTracedRadiosity.js#RayTracedRadiosity		#15	missing	missing	-	-
+three/addons/lighting/RayTracedRadiosity.js#rayTracedRadiosityIrradiance		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGIConeTracer.js#createConeTracer		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGIConeTracer.js#gather		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGIConeTracer.js#intersectVolume		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGIConeTracer.js#sampleDirectional		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGINode.js#default		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGINode.js#vxgi		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGISceneCollector.js#TRIANGLE_STRIDE		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGISceneCollector.js#collectSceneTriangles		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGISceneCollector.js#computeSceneBounds		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGISceneCollector.js#computeSolidVoxels		#15	missing	missing	-	-
+three/addons/lighting/vxgi/VXGIVolume.js#VXGIVolume		#15	missing	missing	-	-
+three/addons/lights/LightProbeGenerator.js#LightProbeGenerator	three/addons#LightProbeGenerator	#15	missing	missing	-	-
+three/addons/lights/RectAreaLightTexturesLib.js#RectAreaLightTexturesLib	three/addons#RectAreaLightTexturesLib	#15	missing	missing	-	-
+three/addons/lights/RectAreaLightUniformsLib.js#RectAreaLightUniformsLib	three/addons#RectAreaLightUniformsLib	#15	missing	missing	-	-
+three/addons/lights/SunLight.js#SunLight		#15	missing	missing	-	-
+three/addons/lights/SunLightNode.js#SunLightNode		#15	missing	missing	-	-
+three/addons/lights/SunLightShadow.js#SunLightShadow		#15	missing	missing	-	-
+three/addons/lights/SunShadowNode.js#SunShadowNode		#15	missing	missing	-	-
+three/addons/lights/SunShadowNode.js#sunShadow		#15	missing	missing	-	-
+three/addons/lines/Line2.js#Line2	three/addons#Line2	#9	missing	experimental	Drawing wide lines with round joins	drawing
+three/addons/lines/LineGeometry.js#LineGeometry	three/addons#LineGeometry	#9	missing	missing	-	-
+three/addons/lines/LineMaterial.js#LineMaterial	three/addons#LineMaterial	#9	missing	missing	-	-
+three/addons/lines/LineSegments2.js#LineSegments2	three/addons#LineSegments2	#9	missing	experimental	Drawing pixel-sized independent segments	drawing
+three/addons/lines/LineSegmentsGeometry.js#LineSegmentsGeometry	three/addons#LineSegmentsGeometry	#9	missing	missing	-	-
+three/addons/lines/Wireframe.js#Wireframe	three/addons#Wireframe	#9	missing	experimental	wireframe to screen-space segments	drawing
+three/addons/lines/WireframeGeometry2.js#WireframeGeometry2	three/addons#WireframeGeometry2	#9	missing	missing	-	-
+three/addons/lines/webgpu/Line2.js#Line2		#9	missing	missing	-	-
+three/addons/lines/webgpu/LineSegments2.js#LineSegments2		#9	missing	missing	-	-
+three/addons/lines/webgpu/Wireframe.js#Wireframe		#9	missing	missing	-	-
+three/addons/loaders/3DMLoader.js#Rhino3dmLoader	three/addons#Rhino3dmLoader	#28	missing	missing	-	-
+three/addons/loaders/3MFLoader.js#ThreeMFLoader	three/addons#ThreeMFLoader	#28	missing	missing	-	-
+three/addons/loaders/AMFLoader.js#AMFLoader	three/addons#AMFLoader	#28	missing	missing	-	-
+three/addons/loaders/BVHLoader.js#BVHLoader	three/addons#BVHLoader	#28	missing	missing	-	-
+three/addons/loaders/ColladaLoader.js#ColladaLoader	three/addons#ColladaLoader	#28	missing	missing	-	-
+three/addons/loaders/DDSLoader.js#DDSLoader	three/addons#DDSLoader	#27	missing	missing	-	-
+three/addons/loaders/DRACOLoader.js#DRACOLoader	three/addons#DRACOLoader	#27	missing	missing	-	-
+three/addons/loaders/DRACOLoader.js#DRACO_GLTF_CONFIG	three/addons#DRACO_GLTF_CONFIG	#27	missing	missing	-	-
+three/addons/loaders/EXRLoader.js#EXRLoader	three/addons#EXRLoader	#27	missing	missing	-	-
+three/addons/loaders/FBXLoader.js#FBXLoader	three/addons#FBXLoader	#28	missing	missing	-	-
+three/addons/loaders/FontLoader.js#Font	three/addons#Font	#28	missing	experimental	OutlineFont with authored glyph parts	blood
+three/addons/loaders/FontLoader.js#FontLoader	three/addons#FontLoader	#28	missing	missing	-	-
+three/addons/loaders/GCodeLoader.js#GCodeLoader	three/addons#GCodeLoader	#28	missing	missing	-	-
+three/addons/loaders/GLTFGaussianSplatLoaderExtension.js#GLTFGaussianSplatLoaderExtension	three/addons#GLTFGaussianSplatLoaderExtension	#27	missing	missing	-	-
+three/addons/loaders/GLTFLoader.js#GLTFLoader	three/addons#GLTFLoader	#13	missing	experimental	import_gltf and GltfModel.refresh (triangle meshes)	gltf
+three/addons/loaders/GaussianSplatPLYLoader.js#GaussianSplatPLYLoader		#28	missing	missing	-	-
+three/addons/loaders/HDRCubeTextureLoader.js#HDRCubeTextureLoader	three/addons#HDRCubeTextureLoader	#27	missing	missing	-	-
+three/addons/loaders/HDRLoader.js#HDRLoader	three/addons#HDRLoader	#27	missing	missing	-	-
+three/addons/loaders/IESLoader.js#IESLoader	three/addons#IESLoader	#28	missing	missing	-	-
+three/addons/loaders/JXLLoader.js#JXLLoader	three/addons#JXLLoader	#28	missing	missing	-	-
+three/addons/loaders/KMZLoader.js#KMZLoader	three/addons#KMZLoader	#28	missing	missing	-	-
+three/addons/loaders/KSPLATLoader.js#KSPLATLoader	three/addons#KSPLATLoader	#28	missing	missing	-	-
+three/addons/loaders/KTX2Loader.js#KTX2Loader	three/addons#KTX2Loader	#27	missing	missing	-	-
+three/addons/loaders/KTXLoader.js#KTXLoader	three/addons#KTXLoader	#27	missing	missing	-	-
+three/addons/loaders/LDrawLoader.js#LDrawLoader	three/addons#LDrawLoader	#28	missing	missing	-	-
+three/addons/loaders/LUT3dlLoader.js#LUT3dlLoader	three/addons#LUT3dlLoader	#28	missing	missing	-	-
+three/addons/loaders/LUTCubeLoader.js#LUTCubeLoader	three/addons#LUTCubeLoader	#28	missing	missing	-	-
+three/addons/loaders/LUTImageLoader.js#LUTImageLoader	three/addons#LUTImageLoader	#28	missing	missing	-	-
+three/addons/loaders/LWOLoader.js#LWOLoader	three/addons#LWOLoader	#28	missing	missing	-	-
+three/addons/loaders/MD2Loader.js#MD2Loader	three/addons#MD2Loader	#28	missing	missing	-	-
+three/addons/loaders/MDDLoader.js#MDDLoader	three/addons#MDDLoader	#28	missing	missing	-	-
+three/addons/loaders/MTLLoader.js#MTLLoader	three/addons#MTLLoader	#28	missing	missing	-	-
+three/addons/loaders/MaterialXLoader.js#MaterialXLoader		#28	missing	missing	-	-
+three/addons/loaders/NRRDLoader.js#NRRDLoader	three/addons#NRRDLoader	#28	missing	missing	-	-
+three/addons/loaders/OBJLoader.js#OBJLoader	three/addons#OBJLoader	#28	missing	missing	-	-
+three/addons/loaders/PCDLoader.js#PCDLoader	three/addons#PCDLoader	#28	missing	missing	-	-
+three/addons/loaders/PDBLoader.js#PDBLoader	three/addons#PDBLoader	#28	missing	missing	-	-
+three/addons/loaders/PLYLoader.js#PLYLoader	three/addons#PLYLoader	#28	missing	missing	-	-
+three/addons/loaders/PVRLoader.js#PVRLoader	three/addons#PVRLoader	#27	missing	missing	-	-
+three/addons/loaders/RGBELoader.js#RGBELoader	three/addons#RGBELoader	#27	missing	missing	-	-
+three/addons/loaders/SPLATLoader.js#SPLATLoader	three/addons#SPLATLoader	#28	missing	missing	-	-
+three/addons/loaders/SPZLoader.js#SPZLoader	three/addons#SPZLoader	#28	missing	missing	-	-
+three/addons/loaders/STLLoader.js#STLLoader	three/addons#STLLoader	#28	missing	missing	-	-
+three/addons/loaders/SVGLoader.js#SVGLoader	three/addons#SVGLoader	#28	missing	missing	-	-
+three/addons/loaders/TDSLoader.js#TDSLoader	three/addons#TDSLoader	#28	missing	missing	-	-
+three/addons/loaders/TGALoader.js#TGALoader	three/addons#TGALoader	#28	missing	missing	-	-
+three/addons/loaders/TIFFLoader.js#TIFFLoader	three/addons#TIFFLoader	#28	missing	missing	-	-
+three/addons/loaders/TTFLoader.js#TTFLoader	three/addons#TTFLoader	#28	missing	missing	-	-
+three/addons/loaders/USDLoader.js#USDLoader	three/addons#USDLoader	#28	missing	missing	-	-
+three/addons/loaders/USDZLoader.js#USDZLoader		#28	missing	missing	-	-
+three/addons/loaders/UltraHDRLoader.js#UltraHDRLoader	three/addons#UltraHDRLoader	#27	missing	missing	-	-
+three/addons/loaders/VOXLoader.js#VOXData3DTexture	three/addons#VOXData3DTexture	#28	missing	missing	-	-
+three/addons/loaders/VOXLoader.js#VOXLoader	three/addons#VOXLoader	#28	missing	missing	-	-
+three/addons/loaders/VOXLoader.js#VOXMesh	three/addons#VOXMesh	#28	missing	missing	-	-
+three/addons/loaders/VOXLoader.js#buildData3DTexture	three/addons#buildData3DTexture	#28	missing	missing	-	-
+three/addons/loaders/VOXLoader.js#buildMesh	three/addons#buildMesh	#28	missing	missing	-	-
+three/addons/loaders/VRMLLoader.js#VRMLLoader	three/addons#VRMLLoader	#28	missing	missing	-	-
+three/addons/loaders/VTKLoader.js#VTKLoader	three/addons#VTKLoader	#28	missing	missing	-	-
+three/addons/loaders/XYZLoader.js#XYZLoader	three/addons#XYZLoader	#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaComposer.js#ColladaComposer		#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaParser.js#ColladaParser		#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaParser.js#getElementsByTagName		#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaParser.js#parseFloats		#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaParser.js#parseId		#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaParser.js#parseInts		#28	missing	missing	-	-
+three/addons/loaders/collada/ColladaParser.js#parseStrings		#28	missing	missing	-	-
+three/addons/loaders/lwo/IFFParser.js#IFFParser		#28	missing	missing	-	-
+three/addons/loaders/lwo/LWO2Parser.js#LWO2Parser		#28	missing	missing	-	-
+three/addons/loaders/lwo/LWO3Parser.js#LWO3Parser		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXArchive.js#createArchiveResolver		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXArchive.js#isZipBuffer		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXArchive.js#readMtlxArchive		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXDocument.js#MaterialXDocument		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXHextile.js#mxHextileComputeBlendWeights		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXHextile.js#mxHextileCoord		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXInterfaceValidation.js#createStrictInterfaceValidator		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXLog.js#MaterialXLog		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXLog.js#MaterialXLogCodes		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXNodeDefs.js#getNodeDefNames		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXNodeDefs.js#resolveNodeDef		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js#default		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXNodeLibrary.js#MtlXLibrary		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#MaterialXSurfaceMappings		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#applyDisplacement		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#applyGltfPbrSurface		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#applyOpenPbrSurface		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#applyStandardSurface		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#applySurfaceUnlit		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#getSupportedSurfaceCategories		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#getSurfaceMapper		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#mappedGltfPbrInputs		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#mappedOpenPbrInputs		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#mappedStandardSurfaceInputs		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXSurfaceMappings.js#surfaceMapperRegistry		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#TEXTURE_ADDRESS_MODE_WRAPPING		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#getComponentCountForType		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#isBooleanNode		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#normalizeSpaceName		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#resolveTextureAddressMode		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#toBooleanNode		#28	missing	missing	-	-
+three/addons/loaders/materialx/MaterialXUtils.js#toVec3Channels		#28	missing	missing	-	-
+three/addons/loaders/materialx/compile/MaterialXCompileRegistry.js#compileNodeFromRegistry		#28	missing	missing	-	-
+three/addons/loaders/materialx/compile/MaterialXCompileRegistry.js#createMaterialXCompileRegistry		#28	missing	missing	-	-
+three/addons/loaders/materialx/parse/MaterialXParser.js#parseMaterialXNodeTree		#28	missing	missing	-	-
+three/addons/loaders/materialx/parse/MaterialXParser.js#parseMaterialXText		#28	missing	missing	-	-
+three/addons/loaders/usd/USDAParser.js#USDAParser		#28	missing	missing	-	-
+three/addons/loaders/usd/USDCParser.js#USDCParser		#28	missing	missing	-	-
+three/addons/loaders/usd/USDComposer.js#SpecType		#28	missing	missing	-	-
+three/addons/loaders/usd/USDComposer.js#USDComposer		#28	missing	missing	-	-
+three/addons/materials/LDrawConditionalLineMaterial.js#LDrawConditionalLineMaterial	three/addons#LDrawConditionalLineMaterial	#16	missing	missing	-	-
+three/addons/materials/LDrawConditionalLineNodeMaterial.js#LDrawConditionalLineMaterial		#16	missing	missing	-	-
+three/addons/materials/WoodNodeMaterial.js#Finishes		#16	missing	missing	-	-
+three/addons/materials/WoodNodeMaterial.js#GetWoodPreset		#16	missing	missing	-	-
+three/addons/materials/WoodNodeMaterial.js#WoodGenuses		#16	missing	missing	-	-
+three/addons/materials/WoodNodeMaterial.js#WoodNodeMaterial		#16	missing	missing	-	-
+three/addons/math/Capsule.js#Capsule	three/addons#Capsule	#4	missing	missing	-	-
+three/addons/math/ColorConverter.js#ColorConverter	three/addons#ColorConverter	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#DisplayP3ColorSpace	three/addons#ColorSpaces.DisplayP3ColorSpace	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#DisplayP3ColorSpaceImpl	three/addons#ColorSpaces.DisplayP3ColorSpaceImpl	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#ExtendedSRGBColorSpace	three/addons#ColorSpaces.ExtendedSRGBColorSpace	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#ExtendedSRGBColorSpaceImpl	three/addons#ColorSpaces.ExtendedSRGBColorSpaceImpl	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#LinearDisplayP3ColorSpace	three/addons#ColorSpaces.LinearDisplayP3ColorSpace	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#LinearDisplayP3ColorSpaceImpl	three/addons#ColorSpaces.LinearDisplayP3ColorSpaceImpl	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#LinearRec2020ColorSpace	three/addons#ColorSpaces.LinearRec2020ColorSpace	#4	missing	missing	-	-
+three/addons/math/ColorSpaces.js#LinearRec2020ColorSpaceImpl	three/addons#ColorSpaces.LinearRec2020ColorSpaceImpl	#4	missing	missing	-	-
+three/addons/math/ConvexHull.js#ConvexHull	three/addons#ConvexHull	#4	missing	missing	-	-
+three/addons/math/ConvexHull.js#Face	three/addons#Face	#4	missing	missing	-	-
+three/addons/math/ConvexHull.js#HalfEdge	three/addons#HalfEdge	#4	missing	missing	-	-
+three/addons/math/ConvexHull.js#VertexList	three/addons#VertexList	#4	missing	missing	-	-
+three/addons/math/ConvexHull.js#VertexNode	three/addons#VertexNode	#4	missing	missing	-	-
+three/addons/math/Halton.js#halton		#4	missing	missing	-	-
+three/addons/math/Halton.js#haltonSequence		#4	missing	missing	-	-
+three/addons/math/ImprovedNoise.js#ImprovedNoise	three/addons#ImprovedNoise	#4	missing	missing	-	-
+three/addons/math/Lut.js#ColorMapKeywords	three/addons#ColorMapKeywords	#4	missing	missing	-	-
+three/addons/math/Lut.js#Lut	three/addons#Lut	#4	missing	missing	-	-
+three/addons/math/MeshSurfaceSampler.js#MeshSurfaceSampler	three/addons#MeshSurfaceSampler	#4	missing	missing	-	-
+three/addons/math/OBB.js#OBB	three/addons#OBB	#4	missing	missing	-	-
+three/addons/math/Octree.js#Octree	three/addons#Octree	#4	missing	missing	-	-
+three/addons/math/SimplexNoise.js#SimplexNoise	three/addons#SimplexNoise	#4	missing	missing	-	-
+three/addons/misc/ConvexObjectBreaker.js#ConvexObjectBreaker	three/addons#ConvexObjectBreaker	#32	missing	missing	-	-
+three/addons/misc/GPUComputationRenderer.js#GPUComputationRenderer	three/addons#GPUComputationRenderer	#32	missing	missing	-	-
+three/addons/misc/Gyroscope.js#Gyroscope	three/addons#Gyroscope	#32	missing	missing	-	-
+three/addons/misc/LoadingScreen.js#LoadingScreen		#32	missing	missing	-	-
+three/addons/misc/MD2Character.js#MD2Character	three/addons#MD2Character	#32	missing	missing	-	-
+three/addons/misc/MD2CharacterComplex.js#MD2CharacterComplex	three/addons#MD2CharacterComplex	#32	missing	missing	-	-
+three/addons/misc/MorphAnimMesh.js#MorphAnimMesh	three/addons#MorphAnimMesh	#32	missing	missing	-	-
+three/addons/misc/MorphBlendMesh.js#MorphBlendMesh	three/addons#MorphBlendMesh	#32	missing	missing	-	-
+three/addons/misc/ProgressiveLightMapGPU.js#ProgressiveLightMap		#32	missing	missing	-	-
+three/addons/misc/RollerCoaster.js#RollerCoasterGeometry	three/addons#RollerCoasterGeometry	#32	missing	missing	-	-
+three/addons/misc/RollerCoaster.js#RollerCoasterLiftersGeometry	three/addons#RollerCoasterLiftersGeometry	#32	missing	missing	-	-
+three/addons/misc/RollerCoaster.js#RollerCoasterShadowGeometry	three/addons#RollerCoasterShadowGeometry	#32	missing	missing	-	-
+three/addons/misc/RollerCoaster.js#SkyGeometry	three/addons#SkyGeometry	#32	missing	missing	-	-
+three/addons/misc/RollerCoaster.js#TreesGeometry	three/addons#TreesGeometry	#32	missing	missing	-	-
+three/addons/misc/Sculptor.js#Sculptor	three/addons#Sculptor	#32	missing	missing	-	-
+three/addons/misc/SculptorMesh.js#SculptorMesh		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#areaCenter		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#areaNormal		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#decimationPass		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#getFrontVertices		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#subdivisionPass		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolBrush		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolCrease		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolDrag		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolFlatten		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolInflate		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolPinch		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolScale		#32	missing	missing	-	-
+three/addons/misc/SculptorTools.js#toolSmooth		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#MAX_FLAG		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#TRI_INDEX		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#falloff		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#getMemory		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#intersectionRayTriangle		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#removeElement		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#replaceElement		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#sqrDist		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#tidy		#32	missing	missing	-	-
+three/addons/misc/SculptorUtils.js#triangleInsideSphere		#32	missing	missing	-	-
+three/addons/misc/TileCreasedNormalsPlugin.js#TileCreasedNormalsPlugin	three/addons#TileCreasedNormalsPlugin	#32	missing	missing	-	-
+three/addons/misc/TubePainter.js#TubePainter	three/addons#TubePainter	#32	missing	missing	-	-
+three/addons/misc/Volume.js#Volume	three/addons#Volume	#32	missing	missing	-	-
+three/addons/misc/VolumeSlice.js#VolumeSlice	three/addons#VolumeSlice	#32	missing	missing	-	-
+three/addons/modifiers/CurveModifier.js#Flow	three/addons#Flow	#32	missing	missing	-	-
+three/addons/modifiers/CurveModifier.js#InstancedFlow	three/addons#InstancedFlow	#32	missing	missing	-	-
+three/addons/modifiers/CurveModifierGPU.js#Flow		#32	missing	missing	-	-
+three/addons/modifiers/EdgeSplitModifier.js#EdgeSplitModifier	three/addons#EdgeSplitModifier	#32	missing	missing	-	-
+three/addons/modifiers/SimplifyModifier.js#SimplifyModifier	three/addons#SimplifyModifier	#32	missing	missing	-	-
+three/addons/modifiers/TessellateModifier.js#TessellateModifier	three/addons#TessellateModifier	#32	missing	missing	-	-
+three/addons/objects/GaussianSplat.js#GaussianSplat	three/addons#GaussianSplat	#32	missing	missing	-	-
+three/addons/objects/GroundedSkybox.js#GroundedSkybox	three/addons#GroundedSkybox	#32	missing	missing	-	-
+three/addons/objects/Impostor.js#Impostor		#32	missing	missing	-	-
+three/addons/objects/Lensflare.js#Lensflare	three/addons#Lensflare	#32	missing	missing	-	-
+three/addons/objects/Lensflare.js#LensflareElement	three/addons#LensflareElement	#32	missing	missing	-	-
+three/addons/objects/LensflareMesh.js#LensflareElement		#32	missing	missing	-	-
+three/addons/objects/LensflareMesh.js#LensflareMesh		#32	missing	missing	-	-
+three/addons/objects/MarchingCubes.js#MarchingCubes	three/addons#MarchingCubes	#32	missing	missing	-	-
+three/addons/objects/MarchingCubes.js#edgeTable	three/addons#edgeTable	#32	missing	missing	-	-
+three/addons/objects/MarchingCubes.js#triTable	three/addons#triTable	#32	missing	missing	-	-
+three/addons/objects/Reflector.js#Reflector	three/addons#Reflector	#32	missing	missing	-	-
+three/addons/objects/ShadowMesh.js#ShadowMesh	three/addons#ShadowMesh	#32	missing	missing	-	-
+three/addons/objects/Sky.js#Sky	three/addons#Sky	#32	missing	missing	-	-
+three/addons/objects/SkyMesh.js#SkyMesh		#32	missing	missing	-	-
+three/addons/objects/SkyMesh.js#SkyNode		#32	missing	missing	-	-
+three/addons/objects/SkyMesh.js#sky		#32	missing	missing	-	-
+three/addons/objects/Water.js#Water	three/addons#Water	#32	missing	missing	-	-
+three/addons/objects/Water2Mesh.js#WaterMesh		#32	missing	missing	-	-
+three/addons/objects/WaterMesh.js#WaterMesh		#32	missing	missing	-	-
+three/addons/offscreen/jank.js#default		#10	missing	missing	-	-
+three/addons/offscreen/offscreen.js		#10	missing	missing	-	-
+three/addons/offscreen/scene.js#default		#10	missing	missing	-	-
+three/addons/physics/AmmoPhysics.js#AmmoPhysics	three/addons#AmmoPhysics	#32	missing	missing	-	-
+three/addons/physics/JoltPhysics.js#JoltPhysics	three/addons#JoltPhysics	#32	missing	missing	-	-
+three/addons/physics/RapierPhysics.js#RapierPhysics	three/addons#RapierPhysics	#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#CULLED		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#LOD_MASK		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#MeshletBatch		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#MeshletDrawingPipeline		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#cacheAttributes		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#createDebugMaterial		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#createDitherMask		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#createDrawMaterial		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#createOcclusion		#32	missing	missing	-	-
+three/addons/pipelines/MeshletDrawingPipeline.js#getQueueCapacity		#32	missing	missing	-	-
+three/addons/pipelines/VisibilityBufferDrawingPipeline.js#VisibilityBufferDrawingPipeline		#32	missing	missing	-	-
+three/addons/postprocessing/AfterimagePass.js#AfterimagePass	three/addons#AfterimagePass	#19	missing	missing	-	-
+three/addons/postprocessing/BloomPass.js#BloomPass	three/addons#BloomPass	#19	missing	missing	-	-
+three/addons/postprocessing/BokehPass.js#BokehPass	three/addons#BokehPass	#19	missing	missing	-	-
+three/addons/postprocessing/ClearPass.js#ClearPass	three/addons#ClearPass	#19	missing	missing	-	-
+three/addons/postprocessing/CubeTexturePass.js#CubeTexturePass	three/addons#CubeTexturePass	#19	missing	missing	-	-
+three/addons/postprocessing/DotScreenPass.js#DotScreenPass	three/addons#DotScreenPass	#19	missing	missing	-	-
+three/addons/postprocessing/EffectComposer.js#EffectComposer	three/addons#EffectComposer	#19	missing	missing	-	-
+three/addons/postprocessing/FXAAPass.js#FXAAPass	three/addons#FXAAPass	#19	missing	missing	-	-
+three/addons/postprocessing/FilmPass.js#FilmPass	three/addons#FilmPass	#19	missing	missing	-	-
+three/addons/postprocessing/GlitchPass.js#GlitchPass	three/addons#GlitchPass	#19	missing	missing	-	-
+three/addons/postprocessing/HalftonePass.js#HalftonePass	three/addons#HalftonePass	#19	missing	missing	-	-
+three/addons/postprocessing/LUTPass.js#LUTPass	three/addons#LUTPass	#19	missing	missing	-	-
+three/addons/postprocessing/MaskPass.js#ClearMaskPass	three/addons#ClearMaskPass	#19	missing	missing	-	-
+three/addons/postprocessing/MaskPass.js#MaskPass	three/addons#MaskPass	#19	missing	missing	-	-
+three/addons/postprocessing/OutlinePass.js#OutlinePass	three/addons#OutlinePass	#19	missing	missing	-	-
+three/addons/postprocessing/OutputPass.js#OutputPass	three/addons#OutputPass	#19	missing	missing	-	-
+three/addons/postprocessing/Pass.js#FullScreenQuad	three/addons#FullScreenQuad	#19	missing	missing	-	-
+three/addons/postprocessing/Pass.js#Pass	three/addons#Pass	#19	missing	missing	-	-
+three/addons/postprocessing/RenderPass.js#RenderPass	three/addons#RenderPass	#19	missing	missing	-	-
+three/addons/postprocessing/RenderPixelatedPass.js#RenderPixelatedPass	three/addons#RenderPixelatedPass	#19	missing	missing	-	-
+three/addons/postprocessing/RenderTransitionPass.js#RenderTransitionPass	three/addons#RenderTransitionPass	#19	missing	missing	-	-
+three/addons/postprocessing/SMAAPass.js#SMAAPass	three/addons#SMAAPass	#19	missing	missing	-	-
+three/addons/postprocessing/SSAARenderPass.js#SSAARenderPass	three/addons#SSAARenderPass	#19	missing	missing	-	-
+three/addons/postprocessing/ShaderPass.js#ShaderPass	three/addons#ShaderPass	#19	missing	missing	-	-
+three/addons/postprocessing/TexturePass.js#TexturePass	three/addons#TexturePass	#19	missing	missing	-	-
+three/addons/postprocessing/UnrealBloomPass.js#UnrealBloomPass	three/addons#UnrealBloomPass	#19	missing	missing	-	-
+three/addons/renderers/CSS2DRenderer.js#CSS2DObject	three/addons#CSS2DObject	#30	missing	missing	-	-
+three/addons/renderers/CSS2DRenderer.js#CSS2DRenderer	three/addons#CSS2DRenderer	#30	missing	missing	-	-
+three/addons/renderers/CSS3DRenderer.js#CSS3DObject	three/addons#CSS3DObject	#30	missing	missing	-	-
+three/addons/renderers/CSS3DRenderer.js#CSS3DRenderer	three/addons#CSS3DRenderer	#30	missing	missing	-	-
+three/addons/renderers/CSS3DRenderer.js#CSS3DSprite	three/addons#CSS3DSprite	#30	missing	missing	-	-
+three/addons/renderers/Projector.js#Projector	three/addons#Projector	#30	missing	missing	-	-
+three/addons/renderers/Projector.js#RenderableFace	three/addons#RenderableFace	#30	missing	missing	-	-
+three/addons/renderers/Projector.js#RenderableLine	three/addons#RenderableLine	#30	missing	missing	-	-
+three/addons/renderers/Projector.js#RenderableObject	three/addons#RenderableObject	#30	missing	missing	-	-
+three/addons/renderers/Projector.js#RenderableSprite	three/addons#RenderableSprite	#30	missing	missing	-	-
+three/addons/renderers/Projector.js#RenderableVertex	three/addons#RenderableVertex	#30	missing	missing	-	-
+three/addons/renderers/SVGRenderer.js#SVGObject	three/addons#SVGObject	#30	missing	missing	-	-
+three/addons/renderers/SVGRenderer.js#SVGRenderer	three/addons#SVGRenderer	#30	missing	missing	-	-
+three/addons/shaders/AfterimageShader.js#AfterimageShader	three/addons#AfterimageShader	#19	missing	missing	-	-
+three/addons/shaders/BleachBypassShader.js#BleachBypassShader	three/addons#BleachBypassShader	#19	missing	missing	-	-
+three/addons/shaders/BokehShader.js#BokehShader	three/addons#BokehShader	#19	missing	missing	-	-
+three/addons/shaders/BokehShader2.js#BokehDepthShader		#19	missing	missing	-	-
+three/addons/shaders/BokehShader2.js#BokehShader	three/addons#BokehShader2	#19	missing	missing	-	-
+three/addons/shaders/BrightnessContrastShader.js#BrightnessContrastShader	three/addons#BrightnessContrastShader	#19	missing	missing	-	-
+three/addons/shaders/ColorCorrectionShader.js#ColorCorrectionShader	three/addons#ColorCorrectionShader	#19	missing	missing	-	-
+three/addons/shaders/ColorifyShader.js#ColorifyShader	three/addons#ColorifyShader	#19	missing	missing	-	-
+three/addons/shaders/ConvolutionShader.js#ConvolutionShader	three/addons#ConvolutionShader	#19	missing	missing	-	-
+three/addons/shaders/CopyShader.js#CopyShader	three/addons#CopyShader	#19	missing	missing	-	-
+three/addons/shaders/DigitalGlitch.js#DigitalGlitch	three/addons#DigitalGlitch	#19	missing	missing	-	-
+three/addons/shaders/DotScreenShader.js#DotScreenShader	three/addons#DotScreenShader	#19	missing	missing	-	-
+three/addons/shaders/FXAAShader.js#FXAAShader	three/addons#FXAAShader	#19	missing	missing	-	-
+three/addons/shaders/FilmShader.js#FilmShader	three/addons#FilmShader	#19	missing	missing	-	-
+three/addons/shaders/FocusShader.js#FocusShader	three/addons#FocusShader	#19	missing	missing	-	-
+three/addons/shaders/HalftoneShader.js#HalftoneShader	three/addons#HalftoneShader	#19	missing	missing	-	-
+three/addons/shaders/HorizontalBlurShader.js#HorizontalBlurShader	three/addons#HorizontalBlurShader	#19	missing	missing	-	-
+three/addons/shaders/HorizontalTiltShiftShader.js#HorizontalTiltShiftShader	three/addons#HorizontalTiltShiftShader	#19	missing	missing	-	-
+three/addons/shaders/HueSaturationShader.js#HueSaturationShader	three/addons#HueSaturationShader	#19	missing	missing	-	-
+three/addons/shaders/KaleidoShader.js#KaleidoShader	three/addons#KaleidoShader	#19	missing	missing	-	-
+three/addons/shaders/LuminosityHighPassShader.js#LuminosityHighPassShader	three/addons#LuminosityHighPassShader	#19	missing	missing	-	-
+three/addons/shaders/LuminosityShader.js#LuminosityShader	three/addons#LuminosityShader	#19	missing	missing	-	-
+three/addons/shaders/MirrorShader.js#MirrorShader	three/addons#MirrorShader	#19	missing	missing	-	-
+three/addons/shaders/OutputShader.js#OutputShader	three/addons#OutputShader	#19	missing	missing	-	-
+three/addons/shaders/RGBShiftShader.js#RGBShiftShader	three/addons#RGBShiftShader	#19	missing	missing	-	-
+three/addons/shaders/SMAAShader.js#SMAABlendShader	three/addons#SMAABlendShader	#19	missing	missing	-	-
+three/addons/shaders/SMAAShader.js#SMAAEdgesShader	three/addons#SMAAEdgesShader	#19	missing	missing	-	-
+three/addons/shaders/SMAAShader.js#SMAAWeightsShader	three/addons#SMAAWeightsShader	#19	missing	missing	-	-
+three/addons/shaders/SepiaShader.js#SepiaShader	three/addons#SepiaShader	#19	missing	missing	-	-
+three/addons/shaders/SobelOperatorShader.js#SobelOperatorShader	three/addons#SobelOperatorShader	#19	missing	missing	-	-
+three/addons/shaders/TechnicolorShader.js#TechnicolorShader	three/addons#TechnicolorShader	#19	missing	missing	-	-
+three/addons/shaders/ToonShader.js#ToonShader1	three/addons#ToonShader1	#19	missing	missing	-	-
+three/addons/shaders/ToonShader.js#ToonShader2	three/addons#ToonShader2	#19	missing	missing	-	-
+three/addons/shaders/ToonShader.js#ToonShaderDotted	three/addons#ToonShaderDotted	#19	missing	missing	-	-
+three/addons/shaders/ToonShader.js#ToonShaderHatching	three/addons#ToonShaderHatching	#19	missing	missing	-	-
+three/addons/shaders/TriangleBlurShader.js#TriangleBlurShader	three/addons#TriangleBlurShader	#19	missing	missing	-	-
+three/addons/shaders/VelocityShader.js#VelocityShader	three/addons#VelocityShader	#19	missing	missing	-	-
+three/addons/shaders/VerticalBlurShader.js#VerticalBlurShader	three/addons#VerticalBlurShader	#19	missing	missing	-	-
+three/addons/shaders/VerticalTiltShiftShader.js#VerticalTiltShiftShader	three/addons#VerticalTiltShiftShader	#19	missing	missing	-	-
+three/addons/shaders/VignetteShader.js#VignetteShader	three/addons#VignetteShader	#19	missing	missing	-	-
+three/addons/shaders/VolumeShader.js#VolumeRenderShader1	three/addons#VolumeRenderShader1	#19	missing	missing	-	-
+three/addons/textures/FlakesTexture.js#FlakesTexture	three/addons#FlakesTexture	#11	missing	missing	-	-
+three/addons/transpiler/AST.js#ASTNode		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Accessor		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#AccessorElements		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Break		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Comment		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Conditional		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Continue		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Discard		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#DynamicElement		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Expression		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#For		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#FunctionCall		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#FunctionDeclaration		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#FunctionParameter		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Number		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Operator		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Program		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Return		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#StaticElement		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#String		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#StructDefinition		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#StructMember		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Switch		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#SwitchCase		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Ternary		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Unary		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Uniform		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#VariableDeclaration		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#Varying		#24	missing	missing	-	-
+three/addons/transpiler/AST.js#While		#24	missing	missing	-	-
+three/addons/transpiler/GLSLDecoder.js#default		#24	missing	missing	-	-
+three/addons/transpiler/Linker.js#default		#24	missing	missing	-	-
+three/addons/transpiler/ShaderToyDecoder.js#default		#24	missing	missing	-	-
+three/addons/transpiler/TSLEncoder.js#default		#24	missing	missing	-	-
+three/addons/transpiler/Transpiler.js#default		#24	missing	missing	-	-
+three/addons/transpiler/TranspilerUtils.js#isBuiltinType		#24	missing	missing	-	-
+three/addons/transpiler/TranspilerUtils.js#isExpression		#24	missing	missing	-	-
+three/addons/transpiler/TranspilerUtils.js#isPrimitive		#24	missing	missing	-	-
+three/addons/transpiler/TranspilerUtils.js#toFloatType		#24	missing	missing	-	-
+three/addons/transpiler/WGSLEncoder.js#default		#24	missing	missing	-	-
+three/addons/tsl/WebGLNodesHandler.js#WebGLNodesHandler		#24	missing	missing	-	-
+three/addons/tsl/display/AfterImageNode.js#afterImage		#24	missing	missing	-	-
+three/addons/tsl/display/AfterImageNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/AnaglyphPassNode.js#AnaglyphAlgorithm		#24	missing	missing	-	-
+three/addons/tsl/display/AnaglyphPassNode.js#AnaglyphColorMode		#24	missing	missing	-	-
+three/addons/tsl/display/AnaglyphPassNode.js#anaglyphPass		#24	missing	missing	-	-
+three/addons/tsl/display/AnaglyphPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/BilateralBlurNode.js#bilateralBlur		#24	missing	missing	-	-
+three/addons/tsl/display/BilateralBlurNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/BleachBypass.js#bleach		#24	missing	missing	-	-
+three/addons/tsl/display/BloomNode.js#bloom		#24	missing	missing	-	-
+three/addons/tsl/display/BloomNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/CRT.js#barrelMask		#24	missing	missing	-	-
+three/addons/tsl/display/CRT.js#barrelUV		#24	missing	missing	-	-
+three/addons/tsl/display/CRT.js#colorBleeding		#24	missing	missing	-	-
+three/addons/tsl/display/CRT.js#scanlines		#24	missing	missing	-	-
+three/addons/tsl/display/CRT.js#vignette		#24	missing	missing	-	-
+three/addons/tsl/display/ChromaticAberrationNode.js#chromaticAberration		#24	missing	missing	-	-
+three/addons/tsl/display/ChromaticAberrationNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/DenoiseNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/DenoiseNode.js#denoise		#24	missing	missing	-	-
+three/addons/tsl/display/DenoiseNode.js#temporalDenoise		#24	missing	missing	-	-
+three/addons/tsl/display/DepthOfFieldNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/DepthOfFieldNode.js#dof		#24	missing	missing	-	-
+three/addons/tsl/display/DotScreenNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/DotScreenNode.js#dotScreen		#24	missing	missing	-	-
+three/addons/tsl/display/FSR1Node.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/FSR1Node.js#fsr1		#24	missing	missing	-	-
+three/addons/tsl/display/FXAANode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/FXAANode.js#fxaa		#24	missing	missing	-	-
+three/addons/tsl/display/FilmNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/FilmNode.js#film		#24	missing	missing	-	-
+three/addons/tsl/display/GTAONode.js#ao		#24	missing	missing	-	-
+three/addons/tsl/display/GTAONode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/GaussianBlurNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/GaussianBlurNode.js#gaussianBlur		#24	missing	missing	-	-
+three/addons/tsl/display/GaussianBlurNode.js#premultipliedGaussianBlur		#24	missing	missing	-	-
+three/addons/tsl/display/GodraysNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/GodraysNode.js#godrays		#24	missing	missing	-	-
+three/addons/tsl/display/LensflareNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/LensflareNode.js#lensflare		#24	missing	missing	-	-
+three/addons/tsl/display/Lut3DNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/Lut3DNode.js#lut3D		#24	missing	missing	-	-
+three/addons/tsl/display/MotionBlur.js#motionBlur		#24	missing	missing	-	-
+three/addons/tsl/display/OITPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/OITPassNode.js#oitPass		#24	missing	missing	-	-
+three/addons/tsl/display/OutlineNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/OutlineNode.js#outline		#24	missing	missing	-	-
+three/addons/tsl/display/ParallaxBarrierPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/ParallaxBarrierPassNode.js#parallaxBarrierPass		#24	missing	missing	-	-
+three/addons/tsl/display/PixelationPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/PixelationPassNode.js#pixelationPass		#24	missing	missing	-	-
+three/addons/tsl/display/RGBShiftNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/RGBShiftNode.js#rgbShift		#24	missing	missing	-	-
+three/addons/tsl/display/RecurrentDenoiseNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/RecurrentDenoiseNode.js#recurrentDenoise		#24	missing	missing	-	-
+three/addons/tsl/display/ReprojectedBeautyNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/ReprojectedBeautyNode.js#reprojectedBeauty		#24	missing	missing	-	-
+three/addons/tsl/display/RetroPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/RetroPassNode.js#retroPass		#24	missing	missing	-	-
+three/addons/tsl/display/SMAANode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SMAANode.js#smaa		#24	missing	missing	-	-
+three/addons/tsl/display/SSAAPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SSAAPassNode.js#ssaaPass		#24	missing	missing	-	-
+three/addons/tsl/display/SSAONode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SSAONode.js#ssao		#24	missing	missing	-	-
+three/addons/tsl/display/SSGINode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SSGINode.js#ssgi		#24	missing	missing	-	-
+three/addons/tsl/display/SSRNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SSRNode.js#ssr		#24	missing	missing	-	-
+three/addons/tsl/display/SSSNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SSSNode.js#sss		#24	missing	missing	-	-
+three/addons/tsl/display/Sepia.js#sepia		#24	missing	missing	-	-
+three/addons/tsl/display/Shape.js#circle		#24	missing	missing	-	-
+three/addons/tsl/display/SharpenNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SharpenNode.js#sharpen		#24	missing	missing	-	-
+three/addons/tsl/display/SobelOperatorNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/SobelOperatorNode.js#sobel		#24	missing	missing	-	-
+three/addons/tsl/display/StereoCompositePassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/StereoPassNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/StereoPassNode.js#stereoPass		#24	missing	missing	-	-
+three/addons/tsl/display/TAAUNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/TAAUNode.js#taau		#24	missing	missing	-	-
+three/addons/tsl/display/TRAANode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/TRAANode.js#traa		#24	missing	missing	-	-
+three/addons/tsl/display/TemporalReprojectNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/TemporalReprojectNode.js#temporalReproject		#24	missing	missing	-	-
+three/addons/tsl/display/TransitionNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/display/TransitionNode.js#transition		#24	missing	missing	-	-
+three/addons/tsl/display/boxBlur.js#boxBlur		#24	missing	missing	-	-
+three/addons/tsl/display/depthAwareBlend.js#depthAwareBlend		#24	missing	missing	-	-
+three/addons/tsl/display/depthAwareBlur.js#depthAwareBlur		#24	missing	missing	-	-
+three/addons/tsl/display/hashBlur.js#hashBlur		#24	missing	missing	-	-
+three/addons/tsl/display/lensDirt.js#lensDirt		#24	missing	missing	-	-
+three/addons/tsl/display/radialBlur.js#radialBlur		#24	missing	missing	-	-
+three/addons/tsl/lighting/ClusteredLightsNode.js#clusteredLights		#24	missing	missing	-	-
+three/addons/tsl/lighting/ClusteredLightsNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/lighting/DynamicLightsNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/lighting/DynamicLightsNode.js#dynamicLights		#24	missing	missing	-	-
+three/addons/tsl/lighting/LightProbeGridNode.js#ATLAS_PADDING		#24	missing	missing	-	-
+three/addons/tsl/lighting/LightProbeGridNode.js#LightProbeGridNode		#24	missing	missing	-	-
+three/addons/tsl/lighting/LightProbeGridNode.js#evaluateGridIrradiance		#24	missing	missing	-	-
+three/addons/tsl/lighting/data/AmbientLightDataNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/lighting/data/DirectionalLightDataNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/lighting/data/HemisphereLightDataNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/lighting/data/PointLightDataNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/lighting/data/SpotLightDataNode.js#default		#24	missing	missing	-	-
+three/addons/tsl/math/Bayer.js#bayer16		#24	missing	missing	-	-
+three/addons/tsl/math/Bayer.js#bayerDither		#24	missing	missing	-	-
+three/addons/tsl/math/curlNoise.js#curlNoise		#24	missing	missing	-	-
+three/addons/tsl/math/curlNoise.js#permute		#24	missing	missing	-	-
+three/addons/tsl/math/curlNoise.js#snoise		#24	missing	missing	-	-
+three/addons/tsl/math/curlNoise.js#snoiseVec3		#24	missing	missing	-	-
+three/addons/tsl/math/voronoiNoise.js#hash2d		#24	missing	missing	-	-
+three/addons/tsl/math/voronoiNoise.js#hash3d		#24	missing	missing	-	-
+three/addons/tsl/math/voronoiNoise.js#voronoi2d		#24	missing	missing	-	-
+three/addons/tsl/math/voronoiNoise.js#voronoi3d		#24	missing	missing	-	-
+three/addons/tsl/shadows/TileShadowNode.js#TileShadowNode		#24	missing	missing	-	-
+three/addons/tsl/shadows/TileShadowNodeHelper.js#TileShadowNodeHelper		#24	missing	missing	-	-
+three/addons/tsl/utils/GroundedSkybox.js#getGroundProjectedNormal		#24	missing	missing	-	-
+three/addons/tsl/utils/HierarchicalHashedWeyl.js#bindHierarchicalHashedWeyl		#24	missing	missing	-	-
+three/addons/tsl/utils/HierarchicalHashedWeyl.js#hierarchicalHashedWeyl		#24	missing	missing	-	-
+three/addons/tsl/utils/ImpostorUtils.js#impostorBlendDither		#24	missing	missing	-	-
+three/addons/tsl/utils/ImpostorUtils.js#impostorBlendLinear		#24	missing	missing	-	-
+three/addons/tsl/utils/RNoise.js#R1_STEPS		#24	missing	missing	-	-
+three/addons/tsl/utils/RNoise.js#R2_STEPS		#24	missing	missing	-	-
+three/addons/tsl/utils/RNoise.js#R3_STEPS		#24	missing	missing	-	-
+three/addons/tsl/utils/RNoise.js#R4_STEPS		#24	missing	missing	-	-
+three/addons/tsl/utils/RNoise.js#bindAnalyticNoise		#24	missing	missing	-	-
+three/addons/tsl/utils/RNoise.js#rSequence		#24	missing	missing	-	-
+three/addons/tsl/utils/Raymarching.js#RaymarchingBox		#24	missing	missing	-	-
+three/addons/tsl/utils/SoftParticles.js#softParticles		#24	missing	missing	-	-
+three/addons/tsl/utils/SpecularHelpers.js#ENV_RAY_LENGTH		#24	missing	missing	-	-
+three/addons/tsl/utils/SpecularHelpers.js#ENV_RAY_LENGTH_THRESHOLD		#24	missing	missing	-	-
+three/addons/tsl/utils/SpecularHelpers.js#getSpecularDominantFactor		#24	missing	missing	-	-
+three/addons/tsl/utils/SpecularHelpers.js#ggxReflectionSample		#24	missing	missing	-	-
+three/addons/tsl/utils/TAAUtils.js#clipAABB		#24	missing	missing	-	-
+three/addons/tsl/utils/TAAUtils.js#flickerReduction		#24	missing	missing	-	-
+three/addons/tsl/utils/TAAUtils.js#sampleCurrentDepth		#24	missing	missing	-	-
+three/addons/tsl/utils/traceLinear.js#traceLinear		#24	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#computeMikkTSpaceTangents	three/addons#BufferGeometryUtils.computeMikkTSpaceTangents	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#computeMorphedAttributes	three/addons#BufferGeometryUtils.computeMorphedAttributes	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#deepCloneAttribute	three/addons#BufferGeometryUtils.deepCloneAttribute	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#deinterleaveAttribute	three/addons#BufferGeometryUtils.deinterleaveAttribute	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#deinterleaveGeometry	three/addons#BufferGeometryUtils.deinterleaveGeometry	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#estimateBytesUsed	three/addons#BufferGeometryUtils.estimateBytesUsed	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#interleaveAttributes	three/addons#BufferGeometryUtils.interleaveAttributes	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#mergeAttributes	three/addons#BufferGeometryUtils.mergeAttributes	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#mergeGeometries	three/addons#BufferGeometryUtils.mergeGeometries	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#mergeGroups	three/addons#BufferGeometryUtils.mergeGroups	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#mergeVertices	three/addons#BufferGeometryUtils.mergeVertices	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#remapAttribute	three/addons#BufferGeometryUtils.remapAttribute	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#toCreasedNormals	three/addons#BufferGeometryUtils.toCreasedNormals	#8	missing	missing	-	-
+three/addons/utils/BufferGeometryUtils.js#toTrianglesDrawMode	three/addons#BufferGeometryUtils.toTrianglesDrawMode	#8	missing	missing	-	-
+three/addons/utils/CameraUtils.js#frameCorners	three/addons#CameraUtils.frameCorners	#4	missing	missing	-	-
+three/addons/utils/ColorUtils.js#setKelvin	three/addons#ColorUtils.setKelvin	#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#SH_BAND_COMPONENTS		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#SH_BAND_WORDS		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#SH_C0		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#createGaussianSplatGeometry		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#createPackedSphericalHarmonicsBand		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#getSphericalHarmonicsDegree		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#linearToSH0		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#sh0ToLinear		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#sigmoid		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#writeColorBytes		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#writeColorBytesFromSH0		#32	missing	missing	-	-
+three/addons/utils/GaussianSplatUtils.js#writeCovariance		#32	missing	missing	-	-
+three/addons/utils/GeometryCompressionUtils.js#compressNormals	three/addons#GeometryCompressionUtils.compressNormals	#32	missing	missing	-	-
+three/addons/utils/GeometryCompressionUtils.js#compressPositions	three/addons#GeometryCompressionUtils.compressPositions	#32	missing	missing	-	-
+three/addons/utils/GeometryCompressionUtils.js#compressUvs	three/addons#GeometryCompressionUtils.compressUvs	#32	missing	missing	-	-
+three/addons/utils/GeometryUtils.js#gosper	three/addons#GeometryUtils.gosper	#32	missing	missing	-	-
+three/addons/utils/GeometryUtils.js#hilbert2D	three/addons#GeometryUtils.hilbert2D	#32	missing	missing	-	-
+three/addons/utils/GeometryUtils.js#hilbert3D	three/addons#GeometryUtils.hilbert3D	#32	missing	missing	-	-
+three/addons/utils/GutterFillGenerator.js#GutterFillGenerator		#32	missing	missing	-	-
+three/addons/utils/ImpostorAtlas.js#ImpostorAtlas		#32	missing	missing	-	-
+three/addons/utils/LDrawUtils.js#LDrawUtils	three/addons#LDrawUtils	#32	missing	missing	-	-
+three/addons/utils/MeshletGeometryUtils.js#CHUNK_STRIDE		#32	missing	missing	-	-
+three/addons/utils/MeshletGeometryUtils.js#MAX_LODS		#32	missing	missing	-	-
+three/addons/utils/MeshletGeometryUtils.js#MESHLET_SIZE		#32	missing	missing	-	-
+three/addons/utils/MeshletGeometryUtils.js#ROOT_ERROR		#32	missing	missing	-	-
+three/addons/utils/MeshletGeometryUtils.js#createMeshlets		#32	missing	missing	-	-
+three/addons/utils/MeshletGeometryUtils.js#ready		#32	missing	missing	-	-
+three/addons/utils/Reprojection.js#Reprojection		#32	missing	missing	-	-
+three/addons/utils/SceneOptimizer.js#SceneOptimizer	three/addons#SceneOptimizer	#22	missing	missing	-	-
+three/addons/utils/SceneUtils.js#createMeshesFromInstancedMesh	three/addons#SceneUtils.createMeshesFromInstancedMesh	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#createMeshesFromMultiMaterialMesh	three/addons#SceneUtils.createMeshesFromMultiMaterialMesh	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#createMultiMaterialObject	three/addons#SceneUtils.createMultiMaterialObject	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#reduceVertices	three/addons#SceneUtils.reduceVertices	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#sortInstancedMesh	three/addons#SceneUtils.sortInstancedMesh	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#traverseAncestorsGenerator	three/addons#SceneUtils.traverseAncestorsGenerator	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#traverseGenerator	three/addons#SceneUtils.traverseGenerator	#32	missing	missing	-	-
+three/addons/utils/SceneUtils.js#traverseVisibleGenerator	three/addons#SceneUtils.traverseVisibleGenerator	#32	missing	missing	-	-
+three/addons/utils/SeamStitchGenerator.js#SeamStitchGenerator		#32	missing	missing	-	-
+three/addons/utils/ShadowMapViewer.js#ShadowMapViewer	three/addons#ShadowMapViewer	#32	missing	missing	-	-
+three/addons/utils/ShadowMapViewerGPU.js#ShadowMapViewer		#32	missing	missing	-	-
+three/addons/utils/SkeletonUtils.js#clone	three/addons#SkeletonUtils.clone	#21	missing	missing	-	-
+three/addons/utils/SkeletonUtils.js#retarget	three/addons#SkeletonUtils.retarget	#21	missing	missing	-	-
+three/addons/utils/SkeletonUtils.js#retargetClip	three/addons#SkeletonUtils.retargetClip	#21	missing	missing	-	-
+three/addons/utils/SortUtils.js#radixSort	three/addons#SortUtils.radixSort	#32	missing	missing	-	-
+three/addons/utils/UVsDebug.js#UVsDebug	three/addons#UVsDebug	#32	missing	missing	-	-
+three/addons/utils/WebGLTextureUtils.js#decompress	three/addons#decompress	#32	missing	missing	-	-
+three/addons/utils/WebGPUTextureUtils.js#decompress		#32	missing	missing	-	-
+three/addons/utils/WorkerPool.js#WorkerPool	three/addons#WorkerPool	#32	missing	missing	-	-
+three/addons/utils/unwrapUVs.js#unwrapUVs	three/addons#unwrapUVs	#32	missing	missing	-	-
+three/addons/webxr/ARButton.js#ARButton	three/addons#ARButton	#25	missing	missing	-	-
+three/addons/webxr/OculusHandModel.js#OculusHandModel	three/addons#OculusHandModel	#25	missing	missing	-	-
+three/addons/webxr/OculusHandPointerModel.js#OculusHandPointerModel	three/addons#OculusHandPointerModel	#25	missing	missing	-	-
+three/addons/webxr/Text2D.js#createText	three/addons#createText	#25	missing	missing	-	-
+three/addons/webxr/VRButton.js#VRButton	three/addons#VRButton	#25	missing	missing	-	-
+three/addons/webxr/WebGLXRFallback.js#setupWebGLXRFallback	three/addons#setupWebGLXRFallback	#25	missing	missing	-	-
+three/addons/webxr/XRButton.js#XRButton	three/addons#XRButton	#25	missing	missing	-	-
+three/addons/webxr/XRControllerModelFactory.js#XRControllerModelFactory	three/addons#XRControllerModelFactory	#25	missing	missing	-	-
+three/addons/webxr/XREstimatedLight.js#XREstimatedLight	three/addons#XREstimatedLight	#25	missing	missing	-	-
+three/addons/webxr/XRHandMeshModel.js#XRHandMeshModel	three/addons#XRHandMeshModel	#25	missing	missing	-	-
+three/addons/webxr/XRHandModelFactory.js#XRHandModelFactory	three/addons#XRHandModelFactory	#25	missing	missing	-	-
+three/addons/webxr/XRHandPrimitiveModel.js#XRHandPrimitiveModel	three/addons#XRHandPrimitiveModel	#25	missing	missing	-	-
+three/addons/webxr/XRPlanes.js#XRPlanes	three/addons#XRPlanes	#25	missing	missing	-	-

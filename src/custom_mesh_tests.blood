@@ -1,0 +1,135 @@
+namespace blood3d
+
+priv fn test_panel() -> Geometry {
+    Geometry {
+        buffers: [VertexBuffer { data: [
+            -1.0, 0.0, 0.0, 0.0, 0.0,
+             1.0, 0.0, 0.0, 1.0, 0.0,
+             1.0, 2.0, 0.0, 1.0, 1.0,
+            -1.0, 2.0, 0.0, 0.0, 1.0
+        ] }]
+        attributes: [
+            Attribute { name: "position", buffer: 0, size: 3, stride: 5 },
+            Attribute { name: "uv", buffer: 0, size: 2, stride: 5, offset: 3 }
+        ]
+        indices: [0, 1, 2, 0, 2, 3]
+        materials: [0xe58a3d, 0x49a5d2]
+        groups: [DrawGroup { start: 0, count: 3 }, DrawGroup { start: 3, count: 3, material: 1 }]
+    }
+}
+
+test "indexed panel computes local bounds and reuses generated streams after partial edits" {
+    let panel = test_panel()
+    let b = panel.bounds()?
+    assert b.min == math.Vec3.new(-1.0, 0.0, 0.0)
+    assert b.max == math.Vec3.new(1.0, 2.0, 0.0)
+    assert (try panel.generate_tangents()).err() is .Some(missing) && missing.object == "normal"
+    panel.generate_normals()?
+    panel.generate_tangents()?
+    assert panel.buffers.len() == 3 && panel.attributes.len() == 4
+    for i in 0..4 {
+        assert panel.buffers[1].data[i*3 + 2] == 1.0
+        assert panel.buffers[2].data[i*4] == 1.0
+        assert panel.buffers[2].data[i*4 + 3] == 1.0
+    }
+    panel.update(0, 0, [-0.5, 0.5, 1.0])?
+    assert panel.bounds()?.max.z == 1.0
+    assert panel.buffers[0].data[3] == 0.0 && panel.buffers[0].data[5] == 1.0
+    panel.generate_normals()?
+    panel.generate_tangents()?
+    assert panel.buffers.len() == 3 && panel.buffers[1].data[2] < 1.0
+    let normal = panel.buffers[1].data
+    let tangent = panel.buffers[2].data
+    assert std.f64.abs(normal[0]*tangent[0] + normal[1]*tangent[1] + normal[2]*tangent[2]) < 0.000001
+    panel.update_indices(3, [0, 3, 2])?
+    assert panel.indices[4] == 3
+    assert std.json.encode(panel).contains("tangent")
+}
+
+test "unindexed triangles preserve interleaved normals and mirrored UV handedness" {
+    let g = Geometry {
+        buffers: [
+            VertexBuffer { data: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                   1.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                   0.0, 1.0, 0.0, 0.0, 0.0, 0.0] },
+            VertexBuffer { type: "u8", data: [255.0, 0.0, 0.0, 0.0, 255.0, 255.0] }
+        ]
+        attributes: [
+            Attribute { name: "position", buffer: 0, size: 3, stride: 6 },
+            Attribute { name: "normal", buffer: 0, size: 3, stride: 6, offset: 3 },
+            Attribute { name: "uv0", buffer: 1, size: 2, normalized: true }
+        ]
+    }
+    g.generate_normals()?
+    g.generate_tangents()?
+    assert g.buffers[0].data[5] == 1.0 && g.buffers[0].data[6] == 1.0
+    assert g.buffers[2].data[0] == -1.0 && g.buffers[2].data[3] == -1.0
+    g.update(1, 0, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])?
+    g.generate_tangents()?
+    assert g.buffers[2].data[0] == 0.0 && g.buffers[2].data[3] == 1.0
+    g.attributes[1].offset = 1
+    assert (try g.generate_normals()).err() is .Some(e) && e.code == "geometry.destination"
+    assert g.buffers[0].data[1] == 0.0
+}
+
+test "32 bit indices and exact integer and normalized inputs support large instanced geometry" {
+    let data: Vec<f64> = Vec.filled(65537 * 3, 0.0)
+    data[65535 * 3] = 1.0
+    data[65536 * 3 + 1] = 1.0
+    let g = Geometry {
+        buffers: [
+            VertexBuffer { data: move data },
+            VertexBuffer { type: "i8", data: [-128.0, 0.0, 0.0, 127.0, 0.0, 0.0] },
+            VertexBuffer { type: "u32", data: [4294967295.0, 65536.0, 3.0, 4.0] }
+        ]
+        attributes: [
+            Attribute { name: "position", buffer: 0, size: 3 },
+            Attribute { name: "offset", buffer: 1, size: 3, normalized: true, divisor: 2 },
+            Attribute { name: "object_id", buffer: 2, size: 1, integer: true, divisor: 1 }
+        ]
+        indices: [0, 65535, 65536]
+        instances: 4
+    }
+    assert g.bounds()?.max == math.Vec3.new(1.0, 1.0, 0.0)
+    assert (try g.update(2, 0, [0.0, 4294967296.0])).err() is .Some(bad) && bad.code == "geometry.value"
+    assert g.buffers[2].data[0] == 4294967295.0
+    assert (try g.update_indices(1, [1, 65537])).err() is .Some(e) && e.code == "geometry.index"
+    assert g.indices[1] == 65535
+    g.instances = 5
+    assert (try g.validate()).err() is .Some(length) && length.object == "offset"
+}
+
+test "geometry rejects malformed ranges, scalar formats and attributes before upload" {
+    let g = test_panel()
+    g.count = 3
+    g.start = 3
+    g.validate()?
+    g.count = std.u64.MAX
+    assert (try g.validate()).err() is .Some(range) && range.code == "geometry.range"
+    g.count = 0
+    g.groups[0].material = 2
+    assert (try g.validate()).err() is .Some(group) && group.code == "geometry.group"
+    g.groups[0].material = 0
+    g.attributes[1].offset = std.u64.MAX
+    assert (try g.validate()).err() is .Some(offset) && offset.code == "geometry.layout"
+    g.attributes[1].offset = 3
+    g.attributes[1].integer = true
+    assert (try g.validate()).err() is .Some(format) && format.code == "geometry.conversion"
+    g.attributes[1].integer = false
+    g.attributes[1].name = "position"
+    assert (try g.validate()).err() is .Some(duplicate) && duplicate.code == "geometry.name"
+    g.attributes[0].name = "uv"
+    g.attributes[1].name = "uv2"
+    assert (try g.validate()).err() is .Some(missing) && missing.code == "geometry.missing_attribute"
+    assert (try g.update(0, std.u64.MAX, [1.0])).err() is .Some(patch) && patch.code == "geometry.range"
+}
+
+test "signed normalized positions are decoded before computing bounds" {
+    let g = Geometry {
+        buffers: [VertexBuffer { type: "i8", data: [-128.0, 0.0, 0.0, 127.0, 0.0, 0.0, 0.0, 127.0, 0.0] }]
+        attributes: [Attribute { name: "position", size: 3, buffer: 0, normalized: true }]
+    }
+    let b = g.bounds()?
+    assert b.min == math.Vec3.new(-1.0, 0.0, 0.0)
+    assert b.max == math.Vec3.new(1.0, 1.0, 0.0)
+}

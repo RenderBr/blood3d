@@ -1,0 +1,28 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    // Each row is x, y, z, u, v. Two triangles share the diagonal.
+    let panel = blood3d.Geometry {
+        buffers: [blood3d.VertexBuffer { data: [
+            -1.0, 0.0, 0.0, 0.0, 0.0,
+             1.0, 0.0, 0.0, 1.0, 0.0,
+             1.0, 2.0, 0.0, 1.0, 1.0,
+            -1.0, 2.0, 0.0, 0.0, 1.0
+        ] }]
+        attributes: [
+            blood3d.Attribute { name: "position", buffer: 0, size: 3, stride: 5 },
+            blood3d.Attribute { name: "uv", buffer: 0, size: 2, offset: 3, stride: 5 }
+        ]
+        indices: [0, 1, 2, 0, 2, 3]
+        materials: [0xe58a3d, 0x49a5d2]
+        groups: [
+            blood3d.DrawGroup { start: 0, count: 3, material: 0 },
+            blood3d.DrawGroup { start: 3, count: 3, material: 1 }
+        ]
+    }
+    panel.generate_normals()?
+    panel.generate_tangents()?
+    let light = blood3d.Lighting { ambient: 1.0, directional: 0.0 }
+    let page = blood3d.geometry_html(panel, blood3d.Camera {}, light)?
+    std.sys.write_text("scene.html", page)?
+}

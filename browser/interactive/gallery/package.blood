@@ -1,0 +1,6 @@
+Package {
+    name: "gallery"
+    entry: "gallery.main"
+    caps: [.Fs]
+    deps: [Dep { name: "blood3d" }]
+}

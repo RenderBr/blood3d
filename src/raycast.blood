@@ -1,0 +1,352 @@
+namespace blood3d
+
+@derive(Copy, Eq)
+pub enum FaceSide { Front, Back, Double }
+
+@derive(Copy)
+pub struct Raycaster {
+    pub origin: math.Vec3
+    pub direction: math.Vec3
+    pub near: f32 = 0.0
+    pub far: f32 = 3.4028234e38
+    pub layers: u32 = 1
+    pub side: FaceSide = .Double
+    pub point_threshold: f32 = 0.01
+    pub line_threshold: f32 = 0.01
+}
+
+pub struct RayHit {
+    pub id: str
+    pub distance: f32
+    pub position: math.Vec3
+    pub normal: Option<math.Vec3> = .None
+    pub uv: Option<math.Vec2> = .None
+    pub face: Option<u64> = .None
+    pub instance: Option<u64> = .None
+    pub mark: Option<u64> = .None
+    pub item: Option<u64> = .None
+    pub distance_to_ray: f32 = 0.0
+}
+
+priv fn ray_invalid() -> Diagnostic {
+    issue("ray.invalid", "ray", "Use a finite origin, a nonzero direction, 0 <= near <= far and finite nonnegative thresholds.")
+}
+
+priv fn Raycaster.unit_ray(r: Raycaster) -> Raycaster fails { Diagnostic } {
+    if !r.origin.is_finite() || !r.direction.is_finite() || !std.f32.is_finite(r.near) || !std.f32.is_finite(r.far) ||
+       r.near < 0.0 || r.far < r.near ||
+       !std.f32.is_finite(r.point_threshold) || r.point_threshold < 0.0 ||
+       !std.f32.is_finite(r.line_threshold) || r.line_threshold < 0.0 { fail ray_invalid() }
+    let .Some(direction) = r.direction.try_normalize() else { fail ray_invalid() }
+    Raycaster { direction, ..r }
+}
+
+// Perspective rays start at the eye. Orthographic rays start on the plane
+// through the eye perpendicular to the camera's forward axis.
+pub fn screen_ray(view: CameraView, rect: Viewport, x: f32, y: f32) -> Raycaster fails { Diagnostic } {
+    if !valid_viewport(rect) || x < rect.x || y < rect.y || x >= rect.x + rect.width || y >= rect.y + rect.height ||
+       !std.f32.is_finite(x) || !std.f32.is_finite(y) {
+        fail issue("ray.viewport", "ray", "Use a point inside a finite, positive viewport, measured from the top left.")
+    }
+    // Unproject in camera space so a small near distance survives large
+    // world translations. Lens zoom and tiled view offsets are baked into p.
+    let p = view.projection
+    let ndc = math.Vec3.new(2.0*(x-rect.x)/rect.width-1.0,1.0-2.0*(y-rect.y)/rect.height,-1.0)
+    let .Some(inv) = p.try_inverse() else { fail ray_invalid() }
+    let .Some(start) = project_point(inv,ndc) else { fail ray_invalid() }
+    let .Some(world) = view.view_matrix.try_inverse() else { fail ray_invalid() }
+    let eye = world.w_axis.truncate()
+    let forward = world.z_axis.truncate().neg()
+    let ortho = p.z_axis.w == 0.0
+    let origin = if ortho { world.transform_point3(math.Vec3.new(start.x,start.y,0.0)) } else { eye }
+    let axis = if ortho { forward } else { world.transform_vector3(start) }
+    let .Some(direction) = axis.try_normalize() else { fail ray_invalid() }
+    let c = direction.dot(forward)
+    if c <= 0.0 { fail ray_invalid() }
+    let near = if ortho { (p.w_axis.z+1.0)/p.z_axis.z } else { p.w_axis.z/(p.z_axis.z-1.0) }
+    // At extreme far/near ratios f32 projection rounds to an infinite far plane.
+    let far = if ortho { (p.w_axis.z-1.0)/p.z_axis.z/c }
+              else if p.z_axis.z == -1.0 { 3.4028234e38 }
+              else { p.w_axis.z/(p.z_axis.z+1.0)/c }
+    let ray = Raycaster { origin, direction, near: std.num.max(near/c,0.0), far, layers: view.layers }
+    ray.unit_ray()?
+}
+
+priv fn sort_hits(mut hits: Vec<RayHit>) {
+    hits.sort_by { a, b =>
+        if a.distance < b.distance { .Less }
+        else if a.distance > b.distance { .Greater }
+        else { std.text.cmp(a.id,b.id) }
+    }
+}
+
+priv fn object_ray(ray: Raycaster, world: math.Mat4, id: str) -> (Raycaster,math.Mat4) fails { Diagnostic } {
+    let .Some(inv) = world.try_inverse() else {
+        fail issue("ray.transform", id, "Use an invertible model transform.")
+    }
+    if world.x_axis.w != 0.0 || world.y_axis.w != 0.0 || world.z_axis.w != 0.0 || world.w_axis.w != 1.0 {
+        fail issue("ray.transform", id, "Use an affine model transform.")
+    }
+    // Preserve the world-space parameter t even under a nonuniform scale.
+    let local = Raycaster { origin: inv.transform_point3(ray.origin), direction: inv.transform_vector3(ray.direction), ..ray }
+    if !local.origin.is_finite() || !local.direction.is_finite() { fail ray_invalid() }
+    (local,inv.transpose())
+}
+
+@derive(Copy)
+priv struct Contact {
+    distance: f32
+    bary: math.Vec3
+    normal: math.Vec3
+}
+
+// Möller-Trumbore in local space. Use f64 for the determinant and edge tests
+// so small triangles and nonuniform transforms do not need a scene epsilon.
+priv fn intersect_triangle(ray: Raycaster, a: math.DVec3, b: math.DVec3, c: math.DVec3) -> Option<Contact> {
+    let d = math.DVec3.from_f32(ray.direction)
+    let ab = b.sub(a)
+    let ac = c.sub(a)
+    let p = d.cross(ac)
+    let det = ab.dot(p)
+    if det == 0.0 || (ray.side == .Front && det < 0.0) || (ray.side == .Back && det > 0.0) { return .None }
+    let s = math.DVec3.from_f32(ray.origin).sub(a)
+    let u = s.dot(p) / det
+    if u < 0.0 || u > 1.0 { return .None }
+    let q = s.cross(ab)
+    let v = d.dot(q) / det
+    if v < 0.0 || u+v > 1.0 { return .None }
+    let t = (ac.dot(q)/det).to_f32()
+    if !std.f32.is_finite(t) || t < ray.near || t > ray.far { return .None }
+    .Some(Contact { distance: t, bary: math.Vec3.new((1.0-u-v).to_f32(),u.to_f32(),v.to_f32()),
+                    normal: ab.cross(ac).normalize_or_zero().to_f32() })
+}
+
+priv fn tri_hit(id: str, ray: Raycaster, hit: Contact, normal_matrix: math.Mat4,
+                normal: math.Vec3, uv: Option<math.Vec2>, face: u64, instance: Option<u64>) -> RayHit {
+    let n = normal_matrix.transform_vector3(normal).normalize_or_zero()
+    if n.dot(ray.direction) > 0.0 { n = n.neg() }
+    RayHit { id: id.clone(), distance: hit.distance, position: ray.origin.add(ray.direction.scale(hit.distance)),
+             normal: .Some(n), uv, instance, face: .Some(face) }
+}
+
+priv fn ray_overlaps(ray: Raycaster, box: math.Aabb) -> bool {
+    if box.is_empty() { return false }
+    let origin = [ray.origin.x,ray.origin.y,ray.origin.z]
+    let direction = [ray.direction.x,ray.direction.y,ray.direction.z]
+    let low = [box.min.x,box.min.y,box.min.z]
+    let high = [box.max.x,box.max.y,box.max.z]
+    let start = ray.near
+    let end = ray.far
+    for i in 0..3 {
+        if direction[i] == 0.0 {
+            if origin[i] < low[i] || origin[i] > high[i] { return false }
+        } else {
+            let a = (low[i]-origin[i])/direction[i]
+            let b = (high[i]-origin[i])/direction[i]
+            start = std.num.max(start,std.num.min(a,b))
+            end = std.num.min(end,std.num.max(a,b))
+            if end < start { return false }
+        }
+    }
+    true
+}
+
+priv fn builtin_vertex(m: Mesh, i: u64) -> math.DVec3 {
+    let j = 6*i
+    math.DVec3.new(m.vertices[j].to_f64(),m.vertices[j+1].to_f64(),m.vertices[j+2].to_f64())
+}
+
+priv fn builtin_hits(ray: Raycaster, node: Node, world: math.Mat4, mesh: Mesh, mut hits: Vec<RayHit>) fails { Diagnostic } {
+    let dims = mesh_dimensions(node)
+    let model = world.mul(math.Mat4.from_scale(math.Vec3.new(dims[0],dims[1],dims[2])))
+    let (local,normal_matrix) = object_ray(ray,model,node.id)?
+    for face in 0..mesh.indices.len()/3 {
+        let a = mesh.indices[3*face].to_u64()
+        let b = mesh.indices[3*face+1].to_u64()
+        let c = mesh.indices[3*face+2].to_u64()
+        let .Some(hit) = intersect_triangle(local,builtin_vertex(mesh,a),builtin_vertex(mesh,b),builtin_vertex(mesh,c)) else { continue }
+        let normal = math.Vec3.ZERO
+        let uv = math.Vec2.ZERO
+        let points = [a,b,c]
+        let weights = [hit.bary.x,hit.bary.y,hit.bary.z]
+        // The built-in sphere closes its longitude seam with shared indices.
+        let seam = node.shape == .Sphere && (a%48 == 47 || b%48 == 47 || c%48 == 47)
+        for i in 0..3 {
+            let index = points[i]
+            let offset = index*6+3
+            let n = math.Vec3.new(mesh.vertices[offset],mesh.vertices[offset+1],mesh.vertices[offset+2])
+            normal = normal.add(n.scale(weights[i]))
+            let tex = if node.shape == .Sphere {
+                let u = if seam && index%48 == 0 { 1.0 } else { (index%48).to_f32()/48.0 }
+                math.Vec2.new(u,(index/48).to_f32()/24.0)
+            } else {
+                let j = index%4
+                math.Vec2.new(if j == 1 || j == 2 { 1.0 } else { 0.0 }, if j >= 2 { 1.0 } else { 0.0 })
+            }
+            uv = uv.add(tex.scale(weights[i]))
+        }
+        hits.push(tri_hit(node.id,ray,hit,normal_matrix,normal,.Some(uv),face,.None))
+    }
+}
+
+pub fn Raycaster.graph(ray: Raycaster, graph: SceneGraph) -> Vec<RayHit> fails { Diagnostic } {
+    let r = ray.unit_ray()?
+    let hits: Vec<RayHit> = []
+    let stack: Vec<u64> = []
+    for i in 0..graph.slots.len() {
+        if graph.slots[i].alive && graph.slots[i].parent == std.u64.MAX { stack.push(i) }
+    }
+    let box = Mesh {}
+    let sphere = Mesh {}
+    let plane = Mesh {}
+    while !stack.is_empty() {
+        let i = stack.pop() ?? break
+        let slot = graph.slots[i]
+        if slot.state.hidden || !ray_overlaps(r,slot.state.bounds) { continue }
+        for child in slot.children { stack.push(child) }
+        if (slot.state.layers & r.layers) == 0 { continue }
+        match slot.node.shape {
+            .Box => {
+                if box.indices.is_empty() { box = primitive(.Box) }
+                builtin_hits(r,slot.node,slot.state.world,box,mut hits)?
+            }
+            .Plane => {
+                if plane.indices.is_empty() { plane = primitive(.Plane) }
+                builtin_hits(r,slot.node,slot.state.world,plane,mut hits)?
+            }
+            .Sphere => {
+                if sphere.indices.is_empty() { sphere = primitive(.Sphere) }
+                builtin_hits(r,slot.node,slot.state.world,sphere,mut hits)?
+            }
+            .Group => ()
+        }
+    }
+    sort_hits(mut hits)
+    move hits
+}
+
+// Test only indexed/non-indexed triangles active in the range and groups.
+priv fn visible_face(g: Geometry, first: u64) -> bool {
+    if first < g.start || (g.count != 0 && first >= g.start + g.count) { return false }
+    if g.groups.is_empty() { return true }
+    for group in g.groups {
+        if first >= group.start && first < group.start + group.count { return true }
+    }
+    false
+}
+
+pub fn Raycaster.geometry(ray: Raycaster, id: str, mesh: Geometry, world: math.Mat4 = math.Mat4.IDENTITY,
+                          layers: u32 = 1) -> Vec<RayHit> fails { Diagnostic } {
+    let r = ray.unit_ray()?
+    if (layers & r.layers) == 0 { return [] }
+    mesh.validate()?
+    let (base,normal_matrix) = object_ray(r,world,id)?
+    let .Some(p) = attribute_reader(mesh,"position")? else {
+        fail issue("geometry.missing_attribute","position","Supply a position attribute.")
+    }
+    let normal = attribute_reader(mesh,"normal")?
+    let texture = attribute_reader(mesh,"uv")?
+    if texture.is_none() { texture = attribute_reader(mesh,"uv0")? }
+    let offset = attribute_reader(mesh,"offset")?
+    let divisor: u64 = 1
+    let instanced = mesh.instances > 1
+    for a in mesh.attributes {
+        if a.name == "offset" { divisor = a.divisor }
+        if a.divisor > 0 { instanced = true }
+    }
+    let hits: Vec<RayHit> = []
+    for k in 0..mesh.instances {
+        let instance: Option<u64> = if instanced { .Some(k) } else { .None }
+        let local = base
+        if offset is .Some(o) { local.origin = local.origin.sub(read_xyz(mesh,o,k/divisor).to_f32()) }
+        for face in 0..mesh_corners(mesh,p)/3 {
+            if !visible_face(mesh,face*3) { continue }
+            let a = mesh_corner(mesh,face*3)
+            let b = mesh_corner(mesh,face*3+1)
+            let c = mesh_corner(mesh,face*3+2)
+            let .Some(hit) = intersect_triangle(local,read_xyz(mesh,p,a),read_xyz(mesh,p,b),read_xyz(mesh,p,c)) else { continue }
+            let w = hit.bary
+            let n = hit.normal
+            if normal is .Some(normals) {
+                let smooth = read_xyz(mesh,normals,a).to_f32().scale(w.x)
+                    .add(read_xyz(mesh,normals,b).to_f32().scale(w.y))
+                    .add(read_xyz(mesh,normals,c).to_f32().scale(w.z))
+                if smooth.length_sq() > 0.0 { n = smooth }
+            }
+            let uv: Option<math.Vec2> = .None
+            if texture is .Some(tex) {
+                let coords = math.Vec2.ZERO
+                let weights = [w.x,w.y,w.z]
+                let vertices = [a,b,c]
+                for i in 0..3 {
+                    let j = vertices[i]
+                    let value = read_xy(mesh,tex,j)
+                    coords = coords.add(value.scale(weights[i]))
+                }
+                uv = .Some(coords)
+            }
+            hits.push(tri_hit(id,r,hit,normal_matrix,n,uv,face,instance))
+        }
+    }
+    sort_hits(mut hits)
+    move hits
+}
+
+// Closest pair between a half-ray and a finite segment. For a point a == b.
+// Thresholds are measured in world units, independent of rasterized width.
+priv fn mark_hit(ray: Raycaster, id: str, mark: u64, item: u64, a: math.Vec3, b: math.Vec3,
+                 threshold: f32, mut hits: Vec<RayHit>) {
+    let d = math.DVec3.from_f32(ray.direction).normalize_or_zero()
+    let origin = math.DVec3.from_f32(ray.origin)
+    let start = math.DVec3.from_f32(a)
+    let v = math.DVec3.from_f32(b).sub(start)
+    let w = start.sub(origin)
+    let u: f64 = 0.0
+    let length_sq = v.dot(v)
+    if length_sq > 0.0 {
+        let perpendicular = v.sub(d.scale(d.dot(v)))
+        let denom = perpendicular.dot(perpendicular)
+        if denom > 0.0 { u = std.num.clamp(-w.dot(perpendicular)/denom,0.0,1.0) }
+        if denom == 0.0 || w.add(v.scale(u)).dot(d) < 0.0 {
+            u = std.num.clamp(-w.dot(v)/length_sq,0.0,1.0)
+        }
+    }
+    let point = start.add(v.scale(u))
+    let delta = point.sub(origin)
+    let t = std.num.max(0.0,delta.dot(d))
+    if t < ray.near.to_f64() || t > ray.far.to_f64() { return }
+    let separation = delta.sub(d.scale(t)).length()
+    if separation > threshold.to_f64() { return }
+    hits.push(RayHit { id: id.clone(), distance: t.to_f32(), position: point.to_f32(),
+                       distance_to_ray: separation.to_f32(), mark: .Some(mark), item: .Some(item) })
+}
+
+priv fn mark_point(m: Mark, i: u64) -> math.Vec3 {
+    math.Vec3.new(m.positions[3*i],m.positions[3*i+1],m.positions[3*i+2])
+}
+
+pub fn Raycaster.drawing(ray: Raycaster, id: str, drawing: Drawing, layers: u32 = 1) -> Vec<RayHit> fails { Diagnostic } {
+    let r = ray.unit_ray()?
+    if (layers & r.layers) == 0 { return [] }
+    drawing.validate()?
+    let hits: Vec<RayHit> = []
+    for i in 0..drawing.marks.len() {
+        let mark = drawing.marks[i]
+        let n = mark.positions.len()/3
+        if mark.kind == "points" || mark.kind == "sprite" {
+            for j in 0..n {
+                let p = mark_point(mark,j)
+                mark_hit(r,id,i,j,p,p,r.point_threshold,mut hits)
+            }
+        } else {
+            let segments = mark.kind == "segments"
+            let count = if segments { n/2 } else { n-1 }
+            for j in 0..count {
+                let first = if segments { j*2 } else { j }
+                mark_hit(r,id,i,j,mark_point(mark,first),mark_point(mark,first+1),r.line_threshold,mut hits)
+            }
+        }
+    }
+    sort_hits(mut hits)
+    move hits
+}

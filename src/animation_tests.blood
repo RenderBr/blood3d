@@ -1,0 +1,15 @@
+namespace blood3d
+
+test "player ABI decodes input and emits a bounded matrix delta" {
+    let data: [f32; 11] = [6.0, 1.5, 0.0, 0.25, 0.75, 800.0, 600.0, -1.0, 7.0, 0.0, 1.0]
+    let .Some(e) = read_input(data) else { assert false; return }
+    assert e.kind == .TouchStart && e.time == 1.5 && e.x == 0.25 && e.y == 0.75
+    assert e.picked == -1 && e.pointer_id == 7.0 && e.buttons == 1
+    let output: [f32; 34] = [0.0; 34]
+    let model = math.Mat4.from_translation(math.Vec3.new(2.0, 3.0, 4.0))
+    assert !write_model(mut output, 2, 0, model)
+    assert !write_model(mut output, 0, 2, model)
+    assert write_model(mut output, 0, 1, model)
+    assert output[0] == 1.0 && output[13] == 2.0 && output[14] == 3.0 && output[15] == 4.0
+    assert output[16] == 1.0 && output[17] == 0.0
+}

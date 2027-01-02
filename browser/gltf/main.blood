@@ -1,0 +1,12 @@
+namespace gallery
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let model = blood3d.import_gltf("camera.glb",std.sys.Fs.read("camera.glb")?)?
+    let camera = blood3d.Camera { fov_y: 0.68 }
+    camera.eye.x = 2.6
+    camera.eye.y = 1.8
+    camera.eye.z = 5.2
+    camera.target.y = 0.0
+    let light = blood3d.Lighting { ambient: 0.52, directional: 0.88, background: 0x172035 }
+    std.sys.write_text("scene.html",blood3d.gltf_html(move model,camera,light)?)?
+}

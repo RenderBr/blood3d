@@ -1,0 +1,81 @@
+namespace blood3d
+
+/// Angles use fixed x/y/z slots, independently of intrinsic rotation order.
+pub fn quaternion(angles: math.Vec3, order: math.EulerRot) -> math.Quat {
+    let a = angles
+    match order {
+        .Xyz => math.Quat.from_euler(order, a.x, a.y, a.z)
+        .Xzy => math.Quat.from_euler(order, a.x, a.z, a.y)
+        .Yxz => math.Quat.from_euler(order, a.y, a.x, a.z)
+        .Yzx => math.Quat.from_euler(order, a.y, a.z, a.x)
+        .Zxy => math.Quat.from_euler(order, a.z, a.x, a.y)
+        .Zyx => math.Quat.from_euler(order, a.z, a.y, a.x)
+    }
+}
+
+pub fn euler_angles(q: math.Quat, order: math.EulerRot) -> math.Vec3 {
+    let a = math.DQuat.from_f32(q).to_euler(order).to_f32()
+    match order {
+        .Xyz => a
+        .Xzy => math.Vec3.new(a.x, a.z, a.y)
+        .Yxz => math.Vec3.new(a.y, a.x, a.z)
+        .Yzx => math.Vec3.new(a.z, a.x, a.y)
+        .Zxy => math.Vec3.new(a.y, a.z, a.x)
+        .Zyx => math.Vec3.new(a.z, a.y, a.x)
+    }
+}
+
+@derive(Copy)
+pub struct Trs {
+    pub position: math.Vec3 = math.Vec3.ZERO
+    pub rotation: math.Quat = math.Quat.IDENTITY
+    pub scale: math.Vec3 = math.Vec3.ONE
+}
+
+pub fn Trs.compose(t: Trs) -> math.Mat4 {
+    math.Mat4.from_scale_rotation_translation(t.scale, t.rotation, t.position)
+}
+
+pub fn Trs.interpolate(a: Trs, b: Trs, t: f32) -> Trs {
+    Trs {
+        position: a.position.lerp(b.position, t)
+        rotation: a.rotation.slerp(b.rotation, t)
+        scale: a.scale.lerp(b.scale, t)
+    }
+}
+
+/// Preserve a reflection on X. A sheared matrix, e.g. a rotated child of a
+/// nonuniformly scaled parent, cannot in general be represented by TRS.
+pub fn decompose(m: math.Mat4) -> Option<Trs> {
+    if !m.is_finite() || m.x_axis.w != 0.0 || m.y_axis.w != 0.0 ||
+       m.z_axis.w != 0.0 || m.w_axis.w != 1.0 { return .None }
+    let a = m.x_axis.truncate()
+    let b = m.y_axis.truncate()
+    let c = m.z_axis.truncate()
+    let .Some(x) = a.try_normalize() else { return .None }
+    let .Some(y) = b.try_normalize() else { return .None }
+    let .Some(z) = c.try_normalize() else { return .None }
+    if std.f32.abs(x.dot(y)) > 0.00001 || std.f32.abs(y.dot(z)) > 0.00001 ||
+       std.f32.abs(z.dot(x)) > 0.00001 { return .None }
+    let scale = math.Vec3.new(a.length(), b.length(), c.length())
+    if !scale.is_finite() { return .None }
+    if x.cross(y).dot(z) < 0.0 {
+        scale.x = -scale.x
+        x = x.neg()
+    }
+    let axes = math.Mat3.from_cols(x, y, z)
+    let q = math.DQuat.from_mat3(math.DMat3.from_f32(axes)).to_f32()
+    .Some(Trs { position: m.w_axis.truncate(), rotation: q, scale: scale })
+}
+
+/// Map packed scene colors to unit RGB channels without color-space conversion.
+pub fn rgb_channels(color: u32) -> math.Vec3 {
+    math.Vec3.new(((color >> 16) & 255).to_f32(), ((color >> 8) & 255).to_f32(),
+                  (color & 255).to_f32()).scale(1.0 / 255.0)
+}
+
+pub fn rgb24(channels: math.Vec3) -> Option<u32> {
+    if !channels.is_finite() { return .None }
+    let v = channels.clamp(math.Vec3.ZERO, math.Vec3.ONE).scale(255.0).round()
+    .Some((v.x.to_u32() << 16) | (v.y.to_u32() << 8) | v.z.to_u32())
+}

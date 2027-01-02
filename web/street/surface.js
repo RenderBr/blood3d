@@ -1,3 +1,4 @@
+import { compactDepthRG, shadow16GLSL } from '../pcf.js'
 import { animatedVertex, clockUniforms, trafficLight } from './animation.js'
 import { context, programFor, readPixels } from '../world.js'
 
@@ -76,11 +77,17 @@ float noise(vec2 x) {
 float clouds(vec2 uv) {
   return noise(uv)*.55+noise(uv*2.3)*.26+noise(uv*5.7)*.13+noise(uv*13.)*.06;
 }
+#ifdef BLOOD3D_RENDERER
+${shadow16GLSL}
+#endif
 float shade(vec3 P){
   vec2 uv=projectLight(P);
   if(any(lessThan(uv,vec2(.002)))||any(greaterThan(uv,vec2(.998))))return .38;
   vec2 size=vec2(textureSize(shadowMap,0));
   vec2 tile=uv*size-.5;
+#ifdef BLOOD3D_RENDERER
+  return bloodShadow16(shadowMap,tile,P.y+.055,40.,80.);
+#else
   vec2 f=fract(tile);
   float count=0.;
   for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){
@@ -90,6 +97,7 @@ float shade(vec3 P){
     count+=step(h,P.y+.055)*w.x*w.y;
   }
   return count/9.;
+#endif
 }
 vec3 environment(vec3 R){
   float f=atan(R.x,R.z)*3.;
@@ -127,6 +135,7 @@ void main(){
   float dusk=moment.z;
   vec2 breeze=vec2(sin(moment.y),cos(moment.y)-1.);
   vec3 horizon=vec3(.877,.764,.682);
+#ifndef BLOOD3D_SPECIALIZED
   if(kind==6){
     float pattern=clouds(skyUV*vec2(7.,21.)+vec2(3.01,1.84)+breeze*1.65);
     c=mix(horizon,vec3(.875,.789,.772),height*2.95);
@@ -134,7 +143,9 @@ void main(){
     vec3 evening=mix(vec3(.925,.542,.39),vec3(.228,.301,.49),smoothstep(.055,.327,height));
     c=mix(c,evening+dusk*(pattern-.49)*.31,dusk);
     c+=vec3(.19,.092,.022)*exp(-34.*length(skyUV-vec2(.119,.099)))*dusk;
-  }else{
+  }else
+#endif
+  {
     float shadow=shade(p);
     if(kind==5)shadow=mix(shadow,.42,.16);
     float lambert=max(0.,dot(sun,N));
@@ -144,6 +155,7 @@ void main(){
     float fresnel=pow(1.-clamp(dot(N,V),0.,1.),3.);
     float sparkle=pow(max(0.,dot(R,sun)),105.)*shadow;
     float grit=noise(p.xz*31.+p.y*4.);
+#ifndef BLOOD3D_SPECIALIZED
     if(kind==1){
       float x=abs(p.x), d=p.z;
       float lanes=noise(vec2(p.x*1.52,d*.123));
@@ -171,7 +183,9 @@ void main(){
       ao*=1.-.32*longShadow*max(bars,max(line(p.x-2.09-.025*(d-20.),.07),line(p.x-2.54-.025*(d-20.),.043)));
       c=base*(cool*.86+direct*.70)*ao;
       c+=shadow*vec3(.049,.039,.031)*(.64+lanes);
-    }else if(kind==5){
+    }else
+#endif
+    if(kind==5){
       float flecks=hash(floor((p.xy+p.z*.61)*18.));
       float rim=pow(max(0.,dot(sun,N)),.7);
       c=base*(vec3(.48,.64,.72)+direct*(.68+rim*1.95))*(.81+flecks*.42);
@@ -179,7 +193,9 @@ void main(){
       float fleck=noise((p.xy+p.z*.36)*8.6);
       c*=.75+.49*fleck;
       c+=vec3(.36,.293,.085)*pow(fleck,4.)*(.34+shadow);
-    }else if(kind==2||kind==3||kind==4){
+    }
+#ifndef BLOOD3D_SPECIALIZED
+    else if(kind==2||kind==3||kind==4){
       vec3 env=environment(R);
       float streetHeight=actor>0?p.y-cars[actor-1].y:p.y+min(.144*p.z,10.656);
       float edge=smoothstep(.42,.87,R.y);
@@ -225,16 +241,23 @@ void main(){
     }else if(kind==11){
       float glazing=step(.48,fract(p.x*.42))*step(.36,fract(p.y*.32));
       c=base*(.67-.31*glazing-.08*step(.88,fract(p.y*.32)));
-    }else{
+    }
+#endif
+    else{
       float textureNoise=.96+.11*(grit-.25);
+#ifndef BLOOD3D_SPECIALIZED
       if(kind==7) textureNoise*=1.-.24*(1.-smoothstep(.01,.053,abs(mod(p.z+1.,2.25)-1.)));
+#endif
       if(kind==10) textureNoise*=.72+.42*noise(p.xz*26.+p.y*.9);
       c=base*(cool*(.88+.22*N.y)+direct*(.18+1.04*lambert))*textureNoise;
+#ifndef BLOOD3D_SPECIALIZED
       if(kind==0 && abs(p.x)>10.5) {
         c*=.9+.11*noise(p.xz*.72+p.y*.18)+.061*step(.25,fract(p.y*3.7));
       }
+#endif
     }
     c*=mix(vec3(1.),vec3(.34,.394,.567),dusk);
+#ifndef BLOOD3D_SPECIALIZED
     if(kind==1)c=litStreet(c,shadow);
     if(kind==7||kind==1){
       for(int w=0;w<8;w++){
@@ -257,6 +280,7 @@ void main(){
     if(kind==13)c=vec3(1.,.955,.841);
     if(kind==14)c=vec3(.57,.025,.015)+vec3(.61,.119,.034)*max(dusk*.72,drive[actor-1].z);
     if(kind==15&&drive[9].w>.01&&fract(moment.x*1.5)<.53)c=vec3(1.,.58,.024);
+#endif
     float distanceFog=1.-exp(-max(0.,p.z-24.)*.00305);
     vec3 fog=mix(vec3(.396,.473,.537),horizon,smoothstep(124.,635.,p.z));
     fog+=.058*clouds(skyUV*19.+p.z*.003);
@@ -285,22 +309,39 @@ void main(){
 export function makeSurface(geometry,lighting) {
   const [x,y,z]=lighting.toward_light,sun=[x,y,-z]
   const {data,width,height}=bake(geometry,sun)
+  const shadow=compactDepthRG(data,width,height)
   return { vertexShader,fragmentShader,mergeable:true,antialias:true,stride:10,attributes:[['position',0,3],['normal',3,3],['pigment',6,4]],
-    bind(gl,program){
-      const texture=gl.createTexture()
-      gl.bindTexture(gl.TEXTURE_2D,texture)
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+    depthPrepass:{minArea:.04,focus:[0,0,0],radius:55},
+    vertexPacking:{first:'normal',unit:2},
+    visibility(draw) {
+      const mesh=geometry.get(draw.shape)
+      // Rigs animate outside their bind poses. Keep them visible. Static
+      // positions are already in world space. animation.js bounds wind by
+      // 1.53 * (.118,.0,.052) + (.026,.042,.012) metres.
+      if (!mesh || mesh.vertices[9]>=1000) return {mesh}
+      const parts=mesh.branches?.map(branch=>({
+        end:branch.end,
+        parts:[{end:branch.leaves[0].twig},
+          ...branch.leaves.map(leaf=>({end:leaf.offset+leaf.count*6}))]
+      }))
+      return {mesh,padding:[.207,.043,.092],parts,specialize:!!parts}
+    },
+    bind(gl,program,scope){
+      const texture=shadow.upload(gl,scope)
       gl.uniform1i(gl.getUniformLocation(program,'shadowMap'),0)
       gl.uniform3fv(gl.getUniformLocation(program,'sun'),sun)
       const eye=gl.getUniformLocation(program,'eye')
       const [cars,drive,people,moment]=['cars[0]','drive[0]','people[0]','moment'].map(name=>gl.getUniformLocation(program,name))
-      return {update(c){
-        gl.uniform3f(eye,c.eye[0],c.eye[1],-c.eye[2])
-        gl.uniform4fv(cars,c.cars);gl.uniform4fv(drive,c.drive);gl.uniform4fv(people,c.people)
+      return {activate(){
+        gl.activeTexture(gl.TEXTURE0)
+        gl.bindTexture(gl.TEXTURE_2D,texture)
+      },update(c){
+        if(eye) gl.uniform3f(eye,c.eye[0],c.eye[1],-c.eye[2])
+        if(cars) gl.uniform4fv(cars,c.cars)
+        if(drive) gl.uniform4fv(drive,c.drive)
+        if(people) gl.uniform4fv(people,c.people)
         gl.uniform3f(moment,c.seconds,c.phase,c.dusk)
-      },dispose(){gl.deleteTexture(texture)}}
+      }}
     },
     three(T){
       const texture=new T.DataTexture(data,width,height,T.RGBAFormat)

@@ -1,0 +1,27 @@
+namespace gallery
+
+priv fn build(delivery: blood3d.Delivery) -> blood3d.AssetPackage fails { blood3d.Diagnostic } {
+    let mesh = blood3d.torus_geometry(1.15, 0.38, 24, 64)?
+    mesh.materials[0] = 0x4dd6ba
+    let camera = blood3d.Camera {}
+    camera.eye.y = 2.4
+    camera.eye.x = 1.9
+    camera.target.y = 0.0
+    let model = blood3d.Asset {
+        id: "ring", url: "assets/ring.json", kind: .Json, delivery,
+        data: std.bytes.of_str(std.json.encode(mesh))
+    }
+    let info = blood3d.Asset {
+        id: "info", url: "assets/note.txt", delivery: .Embed,
+        data: std.bytes.of_str("Shared offline and hosted example")
+    }
+    blood3d.package_scene(blood3d.Scene { camera, nodes: [] }, [move model, move info], "ring")?
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let embedded = build(.Embed)?
+    std.sys.write_text("scene.html", embedded.html)?
+    let hosted = build(.File)?
+    for file in hosted.files { std.sys.Fs.write(file.path, file.data)? }
+    std.sys.write_text("hosted.html", hosted.html)?
+}

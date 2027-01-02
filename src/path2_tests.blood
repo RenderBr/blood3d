@@ -1,0 +1,21 @@
+namespace blood3d
+
+test "2D paths share endpoints and leave the contour intact on error" {
+    let a = Point2 { x: 0.0, y: 0.0 }
+    let b = Point2 { x: 1.0, y: 0.0 }
+    let c = Point2 { x: 1.0, y: 1.0 }
+    let d = Point2 { x: 0.0, y: 1.0 }
+    let p = Path2.new(a)?
+    p.line_to(b)?
+    assert (try p.line_to(b)).err() is .Some(_)
+    assert (try p.cubic_to(a,b,c,0)).err() is .Some(_)
+    p.quadratic_to(Point2 { x: 1.5, y: 0.5 }, c, 4)?
+    p.cubic_to(Point2 { x: 0.75, y: 1.5 }, Point2 { x: 0.25, y: 1.5 }, d, 4)?
+    p.spline_to([Point2 { x: -0.25, y: 0.5 }, a], 2)?
+    let points = p.points()
+    assert points.len() == 14 && points[0] == a && points[13] == a
+    assert points[1] == b && points[5] == c && points[9] == d
+    let mesh = shape_geometry(points, [])?
+    let box = mesh.bounds()?
+    assert box.min.x == -0.25 && box.max.x == 1.25 && box.max.y == 1.375
+}

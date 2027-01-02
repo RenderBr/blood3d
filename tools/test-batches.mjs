@@ -19,6 +19,34 @@ assert.equal(plan.commands[0].instances[instanceStride+12],7)
 assert.deepEqual([...plan.commands[0].instances.slice(instanceStride+16)], [0,1,0,1,0,0,.25])
 assert.equal(compileDraws(plain,[]).commands.length,0)
 
+// A repeated pair retains both source records per instance, including an
+// odd trailing shape that cannot be grouped. Static plans remain unchanged.
+{
+  const primitive={vertices:new Float32Array(3*6),indices:triangle.indices}
+  const builtins={geometry:new Map([['box',primitive],['plane',primitive]])}
+  const sequence=Array.from({length:9},(_,i)=>({
+    ...list[0],shape:i%2?'plane':'box',idColor:[i/255,0,0]
+  }))
+  assert.equal(compileDraws(builtins,sequence).commands.length,9)
+  assert.equal(compileDraws(builtins,sequence.slice(0,7),true).commands.length,7)
+  const mixed=compileDraws(builtins,sequence,true)
+  assert.deepEqual(mixed.commands.map(d=>d.count),[8,1])
+  assert.equal(mixed.batch.triangles,9)
+  const tracked = compileDraws({...builtins,trackedTransforms:true},sequence,true)
+  const pair = tracked.commands[0]
+  assert.equal(pair.instances.length,8*16)
+  assert.equal(pair.materials.length,8*7)
+  assert.equal(tracked.batch.bytes,mixed.batch.bytes)
+  for(let i=0;i<8;i++) {
+    assert.deepEqual(pair.instances.slice(i*16,(i+1)*16),sequence[i].matrix)
+    assert.equal(pair.materials[i*7+4],Math.fround(i/255))
+  }
+  const mesh=mixed.geometry.get(mixed.commands[0].shape)
+  assert.deepEqual([...mesh.indices],[0,1,2,3,4,5])
+  assert.deepEqual([...mesh.vertices.filter((_,i)=>i%7===6)],[1,1,1,0,0,0])
+  for (let i=0;i<8;i++) assert.equal(mixed.commands[0].instances[i*instanceStride+20],Math.fround(i/255))
+}
+
 // Only explicitly mergeable surfaces may coalesce distinct meshes. Per-object
 // differences must break the run, even when two compatible draws follow it.
 const custom = {geometry,surface:{stride:3,mergeable:true}}

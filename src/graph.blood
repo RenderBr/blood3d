@@ -1,0 +1,340 @@
+namespace blood3d
+
+// Handles belong to one graph. Reusing a vacant slot never revives a handle.
+@derive(Copy, Eq)
+pub struct Handle {
+    slot: u64
+    generation: u64
+}
+
+@derive(Copy, Eq)
+pub enum Change { Created, Transformed, Reparented, Visibility, Layers, Order, Removed }
+
+pub struct GraphEvent {
+    pub kind: Change
+    pub handle: Handle
+    pub id: str
+}
+
+pub struct GraphState {
+    pub world: math.Mat4
+    pub bounds: math.Aabb
+    pub world_version: u64 = 1
+    pub bounds_version: u64 = 1
+    pub hidden: bool = false
+    pub layers: u32 = 1
+    pub order: i32 = 0
+}
+
+priv struct Slot {
+    node: Node
+    state: GraphState
+    generation: u64 = 1
+    alive: bool = true
+    parent: u64 = std.u64.MAX
+    children: Vec<u64> = []
+}
+
+pub struct SceneGraph {
+    slots: Vec<Slot>
+    vacant: Vec<u64>
+    ids: Map<str,u64>
+    events: Vec<GraphEvent>
+}
+
+pub fn SceneGraph.new() -> SceneGraph {
+    SceneGraph { slots: [], vacant: [], ids: Map.new(), events: [] }
+}
+
+// Import authored nodes in any order using the same validation as resolve.
+pub fn SceneGraph.from_nodes(nodes: Vec<Node>) -> SceneGraph fails { Diagnostic } {
+    let h = hierarchy(nodes)?
+    let g = SceneGraph.new()
+    g.ids = move h.ids
+    for i in 0..nodes.len() {
+        let parent = if h.parents[i] == nodes.len() { std.u64.MAX } else { h.parents[i] }
+        g.slots.push(Slot { node: nodes[i].clone(), parent,
+            state: GraphState { world: h.worlds[i], bounds: h.boxes[i] } })
+    }
+    for i in 0..nodes.len() {
+        let p = g.slots[i].parent
+        if p != std.u64.MAX { g.slots[p].children.push(i) }
+    }
+    for i in h.order { g.emit(i, .Created) }
+    move g
+}
+
+priv fn SceneGraph.handle(g: SceneGraph, i: u64) -> Handle {
+    Handle { slot: i, generation: g.slots[i].generation }
+}
+
+priv fn SceneGraph.index(g: SceneGraph, h: Handle) -> u64 fails { Diagnostic } {
+    if h.slot >= g.slots.len() || !g.slots[h.slot].alive || g.slots[h.slot].generation != h.generation {
+        fail issue("graph.stale_handle", "slot ${h.slot}", "Look up a live node in this graph after removal.")
+    }
+    h.slot
+}
+
+pub fn SceneGraph.find(g: SceneGraph, id: str) -> Handle fails { Diagnostic } {
+    let .Some(i) = g.ids.lookup(id) else {
+        fail issue("node.not_found", id, "Create the node first or use an existing ID.")
+    }
+    g.handle(i)
+}
+
+pub fn SceneGraph.state(g: SceneGraph, h: Handle) -> GraphState fails { Diagnostic } {
+    let i = g.index(h)?
+    g.slots[i].state.clone()
+}
+
+pub fn SceneGraph.local(g: SceneGraph, h: Handle) -> Node fails { Diagnostic } {
+    let i = g.index(h)?
+    g.slots[i].node.clone()
+}
+
+priv fn SceneGraph.emit(mut g: SceneGraph, i: u64, kind: Change) {
+    let event = GraphEvent { kind, handle: g.handle(i), id: g.slots[i].node.id.clone() }
+    g.events.push(move event)
+}
+
+pub fn SceneGraph.drain_events(mut g: SceneGraph) -> Vec<GraphEvent> {
+    std.mem.take(mut g.events)
+}
+
+// Rebuild unions from cached children. A move can shrink either ancestor chain.
+priv fn SceneGraph.union_children(mut g: SceneGraph, i: u64) {
+    let box = math.Aabb.EMPTY
+    for child in g.slots[i].children {
+        let b = g.slots[child].state.bounds
+        if !b.is_empty() { box = box.expand(b.min).expand(b.max) }
+    }
+    g.slots[i].state.bounds = box
+    g.slots[i].state.bounds_version += 1
+}
+
+priv fn SceneGraph.refit(mut g: SceneGraph, parent: u64) {
+    let p = parent
+    while p != std.u64.MAX {
+        g.union_children(p)
+        p = g.slots[p].parent
+    }
+}
+
+priv fn SceneGraph.group(g: SceneGraph, h: Handle) -> u64 fails { Diagnostic } {
+    let i = g.index(h)?
+    if g.slots[i].node.shape != .Group {
+        fail issue("node.invalid_parent", g.slots[i].node.id, "Only a group can have children.")
+    }
+    i
+}
+
+priv fn world_state(n: Node, parent: math.Mat4) -> GraphState fails { Diagnostic } {
+    let world = parent.mul(node_matrix(n))
+    let bounds = geometry_bounds(n, world)
+    if !world.is_finite() || (n.shape != .Group && (!bounds.is_finite() || bounds.is_empty())) {
+        fail issue("node.non_finite", n.id, "Reduce the world transform or geometry size.")
+    }
+    GraphState { world, bounds }
+}
+
+pub fn SceneGraph.create(mut g: SceneGraph, move node: Node) -> Handle fails { Diagnostic } {
+    validate_node(node)?
+    if g.ids.contains(node.id) { fail issue("node.duplicate_id", node.id, "Give each node a unique ID.") }
+    let p = if node.parent.is_empty() { std.u64.MAX } else { g.group(g.find(node.parent)?)? }
+    let world = if p == std.u64.MAX { math.Mat4.IDENTITY } else { g.slots[p].state.world }
+    let state = world_state(node, world)?
+    let i = g.slots.len()
+    if !g.vacant.is_empty() { i = g.vacant.pop() ?? i }
+    g.ids.insert(node.id.clone(), i)
+    let slot = Slot { node: move node, state: move state, parent: p }
+    if i == g.slots.len() {
+        g.slots.push(move slot)
+    } else {
+        slot.generation = g.slots[i].generation + 1
+        g.slots[i] = move slot
+    }
+    if p != std.u64.MAX { g.slots[p].children.push(i) }
+    g.refit(p)
+    g.emit(i, .Created)
+    g.handle(i)
+}
+
+// Shallow clone, under the same parent. Children and event history are independent.
+pub fn SceneGraph.clone_node(mut g: SceneGraph, h: Handle, id: str) -> Handle fails { Diagnostic } {
+    let node = g.local(h)?
+    node.id = id.clone()
+    let state = g.state(h)?
+    let copy = g.create(move node)?
+    g.slots[copy.slot].state.hidden = state.hidden
+    g.slots[copy.slot].state.layers = state.layers
+    g.slots[copy.slot].state.order = state.order
+    copy
+}
+
+pub fn SceneGraph.traverse(g: SceneGraph, root: Handle) -> Vec<Handle> fails { Diagnostic } {
+    let stack: Vec<u64> = [g.index(root)?]
+    let result: Vec<Handle> = []
+    while !stack.is_empty() {
+        let i = stack.pop() ?? break
+        result.push(g.handle(i))
+        let children = g.slots[i].children
+        for j in 0..children.len() { stack.push(children[children.len() - 1 - j]) }
+    }
+    move result
+}
+
+priv fn SceneGraph.unlink(mut g: SceneGraph, i: u64) {
+    let p = g.slots[i].parent
+    if p == std.u64.MAX { return }
+    let children: Vec<u64> = []
+    for child in g.slots[p].children {
+        if child != i { children.push(child) }
+    }
+    g.slots[p].children = move children
+}
+
+// Stage every affected matrix before publishing anything. Even a deep child
+// overflowing its parent's new scale must leave topology and caches intact.
+priv fn SceneGraph.edit(mut g: SceneGraph, h: Handle, move node: Node, p: u64, kind: Change) fails { Diagnostic } {
+    let parent = if p == std.u64.MAX { math.Mat4.IDENTITY } else { g.slots[p].state.world }
+    let path: Vec<u64> = [h.slot]
+    let staged: Vec<GraphState> = [world_state(node, parent)?]
+    let cursor: u64 = 0
+    while cursor < path.len() {
+        let world = staged[cursor].world
+        for child in g.slots[path[cursor]].children {
+            staged.push(world_state(g.slots[child].node, world)?)
+            path.push(child)
+        }
+        cursor += 1
+    }
+    let old = g.slots[h.slot].parent
+    if old != p {
+        g.unlink(h.slot)
+        if p != std.u64.MAX { g.slots[p].children.push(h.slot) }
+        g.slots[h.slot].parent = p
+    }
+    g.slots[h.slot].node = move node
+    for j in 0..path.len() {
+        let k = path.len() - 1 - j
+        let i = path[k]
+        g.slots[i].state.world = staged[k].world
+        g.slots[i].state.world_version += 1
+        if g.slots[i].node.shape == .Group {
+            g.union_children(i)
+        } else {
+            g.slots[i].state.bounds = staged[k].bounds
+            g.slots[i].state.bounds_version += 1
+        }
+    }
+    if old != p { g.refit(old) }
+    g.refit(p)
+    g.emit(h.slot, kind)
+}
+
+pub fn SceneGraph.set_local(mut g: SceneGraph, h: Handle, position: math.Vec3, rotation: math.Vec3,
+                            scale: math.Vec3) fails { Diagnostic } {
+    let node = g.local(h)?
+    node.position = position
+    node.rotation = rotation
+    node.scale = scale
+    validate_node(node)?
+    let p = g.slots[h.slot].parent
+    g.edit(h, move node, p, .Transformed)?
+}
+
+// All hierarchy edits preserve local TRS, including detach to a root.
+pub fn SceneGraph.reparent(mut g: SceneGraph, h: Handle, parent: Handle) fails { Diagnostic } {
+    let node = g.local(h)?
+    let p = g.group(parent)?
+    let current = p
+    while current != std.u64.MAX {
+        if current == h.slot { fail issue("node.cycle", node.id, "Choose a parent outside this subtree.") }
+        current = g.slots[current].parent
+    }
+    if g.slots[h.slot].parent == p { return }
+    node.parent = g.slots[p].node.id.clone()
+    g.edit(h, move node, p, .Reparented)?
+}
+
+pub fn SceneGraph.attach(mut g: SceneGraph, h: Handle, parent: Handle) fails { Diagnostic } {
+    g.reparent(h, parent)?
+}
+
+pub fn SceneGraph.detach(mut g: SceneGraph, h: Handle) fails { Diagnostic } {
+    let node = g.local(h)?
+    if node.parent.is_empty() { return }
+    node.parent = ""
+    g.edit(h, move node, std.u64.MAX, .Reparented)?
+}
+
+pub fn SceneGraph.hide(mut g: SceneGraph, h: Handle, hidden: bool) fails { Diagnostic } {
+    let i = g.index(h)?
+    g.slots[i].state.hidden = hidden
+    g.emit(i, .Visibility)
+}
+
+pub fn SceneGraph.set_layers(mut g: SceneGraph, h: Handle, layers: u32) fails { Diagnostic } {
+    let i = g.index(h)?
+    g.slots[i].state.layers = layers
+    g.emit(i, .Layers)
+}
+
+pub fn SceneGraph.set_order(mut g: SceneGraph, h: Handle, order: i32) fails { Diagnostic } {
+    let i = g.index(h)?
+    g.slots[i].state.order = order
+    g.emit(i, .Order)
+}
+
+pub fn SceneGraph.remove(mut g: SceneGraph, h: Handle) fails { Diagnostic } {
+    let path = g.traverse(h)?
+    let p = g.slots[h.slot].parent
+    g.unlink(h.slot)
+    for j in 0..path.len() {
+        let i = path[path.len() - 1 - j].slot
+        g.emit(i, .Removed)
+        let _ = g.ids.remove(g.slots[i].node.id)
+        let generation = g.slots[i].generation
+        g.slots[i] = Slot { node: Node { id: "" }, alive: false, generation,
+                            state: GraphState { world: math.Mat4.IDENTITY, bounds: math.Aabb.EMPTY } }
+        g.vacant.push(i)
+    }
+    g.refit(p)
+}
+
+pub fn SceneGraph.snapshot(g: SceneGraph, camera: Camera, lighting: Lighting) -> Scene {
+    let nodes: Vec<Node> = []
+    for slot in g.slots {
+        if slot.alive { nodes.push(slot.node.clone()) }
+    }
+    Scene { camera, lighting, nodes: move nodes }
+}
+
+pub fn SceneGraph.report(g: SceneGraph, camera: Camera, lighting: Lighting, layers: u32) -> Report {
+    let report = resolve(Scene { camera, lighting, nodes: [] })
+    if !report.diagnostics.is_empty() { return move report }
+    let vp = math.Mat4.perspective_rh_no(camera.fov_y, camera.aspect, camera.near, camera.far)
+        .mul(math.Mat4.look_at_rh(camera.eye, camera.target, camera.up))
+    let indices: Vec<u64> = []
+    let stack: Vec<u64> = []
+    for i in 0..g.slots.len() {
+        if g.slots[i].alive && g.slots[i].parent == std.u64.MAX { stack.push(i) }
+    }
+    while !stack.is_empty() {
+        let i = stack.pop() ?? break
+        if g.slots[i].state.hidden { continue }
+        if (g.slots[i].state.layers & layers) != 0 { indices.push(i) }
+        for child in g.slots[i].children { stack.push(child) }
+    }
+    indices.sort_by { a, b =>
+        let x = g.slots[a].state.order
+        let y = g.slots[b].state.order
+        if x == y { std.text.cmp(g.slots[a].node.id, g.slots[b].node.id) }
+        else if x < y { .Less } else { .Greater }
+    }
+    for i in indices {
+        let slot = g.slots[i]
+        report.objects.push(object_info(slot.node, slot.state.world, slot.state.bounds, vp))
+    }
+    move report
+}

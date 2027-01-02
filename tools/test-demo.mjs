@@ -20,12 +20,12 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('response', r => { if (!r.ok()) errors.push(r.url()) })
   await page.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort())
-  for (const path of ['', 'depth']) {
+  for (const path of ['viewer', 'depth']) {
     await page.goto(url + path)
     for (const engine of ['blood','three','blood']) {
       await page.locator('button[data-engine=' + engine + ']').click()
       await page.locator('body[data-engine=' + engine + '][data-frame]').waitFor()
-      if (path) {
+      if (path==='depth') {
         assert.equal(await page.locator('output').getAttribute('data-state'), 'pass')
         assert.equal(await page.locator('#overlap').textContent(), '#FF754D')
       } else {

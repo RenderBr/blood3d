@@ -1,0 +1,28 @@
+namespace gallery
+
+// Render the same 2x2 checker through raw data and the encoded image loader.
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let mesh = blood3d.plane_geometry(3.0,3.0,1,1)?
+    let camera = blood3d.Camera {}
+    camera.eye.y = 0.0
+    camera.target.y = 0.0
+    let light = blood3d.Lighting { ambient: 1.0, directional: 0.0 }
+    let tile = blood3d.Texture {
+        width: 2, height: 2, color_space: "srgb"
+        data: [
+            244.0,190.0,124.0,255.0, 32.0,82.0,91.0,255.0,
+            32.0,82.0,91.0,255.0, 244.0,190.0,124.0,255.0
+        ]
+    }
+    let maps = blood3d.TextureMaps { color: .Some(blood3d.TextureMap { texture: move tile }) }
+    std.sys.write_text("raw.html",blood3d.textured_html(mesh,maps,camera,light)?)?
+    let image = blood3d.Texture { images: ["glaze"], color_space: "srgb", flip_y: true }
+    maps.color = .Some(blood3d.TextureMap { texture: move image })
+    let page = blood3d.texture_package(mesh,maps,camera,light,[
+        blood3d.Asset {
+            id: "glaze", url: "assets/glaze.png", delivery: .Embed, kind: .Image
+            data: std.sys.Fs.read("glaze.png")?
+        }
+    ])?
+    std.sys.write_text("image.html",page.html)?
+}

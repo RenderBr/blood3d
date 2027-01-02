@@ -1,0 +1,153 @@
+namespace blood3d
+
+// Portable texture inputs. Numeric values are in storage units, e.g.
+// 0..255 for rgba8. Image sources refer to entries in an AssetPlan.
+@derive(std.Json)
+pub struct Texture {
+    pub target: str = "2d"
+    pub format: str = "rgba8"
+    pub color_space: str = "linear"
+    pub width: u32 = 0
+    pub height: u32 = 0
+    pub depth: u32 = 1
+    pub data: Vec<f64> = []
+    pub images: Vec<str> = []
+    pub flip_y: bool = false
+    pub premultiply_alpha: bool = false
+    pub wrap_s: str = "clamp"
+    pub wrap_t: str = "clamp"
+    pub wrap_r: str = "clamp"
+    pub min_filter: str = "nearest"
+    pub mag_filter: str = "nearest"
+    pub mipmaps: bool = false
+    pub anisotropy: f32 = 1.0
+}
+
+@derive(std.Json)
+pub struct TextureMap {
+    pub texture: Texture
+    pub uv: str = "uv"
+    pub channel: str = "rgb"
+    pub offset: Vec<f32> = [0.0, 0.0]
+    pub repeat: Vec<f32> = [1.0, 1.0]
+    pub center: Vec<f32> = [0.0, 0.0]
+    pub rotation: f32 = 0.0
+    pub gltf_transform: bool = false
+    pub slice: f32 = 0.0
+}
+
+@derive(std.Json)
+pub struct TextureMaps {
+    @std.Json(omit_empty) pub color: Option<TextureMap> = .None
+    @std.Json(omit_empty) pub normal: Option<TextureMap> = .None
+    pub output: str = "srgb"
+    pub exposure: f32 = 1.0
+}
+
+priv fn wrap_mode(mode: str) -> bool { mode == "clamp" || mode == "repeat" || mode == "mirror" }
+
+priv fn simple_filter(f: str) -> bool { f == "nearest" || f == "linear" }
+
+priv fn uv_pair(v: Vec<f32>) -> bool {
+    v.len() == 2 && std.f32.is_finite(v[0]) && std.f32.is_finite(v[1])
+}
+
+pub fn Texture.validate(t: Texture) fails { Diagnostic } {
+    let cube = t.target == "cube"
+    let volume = t.target == "3d" || t.target == "array"
+    let channels: u64 = match t.format {
+        "rgba8" | "rgba32f" => 4
+        "rgb8" => 3
+        "rg8" => 2
+        "r8" | "r32f" | "depth16" => 1
+        _ => fail issue("texture.format", t.format, "Use rgba8, rgb8, rg8, r8, rgba32f, r32f or depth16.")
+    }
+    if (!cube && !volume && t.target != "2d") || (t.format == "depth16" && t.target != "2d") {
+        fail issue("texture.target", t.target, "Use 2d, cube, array or 3d. Depth requires 2d.")
+    }
+    if t.color_space != "linear" && !(t.color_space == "srgb" && (t.format == "rgba8" || t.format == "rgb8")) {
+        fail issue("texture.color_space", t.color_space, "Use linear data, or srgb for RGB8 and RGBA8 color.")
+    }
+    if t.premultiply_alpha && channels != 4 {
+        fail issue("texture.alpha", t.format, "Premultiplication needs four channels.")
+    }
+    if !wrap_mode(t.wrap_s) || !wrap_mode(t.wrap_t) || !wrap_mode(t.wrap_r) ||
+       !std.f32.is_finite(t.anisotropy) || t.anisotropy < 1.0 {
+        fail issue("texture.sampler", t.target, "Use clamp, repeat or mirror, and anisotropy of at least one.")
+    }
+    let min = t.min_filter
+    let mip = min == "linear-mipmap-linear" || min == "nearest-mipmap-linear" ||
+              min == "linear-mipmap-nearest" || min == "nearest-mipmap-nearest"
+    if (!simple_filter(min) && !(t.mipmaps && mip)) || !simple_filter(t.mag_filter) ||
+       (t.format == "depth16" && (t.mipmaps || min != "nearest" || t.mag_filter != "nearest")) {
+        fail issue("texture.filter", min, "Choose nearest or linear. Enable mipmaps for mip filters. Depth uses nearest.")
+    }
+    if !t.images.is_empty() {
+        let count: u64 = if cube { 6 } else { 1 }
+        if volume || t.images.len() != count || !t.data.is_empty() || t.format != "rgba8" ||
+           t.width != 0 || t.height != 0 || t.depth != 1 {
+            fail issue("texture.image", t.target, "Supply one RGBA8 image or six cube images without dimensions or numeric data.")
+        }
+        return
+    }
+    if t.width == 0 || t.height == 0 || t.depth == 0 || (cube && t.width != t.height) ||
+       (!volume && t.depth != 1) {
+        fail issue("texture.size", t.target, "Use positive dimensions, square cube faces and depth 1 for a 2D or cube texture.")
+    }
+    let planes: u64 = if cube { 6 } else { t.depth.to_u64() }
+    let area = t.width.to_u64() * t.height.to_u64()
+    let stride = planes * channels
+    if t.data.len() % stride != 0 || t.data.len() / stride != area {
+        fail issue("texture.length", t.format, "Match the dimensions, channel count and number of layers or faces.")
+    }
+    let float_data = t.format == "r32f" || t.format == "rgba32f"
+    let limit: f64 = if t.format == "depth16" { 65535.0 } else { 255.0 }
+    for v in t.data {
+        if !std.f64.is_finite(v) || (float_data && std.f64.abs(v) > 3.4028234663852886e38) ||
+           (!float_data && (v < 0.0 || v > limit || v != std.f64.round(v))) {
+            fail issue("texture.value", t.format, "Provide finite values representable in the texture format.")
+        }
+    }
+}
+
+priv fn has_attribute(mesh: Geometry, name: str) -> bool {
+    for attr in mesh.attributes { if attr.name == name { return true } }
+    false
+}
+
+priv fn check_map(m: TextureMap, mesh: Geometry, normal: bool) fails { Diagnostic } {
+    let t = m.texture
+    t.validate()?
+    if !uv_pair(m.offset) || !uv_pair(m.center) || !uv_pair(m.repeat) || !std.f32.is_finite(m.rotation) {
+        fail issue("texture.transform", m.uv, "Supply finite XY pairs and rotation in radians.")
+    }
+    if !std.f32.is_finite(m.slice) || (t.target == "3d" && (m.slice < 0.0 || m.slice > 1.0)) ||
+       (t.target == "array" && (m.slice < 0.0 || m.slice >= t.depth.to_f32() || std.f32.round(m.slice) != m.slice)) {
+        fail issue("texture.slice", t.target, "Use a layer index for arrays or a normalized coordinate for volumes.")
+    }
+    if m.channel != "rgb" && m.channel != "r" && m.channel != "g" && m.channel != "b" && m.channel != "a" {
+        fail issue("texture.channel", m.channel, "Choose rgb, r, g, b or a.")
+    }
+    if normal && (t.target != "2d" || t.color_space != "linear" || t.premultiply_alpha || m.channel != "rgb" ||
+                  (t.format != "rgb8" && t.format != "rgba8" && t.format != "rgba32f")) {
+        fail issue("texture.normal", t.format, "Use a linear RGB or RGBA 2D map for tangent-space normals.")
+    }
+    if (t.target == "cube" || normal) && !has_attribute(mesh, "normal") {
+        fail issue("geometry.missing_attribute", "normal", "Provide normals for cube and tangent-space maps.")
+    }
+    if t.target != "cube" && (!uv_name(m.uv) || !has_attribute(mesh, m.uv)) {
+        fail issue("geometry.missing_attribute", m.uv, "Select a UV attribute on the mesh.")
+    }
+}
+
+pub fn TextureMaps.validate(maps: TextureMaps, mesh: Geometry) fails { Diagnostic } {
+    mesh.validate()?
+    if maps.color is .None && maps.normal is .None {
+        fail issue("texture.empty", "maps", "Provide a color map, a normal map or both.")
+    }
+    if (maps.output != "srgb" && maps.output != "linear") || !std.f32.is_finite(maps.exposure) || maps.exposure < 0.0 {
+        fail issue("texture.output", maps.output, "Use linear or srgb output and nonnegative exposure.")
+    }
+    if maps.color is .Some(color) { check_map(color, mesh, false)? }
+    if maps.normal is .Some(normal) { check_map(normal, mesh, true)? }
+}

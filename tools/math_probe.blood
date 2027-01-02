@@ -1,0 +1,88 @@
+namespace blood3d
+
+// Fixed Wasm input for the independent Three.js calculations in test-math.mjs.
+// Emit named vectors so the JS side can report exactly which operation differed.
+@derive(std.Json)
+priv struct Sample {
+    name: str
+    data: Vec<f32>
+}
+
+priv fn sample(name: str, move data: Vec<f32>) -> Sample {
+    Sample { name: name.clone(), data: move data }
+}
+
+priv fn sample_view(mut rows: Vec<Sample>, name: str, v: CameraView) {
+    rows.push(sample("$name.view", columns(v.view_matrix)))
+    rows.push(sample("$name.projection", columns(v.projection)))
+    rows.push(sample("$name.layers", [v.layers.to_f32()]))
+}
+
+priv fn sample_screen(mut rows: Vec<Sample>, name: str, tile: CameraTile, point: math.Vec3, b: math.Aabb) {
+    let v = tile.camera
+    sample_view(mut rows, name, v)
+    let .Some(screen) = v.world_to_screen(point, tile.viewport) else { return }
+    rows.push(sample("$name.screen", coords(screen)))
+    let .Some(world) = v.screen_to_world(math.Vec3.new(350.0, 101.0, 0.7), tile.viewport) else { return }
+    rows.push(sample("$name.world", coords(world)))
+    let offset = math.Vec3.new(75.0, 0.0, 0.0)
+    let shifted = math.Aabb.new(b.min.add(offset), b.max.add(offset))
+    let hits: Vec<f32> = []
+    for bounds in [b, shifted] {
+        hits.push(if v.frustum(bounds) == "outside" { 0.0 } else { 1.0 })
+    }
+    rows.push(sample("$name.hits", move hits))
+}
+
+priv fn samples() -> Vec<Sample> {
+    let rows: Vec<Sample> = []
+    let a = math.Vec3.new(0.31, -0.57, 1.29)
+    let orders: [math.EulerRot; 6] = [.Xyz, .Xzy, .Yxz, .Yzx, .Zxy, .Zyx]
+    for i in 0..6 {
+        let t = Trs { position: math.Vec3.new(0.4, -1.0, 0.5), rotation: quaternion(a, orders[i]),
+                      scale: math.Vec3.new(-1.0, 2.0, 3.0) }
+        let m = t.compose()
+        rows.push(sample("order$i", columns(m)))
+        if m.try_inverse() is .Some(inv) { rows.push(sample("inverse$i", columns(inv))) }
+        if decompose(m) is .Some(parts) {
+            rows.push(sample("angles$i", coords(euler_angles(parts.rotation, orders[i]))))
+            rows.push(sample("scale$i", coords(parts.scale)))
+            rows.push(sample("translation$i", coords(parts.position)))
+        }
+        let end = Trs { rotation: math.Quat.from_rotation_y(-0.9).neg() }
+        rows.push(sample("mix$i", columns(t.interpolate(end, 0.31).compose())))
+    }
+    rows.push(sample("rgb", coords(rgb_channels(0x3366cc).lerp(rgb_channels(0x88cc00), 0.37))))
+    let parent = local_matrix(math.Vec3.Y, a, math.Vec3.new(1.0, 0.5, 1.5))
+    let child = local_matrix(math.Vec3.X, math.Vec3.new(0.2, -0.7, 0.1), math.Vec3.new(0.3, 1.2, 0.8))
+    let world = parent.mul(child)
+    let bounds = box_bounds(world, math.Vec3.ONE)
+    rows.push(sample("min", coords(bounds.min)))
+    rows.push(sample("max", coords(bounds.max)))
+    let c = Camera { eye: math.Vec3.new(1.0, 2.0, 5.0), target: math.Vec3.Y, near: 0.2, far: 51.0 }
+    let lens = Lens { zoom: 1.23, layers: 5, offset: .Some(ViewOffset {
+        full_width: 900.0, full_height: 500.0,
+        tile: Viewport { x: 83.0, y: 35.0, width: 640.0, height: 400.0 }
+    }) }
+    let box = OrthoBounds { left: -3.5, right: 4.5, bottom: -1.3, top: 3.5 }
+    let .Some(p) = perspective_view(c, lens) else { return move rows }
+    let .Some(o) = orthographic_view(c, box, lens) else { return move rows }
+    let viewport = Viewport { x: 32.0, y: 20.0, width: 640.0, height: 400.0 }
+    let left = CameraTile { camera: move p, viewport: viewport }
+    let right = CameraTile { camera: move o, viewport: Viewport { x: 672.0, ..viewport } }
+    let point = world.transform_point3(math.Vec3.X)
+    sample_screen(mut rows, "perspective", left, point, bounds)
+    sample_screen(mut rows, "ortho", right, point, bounds)
+    let .Some(pair) = stereo_views(c, 1.25, 0.064, 6.0) else { return move rows }
+    for i in 0..2 { sample_view(mut rows, "stereo$i", pair[i]) }
+    let .Some(cube) = cube_views(c.eye, c.near, c.far) else { return move rows }
+    for i in 0..6 { sample_view(mut rows, "cube$i", cube[i]) }
+    move rows
+}
+
+@export("math_probe")
+pub fn math_probe(mut buffer: [u8]) -> u32 {
+    let json = std.json.encode(samples())
+    if json.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, json) }
+    json.len().to_u32()
+}

@@ -1,0 +1,99 @@
+namespace blood3d
+
+@derive(Copy, Eq)
+pub enum AssetKind { Bytes, Image, Json }
+
+@derive(Copy, Eq)
+pub enum Delivery { Embed, File, Reference }
+
+pub struct Asset {
+    pub id: str
+    pub url: str
+    pub kind: AssetKind = .Bytes
+    pub delivery: Delivery
+    pub data: Vec<u8> = []
+}
+
+@derive(std.Json)
+pub struct AssetEntry {
+    pub id: str
+    pub url: str
+    pub kind: str
+    @std.Json(omit_empty) pub base64: Option<str> = .None
+}
+
+pub struct AssetFile {
+    pub path: str
+    pub data: Vec<u8>
+}
+
+pub struct AssetPlan {
+    pub entries: Vec<AssetEntry>
+    pub files: Vec<AssetFile>
+}
+
+// Output paths are intentionally narrower than logical URLs. A single
+// lowercase filename under assets/ avoids traversal and case aliases.
+priv fn output_path(url: str) -> bool {
+    if !std.text.starts_with(url, "assets/") || url.len() <= 7 || url.len() > 240 { return false }
+    let stem = ""
+    let dot = false
+    for i in 7..url.len() {
+        let b = std.text.byte(url, i)
+        if b == 46 {
+            if i == 7 || i + 1 == url.len() || std.text.byte(url, i-1) == 46 { return false }
+            dot = true
+        } else if !(b >= 97 && b <= 122 || b >= 48 && b <= 57 || b == 45 || b == 95) {
+            return false
+        }
+        if !dot { stem.push(url[i..i+1]) }
+    }
+    if stem == "con" || stem == "prn" || stem == "aux" || stem == "nul" { return false }
+    if stem.len() == 4 && (std.text.starts_with(stem, "com") || std.text.starts_with(stem, "lpt")) {
+        let last = std.text.byte(stem, 3)
+        if last >= 48 && last <= 57 { return false }
+    }
+    true
+}
+
+// The application supplies all bytes and owns file I/O. References never
+// read from the filesystem. Only explicitly embedded bytes enter the page.
+pub fn plan_assets(move assets: Vec<Asset>) -> AssetPlan fails { Diagnostic } {
+    let plan = AssetPlan { entries: [], files: [] }
+    let ids: Set<str> = Set.new()
+    let urls: Map<str,Delivery> = Map.new()
+    for i in 0..assets.len() {
+        let a = assets[i]
+        if a.id.trim().is_empty() || ids.contains(a.id) {
+            fail issue("asset.id", a.id, "Give every asset a unique nonblank ID.")
+        }
+        if a.url.trim().is_empty() || a.url.trim() != a.url {
+            fail issue("asset.url", a.id, "Supply a logical URL without surrounding whitespace.")
+        }
+        if urls.lookup(a.url) is .Some(old) && (old != .Reference || a.delivery != .Reference) {
+            fail issue("asset.conflict", a.id, "Use a distinct URL for every embedded or packaged resource.")
+        }
+        ids.insert(a.id.clone())
+        urls.insert(a.url.clone(), a.delivery)
+        let kind = match a.kind { .Bytes => "bytes", .Json => "json", .Image => "image" }
+        let entry = AssetEntry { id: a.id.clone(), url: a.url.clone(), kind: move kind }
+        match a.delivery {
+            .Embed => entry.base64 = .Some(std.enc.base64_str(a.data, .Standard))
+            .File => {
+                if !output_path(a.url) {
+                    fail issue("asset.path", a.id, "Use assets/name.ext with a portable lowercase filename.")
+                }
+                let path = a.url.clone()
+                let data = std.mem.take(mut assets[i].data)
+                plan.files.push(AssetFile { path: move path, data: move data })
+            }
+            .Reference => {
+                if !a.data.is_empty() {
+                    fail issue("asset.unused_bytes", a.id, "Omit bytes for a reference or choose Embed or File.")
+                }
+            }
+        }
+        plan.entries.push(move entry)
+    }
+    move plan
+}

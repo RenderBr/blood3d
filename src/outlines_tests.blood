@@ -1,0 +1,20 @@
+namespace blood3d
+
+test "outlined Unicode text reuses counters, advances spaces and breaks lines" {
+    let glyph = Glyph { codepoint: 937, advance: 5.0, parts: [
+        GlyphPart {
+            contour: [Point2 { x: 0.0, y: 0.0 }, Point2 { x: 4.0, y: 0.0 },
+                      Point2 { x: 4.0, y: 4.0 }, Point2 { x: 0.0, y: 4.0 }]
+            holes: [[Point2 { x: 1.0, y: 1.0 }, Point2 { x: 3.0, y: 1.0 },
+                     Point2 { x: 3.0, y: 3.0 }, Point2 { x: 1.0, y: 3.0 }]]
+        }
+    ] }
+    let font = OutlineFont { units_per_em: 4.0, line_height: 6.0,
+        glyphs: [move glyph, Glyph { codepoint: 32, advance: 2.0 }] }
+    let mesh = text_geometry(font, "Ω Ω\nΩ", 2.0)?
+    let bounds = mesh.bounds()?
+    assert bounds.min.y == -3.0 && bounds.max.y == 2.0 && bounds.max.x == 5.5
+    assert mesh.indices.len() == 72
+    assert (try text_geometry(font, "?", 2.0)).err() is .Some(e) && e.code == "font.missing_glyph"
+    assert (try text_geometry(font, " ", 2.0)).err() is .Some(e) && e.code == "font.empty"
+}

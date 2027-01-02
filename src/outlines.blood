@@ -1,0 +1,79 @@
+namespace blood3d
+
+// One connected component of an outline. Coordinates are in font units.
+pub struct GlyphPart {
+    pub contour: Vec<Point2>
+    pub holes: Vec<Vec<Point2>> = []
+}
+
+pub struct Glyph {
+    pub codepoint: u32
+    pub advance: f32
+    pub parts: Vec<GlyphPart> = []
+}
+
+pub struct OutlineFont {
+    pub glyphs: Vec<Glyph>
+    pub units_per_em: f32 = 1.0
+    pub line_height: f32 = 1.2
+}
+
+// Compose flat text in XY, with the baseline at the origin and +Z normals.
+// Tessellate each used codepoint once, including its interior contours.
+pub fn text_geometry(font: OutlineFont, text: str, size: f32) -> Geometry fails { Diagnostic } {
+    if !positive(size) || !positive(font.units_per_em) || !positive(font.line_height) {
+        fail issue("font.metrics", "font", "Use positive finite size, units per em and line height.")
+    }
+    let lookup: Map<u32,u64> = Map.new()
+    for i in 0..font.glyphs.len() {
+        let glyph = font.glyphs[i]
+        let code = glyph.codepoint
+        if lookup.contains(code) || code > 1114111 || (code >= 55296 && code <= 57343) ||
+           !std.f32.is_finite(glyph.advance) || glyph.advance < 0.0 {
+            fail issue("font.glyph", "$code", "Use a unique Unicode scalar with finite nonnegative advance.")
+        }
+        lookup.insert(code, i)
+    }
+    let scale = size.to_f64() / font.units_per_em.to_f64()
+    let x: f64 = 0.0
+    let y: f64 = 0.0
+    let data: Vec<f64> = []
+    let indices: Vec<u32> = []
+    let cache: Map<u32,u64> = Map.new()
+    let shapes: Vec<Vec<Geometry>> = []
+    for character in text.chars() {
+        let code: u32 = character
+        if code == 10 {
+            x = 0.0
+            y -= font.line_height.to_f64()
+            continue
+        }
+        let .Some(i) = lookup.lookup(code) else {
+            fail issue("font.missing_glyph", "$code", "Add a glyph for this Unicode scalar, including spaces.")
+        }
+        let glyph = font.glyphs[i]
+        let index = if cache.lookup(code) is .Some(hit) { hit } else {
+            let pieces: Vec<Geometry> = []
+            for part in glyph.parts { pieces.push(shape_geometry(part.contour, part.holes)?) }
+            let next = shapes.len()
+            cache.insert(code, next)
+            shapes.push(move pieces)
+            next
+        }
+        for piece in shapes[index] {
+            let base = data.len() / 8
+            let buffer = piece.buffers[0].data
+            if data.len() + buffer.len() > 2147483647 || indices.len() + piece.indices.len() > 2147483647 {
+                fail issue("font.length", "text", "Split the text into smaller meshes.")
+            }
+            for j in 0..buffer.len() {
+                let v = buffer[j]
+                data.push(match j % 8 { 0 => (x + v) * scale, 1 => (y + v) * scale, _ => v })
+            }
+            for index_value in piece.indices { indices.push(base.to_u32() + index_value) }
+        }
+        x += glyph.advance.to_f64()
+    }
+    if data.is_empty() { fail issue("font.empty", "text", "Supply at least one visible glyph.") }
+    finish_surface(move data, move indices)?
+}

@@ -1,0 +1,108 @@
+namespace blood3d
+
+priv fn gltf_attribute(key: str, acc: GltfAccessor, at: str) -> str fails { Diagnostic } {
+    let kind = acc.component_type
+    let floating = kind == 5126
+    let fixed = (kind == 5121 || kind == 5123) && acc.normalized
+    let size = acc.size
+    if acc.shape.starts_with("MAT") { fail gltf_error(at,"Matrix vertex attribute.") }
+    if key == "POSITION" && floating && size == 3 { return "position" }
+    if key == "NORMAL" && floating && size == 3 { return "normal" }
+    if key == "TANGENT" && floating && size == 4 { return "tangent" }
+    if key.starts_with("TEXCOORD_") && size == 2 && (floating || fixed) {
+        let parsed: Option<u64> = try std.num.parse_u64(key[9..key.len()])
+        let .Some(set) = parsed else { fail gltf_error(at,"Expected UV set number.") }
+        return if set == 0 { "uv" } else { "uv$set" }
+    }
+    if key.starts_with("COLOR_") && size >= 3 && (floating || fixed) {
+        return if key == "COLOR_0" { "color" } else { key.clone() }
+    }
+    if key.starts_with("JOINTS_") && size == 4 && !acc.normalized && (kind == 5121 || kind == 5123) { return key.clone() }
+    if key.starts_with("WEIGHTS_") && size == 4 && (floating || fixed) { return key.clone() }
+    if key.starts_with("_") { return key.clone() }
+    fail gltf_error(at,"Unsupported attribute format or semantic.")
+}
+
+priv fn gltf_attributes(v: std.json.Value, at: str) -> std.OrderedMap<str,u64> fails { Diagnostic } {
+    let decoded: Result<std.OrderedMap<str,u64>,std.json.Bad> = try std.json.decode(v.encode())
+    let .Ok(attrs) = decoded else { fail gltf_error(at,"Expected accessor indexes.") }
+    move attrs
+}
+
+priv fn gltf_triangles(mode: u64, mut g: Geometry, count: u64, at: str) fails { Diagnostic } {
+    if mode == 4 { return }
+    if mode != 5 && mode != 6 { fail issue("gltf.topology","$at/mode","Use triangles, triangle strips or fans.") }
+    let idx = std.mem.take(mut g.indices)
+    if idx.is_empty() { for i in 0..count { idx.push(i.to_u32()) } }
+    if idx.len() < 3 { fail gltf_error(at,"Insufficient triangle vertices.") }
+    for i in 2..idx.len() {
+        if mode == 6 { g.indices.push(idx[0]) } else { g.indices.push(idx[i-2+i%2]) }
+        g.indices.push(idx[if mode == 6 { i-1 } else { i-1-i%2 }])
+        g.indices.push(idx[i])
+    }
+}
+
+priv fn gltf_primitive(v: std.json.Value, at: str, m: GltfModel, mut budget: u64) -> GltfPrimitive fails { Diagnostic } {
+    let material = opt_index(v,"material",at,m.materials.len())?
+    let attrs = child(v,"attributes")
+    let position = gltf_index(attrs,"POSITION","$at/attributes",m.accessors.len())?
+    let vertices = m.accessors[position].count
+    let g = Geometry { buffers: [], attributes: [] }
+    let attr = gltf_attributes(attrs,"$at/attributes")?
+    for (key,index) in attr.entries() {
+        let loc = "$at/attributes/$key"
+        if index >= m.accessors.len() { fail gltf_error(loc,"Invalid attribute index.") }
+        let a = m.accessors[index]
+        if a.count != vertices || a.data.len() > budget { fail gltf_error(loc,"Inconsistent vertex count or oversized geometry.") }
+        budget -= a.data.len()
+        let name = gltf_attribute(key,a,loc)?
+        g.attributes.push(Attribute { name: move name, buffer: g.buffers.len(), size: a.size })
+        g.buffers.push(VertexBuffer { data: a.data.clone() })
+    }
+    if opt_index(v,"indices",at,m.accessors.len())? is .Some(idx) {
+        let a = m.accessors[idx]
+        let kind = a.component_type
+        if a.size != 1 || a.normalized || (kind != 5121 && kind != 5123 && kind != 5125) || a.count > budget {
+            fail gltf_error("$at/indices","Expected unsigned scalar indices within the geometry budget.")
+        }
+        budget -= a.count
+        let restart: u64 = if kind == 5121 { 255 } else if kind == 5123 { 65535 } else { 4294967295 }
+        for x in a.data {
+            if x >= vertices.to_f64() || x == restart.to_f64() { fail gltf_error("$at/indices","Invalid vertex index.") }
+            g.indices.push(x.to_u32())
+        }
+    }
+    gltf_triangles(uint(v,"mode",at,4)?,mut g,vertices,at)?
+    if (try g.validate()).err() is .Some(e) { fail gltf_error(at,e.hint) }
+    let targets = gltf_list(v,"targets",at)?
+    for i in 0..targets.len() {
+        let loc = "$at/targets/$i"
+        let changes = gltf_attributes(gltf_item(targets,i,loc)?,loc)?
+        for (key,index) in changes.entries() {
+            if index >= m.accessors.len() || m.accessors[index].count != vertices || !attr.contains(key) {
+                fail gltf_error("$loc/$key","Invalid morph target.")
+            }
+        }
+    }
+    GltfPrimitive { geometry: move g, material, extras: child(v,"extras").encode(),
+                    extensions: child(v,"extensions").encode(), targets: targets.encode() }
+}
+
+priv fn gltf_meshes(root: std.json.Value,path: str,mut m: GltfModel) fails { Diagnostic } {
+    let meshes = gltf_list(root,"meshes",path)?
+    let budget: u64 = 16777216
+    for i in 0..meshes.len() {
+        let at = "$path/meshes/$i"
+        let v = gltf_item(meshes,i,at)?
+        let mesh = GltfMesh { id: "mesh-$i", name: gltf_text(v,"name",at)?, extras: child(v,"extras").encode(),
+                              weights: vec_or(v,"weights",at,[])? }
+        let primitives = gltf_list(v,"primitives",at)?
+        if primitives.len() == 0 { fail gltf_error("$at/primitives","No mesh primitives.") }
+        for j in 0..primitives.len() {
+            let loc = "$at/primitives/$j"
+            let p = gltf_item(primitives,j,loc)?
+            mesh.primitives.push(gltf_primitive(p,loc,m,mut budget)?)
+        }
+        m.meshes.push(move mesh)
+    }
+}

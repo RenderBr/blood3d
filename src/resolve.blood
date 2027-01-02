@@ -79,41 +79,58 @@ priv fn mesh_dimensions(n: Node) -> Vec<f32> {
     }
 }
 
-pub fn resolve(move scene: Scene) -> Report {
-    let l = scene.lighting
-    let direction = l.toward_light.normalize_or_zero()
-    if !std.f32.is_finite(l.ambient) || !std.f32.is_finite(l.directional) ||
-       l.ambient < 0.0 || l.directional < 0.0 || !l.toward_light.is_finite() ||
-       direction.length_sq() < 0.5 || l.background > 0xffffff {
-        return invalid("lighting.invalid", "lighting", "Use nonnegative intensities, a nonzero light vector and RGB24 background.")
+priv fn node_matrix(n: Node) -> math.Mat4 {
+    if n.rotation_order == .Zyx {
+        local_matrix(n.position, n.rotation, n.scale)
+    } else {
+        math.Mat4.from_scale_rotation_translation(n.scale, quaternion(n.rotation, n.rotation_order), n.position)
     }
-    let c = scene.camera
-    if !valid_camera(c) {
-        return invalid("camera.invalid", "camera", "Check eye, target, up, vertical FOV, aspect and 0 < near < far.")
+}
+
+priv fn object_info(n: Node, world: math.Mat4, box: math.Aabb, vp: math.Mat4) -> ObjectInfo {
+    ObjectInfo {
+        id: n.id.clone(), parent: n.parent.clone(), shape: shape_name(n.shape),
+        material: if n.material == .Unlit { "unlit" } else { "diffuse" },
+        dimensions: mesh_dimensions(n),
+        color: n.color, world: columns(world), bounds: bounds_info(box),
+        frustum: classify(box, vp)
     }
-    let nodes = move scene.nodes
-    nodes.sort_by { a, b => std.text.cmp(a.id, b.id) }
+}
+
+priv fn validate_node(n: Node) fails { Diagnostic } {
+    if n.id.trim().is_empty() { fail issue("node.missing_id", "", "Set a nonblank ID.") }
+    if !n.position.is_finite() || !n.rotation.is_finite() || !n.scale.is_finite() ||
+       !n.size.is_finite() || !std.f32.is_finite(n.radius) {
+        fail issue("node.non_finite", n.id, "Use finite transform and geometry values.")
+    }
+    if !dimensions(n) || n.color > 0xffffff {
+        fail issue("node.invalid_geometry", n.id, "Use positive dimensions, nonzero scales and an RGB24 color.")
+    }
+}
+
+priv struct Hierarchy {
+    ids: Map<str,u64>
+    parents: Vec<u64>
+    order: Vec<u64>
+    worlds: Vec<math.Mat4>
+    boxes: Vec<math.Aabb>
+}
+
+priv fn hierarchy(nodes: Vec<Node>) -> Hierarchy fails { Diagnostic } {
     let count = nodes.len()
     let ids: Map<str,u64> = Map.new()
     for i in 0..count {
         let n = nodes[i]
-        if n.id.trim().is_empty() { return invalid("node.missing_id", "", "Set a nonblank ID.") }
-        if ids.contains(n.id) { return invalid("node.duplicate_id", n.id, "Give each node a unique ID.") }
+        validate_node(n)?
+        if ids.contains(n.id) { fail issue("node.duplicate_id", n.id, "Give each node a unique ID.") }
         ids.insert(n.id.clone(), i)
-        if !n.position.is_finite() || !n.rotation.is_finite() || !n.scale.is_finite() ||
-           !n.size.is_finite() || !std.f32.is_finite(n.radius) {
-            return invalid("node.non_finite", n.id, "Use finite transform and geometry values.")
-        }
-        if !dimensions(n) || n.color > 0xffffff {
-            return invalid("node.invalid_geometry", n.id, "Use positive dimensions, nonzero scales and an RGB24 color.")
-        }
     }
 
     let parents: Vec<u64> = Vec.filled(count, count)
     for i in 0..count {
         if !nodes[i].parent.is_empty() {
             let .Some(p) = ids.lookup(nodes[i].parent) else {
-                return invalid("node.missing_parent", nodes[i].id, "Unknown parent '${nodes[i].parent}'.")
+                fail issue("node.missing_parent", nodes[i].id, "Unknown parent '${nodes[i].parent}'.")
             }
             parents[i] = p
         }
@@ -129,7 +146,7 @@ pub fn resolve(move scene: Scene) -> Report {
     for start in 0..count {
         let k = start
         while k != count && state[k] != 2 {
-            if state[k] == 1 { return invalid("node.cycle", nodes[k].id, "Break the parent cycle.") }
+            if state[k] == 1 { fail issue("node.cycle", nodes[k].id, "Break the parent cycle.") }
             state[k] = 1
             path.push(k)
             k = parents[k]
@@ -137,11 +154,11 @@ pub fn resolve(move scene: Scene) -> Report {
         for offset in 0..path.len() {
             let i = path[path.len() - offset - 1]
             let n = nodes[i]
-            let local = local_matrix(n.position, n.rotation, n.scale)
+            let local = node_matrix(n)
             let world = if parents[i] == count { local } else { worlds[parents[i]].mul(local) }
             let b = geometry_bounds(n, world)
             if !world.is_finite() || (n.shape != .Group && (!b.is_finite() || b.is_empty())) {
-                return invalid("node.non_finite", n.id, "Reduce the world transform or geometry size.")
+                fail issue("node.non_finite", n.id, "Reduce the world transform or geometry size.")
             }
             worlds[i] = world
             boxes[i] = b
@@ -153,10 +170,34 @@ pub fn resolve(move scene: Scene) -> Report {
     for i in order {
         let p = parents[i]
         if p != count && nodes[p].shape != .Group {
-            return invalid("node.invalid_parent", nodes[i].id, "Only a group can have children.")
+            fail issue("node.invalid_parent", nodes[i].id, "Only a group can have children.")
         }
     }
     aggregate(nodes, order, parents, mut boxes)
+    Hierarchy { ids: move ids, parents: move parents, order: move order, worlds: move worlds, boxes: move boxes }
+}
+
+pub fn resolve(move scene: Scene) -> Report {
+    let l = scene.lighting
+    let direction = l.toward_light.normalize_or_zero()
+    if !std.f32.is_finite(l.ambient) || !std.f32.is_finite(l.directional) ||
+       l.ambient < 0.0 || l.directional < 0.0 || !l.toward_light.is_finite() ||
+       direction.length_sq() < 0.5 || l.background > 0xffffff {
+        return invalid("lighting.invalid", "lighting", "Use nonnegative intensities, a nonzero light vector and RGB24 background.")
+    }
+    let c = scene.camera
+    if !valid_camera(c) {
+        return invalid("camera.invalid", "camera", "Check eye, target, up, vertical FOV, aspect and 0 < near < far.")
+    }
+    let nodes = move scene.nodes
+    nodes.sort_by { a, b => std.text.cmp(a.id, b.id) }
+    let count = nodes.len()
+    let h = hierarchy(nodes) catch { problem => return Report { diagnostics: [move problem] } }
+    let ids = move h.ids
+    let parents = move h.parents
+    let order = move h.order
+    let worlds = move h.worlds
+    let boxes = move h.boxes
     for op in scene.placements {
         if position_node(op, ids, nodes, order, parents, mut worlds, mut boxes) is .Some(problem) {
             return Report { diagnostics: [problem] }
@@ -190,13 +231,7 @@ pub fn resolve(move scene: Scene) -> Report {
     }) }
     for i in 0..count {
         let n = nodes[i]
-        report.objects.push(ObjectInfo {
-            id: n.id.clone(), parent: n.parent.clone(), shape: shape_name(n.shape),
-            material: if n.material == .Unlit { "unlit" } else { "diffuse" },
-            dimensions: mesh_dimensions(n),
-            color: n.color, world: columns(worlds[i]), bounds: bounds_info(boxes[i]),
-            frustum: classify(boxes[i], vp)
-        })
+        report.objects.push(object_info(n, worlds[i], boxes[i], vp))
     }
     for rule in scene.supports {
         check_support(rule, nodes, ids, worlds, boxes, mut report.diagnostics, mut report.measurements)

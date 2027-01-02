@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Rendering benchmarks · blood-web3d</title>
+<title>Benchmarks · blood3d</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 'Segoe UI',sans-serif;background:#10111a;color:#edeef9}
 *{box-sizing:border-box}body{margin:auto;width:94vw}
@@ -68,7 +68,7 @@ footer{border-top:1px solid #34364b;font-size:14px;padding-top:18px}footer p{mar
 <div class="summary"><p id="method"></p><span id="check" class="ok"></span></div>
 <div class="filters">
 <label>Browser <select id="backend"></select></label>
-<label id="modeLabel">Batching <select id="mode"><option value="both">Both</option><option value="neither">Neither</option><option value="blood">Blood only</option></select></label>
+<label id="modeLabel">Batching <select id="mode"><option value="both">Both</option><option value="neither">Neither</option><option value="blood">Blood only</option><option value="tuned">Both · tuned Three.js</option><option value="exact">Both · exact geometry</option></select></label>
 <label>Time <select id="metric"><option value="synchronized_ms">Synchronized</option><option value="submission_ms">CPU submission</option><option value="gpu_ms">GPU</option></select></label>
 <label>Statistic <select id="stat"><option value="median">Median</option><option value="p95">95th percentile</option></select></label>
 <a id="open" href="/">Open scene →</a>
@@ -79,7 +79,7 @@ footer{border-top:1px solid #34364b;font-size:14px;padding-top:18px}footer p{mar
 <main aria-live="polite"></main>
 <footer><span id="device"></span>
 <p id="notes"></p>
-<p>CPU and GPU timings may overlap. Synchronized time includes a one-pixel readback and driver overhead. These measurements exclude scene loading, camera computation, the ID pass, UI and display refresh.</p></footer>
+<p>Each pair of bars uses its own scale. CPU and GPU timings may overlap. Synchronized time includes a one-pixel readback and driver overhead. These measurements exclude scene loading, camera computation, the ID pass, UI and display refresh.</p></footer>
 </div>
 <script type="application/json" id="data">__REPORT_DATA__</script>
 <script>
@@ -103,16 +103,16 @@ function selectWorkload(){
     if (link.hash === (street ? '#street' : '#grid')) link.setAttribute('aria-current','true')
     else link.removeAttribute('aria-current')
   }
-  get('open').href = street ? '/street' : '/'
+  get('open').href = street ? '/street' : '/viewer'
   if(street && !lod) get('open').search = '?detail=full'
   get('open').textContent = street ? 'Play Golden Hour →' : 'Open scene viewer →'
   get('notes').textContent = street ?
-    'Both renderers follow the same camera track and draw the same animated street, shadows and film pass. Draw counts exclude the full-screen pass. Its time is included.' :
+    'Both renderers follow the same camera track and use the same animated street, shadows and film effects. Draw counts exclude the full-screen pass. Its time is included.' :
     'Both renderers use the same Wasm meshes, cameras, lighting and draw order. In compiled scenes, blood-web3d merges flat faces, skips those facing away and fits sphere detail to its size on screen. Three.js instances the original double-sided meshes. Unbatched paths draw each object separately.'
   data = reports.filter(r => r.workload === workload)
   if (street) {
     let session
-    try { session = JSON.parse(sessionStorage.getItem(lod?'blood-web3d.street.m6':'blood-web3d.street.m5')) } catch {}
+    try { session = JSON.parse(sessionStorage.getItem(lod?'blood-web3d.street.adaptive.canopy':'blood-web3d.street.full.canopy')) } catch {}
     if (session?.info && session.blood && session.three) data.unshift({...session, label:'This browser'})
     data = data.map(r => ({
       ...r, ...r.info, runs:r.rounds,
@@ -121,7 +121,7 @@ function selectWorkload(){
   }
   get('backend').replaceChildren()
   for(const [i,d] of data.entries()) get('backend').add(new Option(d.label, i))
-  for(const element of document.querySelectorAll('.filters label, .legend, #desc, #check, footer')) element.hidden = !data.length
+  for(const element of document.querySelectorAll('.report .filters label, .report .legend, #desc, #check, .report footer')) element.hidden = !data.length
   if (!data.length) {
     document.querySelector('main').replaceChildren()
     get('method').textContent = street ?
@@ -137,14 +137,19 @@ function update(){
   const available = lod ? !!source.threeFull : source.results.every(r=>r.bloodUnbatched && r.threeUnbatched || r.baselineThree && r.baselineBlood)
   get('modeLabel').hidden = !available
   if (!available) get('mode').value = 'both'
+  for (const key of ['exact','tuned']) {
+    const option=get('mode').querySelector('[value="'+key+'"]')
+    option.disabled=option.hidden=!source.results.every(r=>r.bloodExact&&r.threeTuned)
+    if(option.disabled&&option.selected) get('mode').value='both'
+  }
   const mode = get('mode').value
   const d = {...source,results:source.results.map(r=>({
-    ...r, blood: mode==='neither' ? (r.baselineBlood ?? r.bloodUnbatched) : r.blood,
-    three: mode==='both' ? r.three : (r.baselineThree ?? r.threeUnbatched),
-    calls:mode==='neither' ? r.sourceDraws : r.fast?.draws ?? r.draws,
-    threeCalls:mode==='both' ? r.draws : r.sourceDraws
+    ...r, blood: mode==='exact'?r.bloodExact: mode==='neither' ? (r.baselineBlood ?? r.bloodUnbatched) : r.blood,
+    three: mode==='tuned'?r.threeTuned: mode==='both'||mode==='exact' ? r.three : (r.baselineThree ?? r.threeUnbatched),
+    calls:mode==='exact'?r.draws:mode==='neither' ? r.sourceDraws : r.fast?.draws ?? r.draws,
+    threeCalls:mode==='tuned'?r.tunedDraws:mode==='both'||mode==='exact' ? r.draws : r.sourceDraws
   }))}
-  get('method').textContent = d.runs + ' runs · ' + d.samples + ' frames per run per renderer · Lower is better'
+  get('method').textContent = d.runs + (d.runs===1?' run · ':' runs · ') + d.samples + ' frames per run per renderer · Lower is better'
   const stats = get('stat').value
   const gpu = get('metric').options[2]
   gpu.disabled = d.results.some(r => !r.blood.gpu_ms || !r.three.gpu_ms)
@@ -157,10 +162,22 @@ function update(){
   }
   const note = lod ? (mode==='blood' ? ' Adaptive blood-web3d vs full-detail Three.js. The images differ.' :
     mode==='neither' ? ' Both renderers use full detail.' : ' Both renderers cull invisible objects and use the same adaptive detail.') :
+    mode==='tuned' ? ' Three.js uses single-sided solids and a draw list sorted by shape.' :
+    mode==='exact' ? ' Both renderers use the same compiled geometry with the fast path disabled.' :
     mode==='blood' ? ' Only blood-web3d is batched. This comparison includes the effect of batching.' :
     mode==='neither' || !d.results[0].strategy ? ' Both renderers use the original draw lists.' :
     (d.results[0].fast ? ' Both start from the same draw list. blood-web3d uses its fast path.' : ' Both renderers use the same compiled batches.')
-  get('desc').textContent = descriptions[metric] + note + (gpu.disabled ? ' GPU timers unavailable.' : '')
+  const fullVisibility = source.fullVisibility && (lod ? mode==='neither' : mode!=='neither')
+  const visibility = fullVisibility ? ' At full detail blood3d skips offscreen ranges. Three.js draws the whole mesh.' : ''
+  const packed = source.vertexPacking
+  const packing = packed && (lod || mode!=='neither') ?
+    ' Vertex attributes use '+(packed.outputBytes/1e6).toFixed(1)+' MB in blood3d and '+(packed.inputBytes/1e6).toFixed(1)+' MB in Three.js. Packing time is excluded.' : ''
+  const depth = source.depthPrepass && (lod || mode!=='neither') ?
+    ' Timings include the blood3d depth pass. Counts below describe the color pass.'+
+    (lod && mode==='neither' ? '' : ' The depth pass adds '+source.visible.depthTriangles.median.toLocaleString('en-US')+' median triangles.') : ''
+  const canopy = fullVisibility && source.visible?.specializedTriangles?.median ?
+    ' A foliage shader covers '+source.visible.specializedTriangles.median.toLocaleString('en-US')+' median color triangles.' : ''
+  get('desc').textContent = descriptions[metric] + note + visibility + packing + depth + canopy + (gpu.disabled ? ' GPU timers unavailable.' : '')
   get('device').textContent = (d.browser || 'This browser') + ' · ' + d.backend
   get('quality').hidden = !lod
   if(lod) {
@@ -168,11 +185,10 @@ function update(){
     const errors = source.comparisons.map(c=>c.quality).filter(Boolean)
     const quality = errors.length ? ' Worst mean RGB error vs full detail: ' + Math.max(...errors.map(q=>q.mae)).toFixed(2) + '/255.' : ''
     get('quality').textContent = 'Adaptive · ' + triangles.min.toLocaleString('en-US') + '–' + triangles.max.toLocaleString('en-US') +
-      ' triangles · ' + draws.min + '–' + draws.max + ' draw ranges. Full · ' + source.triangles.toLocaleString('en-US') + ' triangles · 1 draw.' + quality
+      ' triangles · ' + draws.min + '–' + draws.max + ' draw ranges. Full mesh · ' + source.triangles.toLocaleString('en-US') + ' triangles.' + quality
   }
   const checks = d.results.flatMap(r=>r.comparisons.flatMap(c=>c.checks ? Object.values(c.checks) : [c]))
   get('check').textContent = (lod ? 'Same detail · ' : '') + checks.length + (checks.every(x=>x.max===0) ? ' pixel-identical comparisons' : ' comparisons within tolerance')
-  const max = Math.max(...d.results.flatMap(r=>[r.blood[metric][stats],r.three[metric][stats]]))
   const main = document.querySelector('main')
   main.replaceChildren()
   for(const r of d.results){
@@ -180,12 +196,19 @@ function update(){
     const title = document.createElement('div')
     title.className='title'
     const name = document.createElement('strong'), info = document.createElement('small')
-    const calls = mode==='blood' || r.calls!==r.threeCalls ? r.calls+' vs '+r.threeCalls+' draws' :
+    const calls = mode==='tuned' && !r.tunedDraws ? 'Tuned comparison' : mode==='blood' || r.calls!==r.threeCalls ? r.calls+' vs '+r.threeCalls+' draws' :
       (r.calls===1 ? '1 draw' : r.calls+' draws')
     name.textContent = lod ? (mode==='both' ? 'Both adaptive' : mode==='blood' ? 'Adaptive vs full detail' : 'Both full detail') :
-      calls + ' · ' + (r.fast && mode!=='neither' ? r.fast.triangles.toLocaleString('en-US') + ' vs ' : '') +
+      (fullVisibility ? source.visible.draws.min+'–'+source.visible.draws.max+' vs '+r.threeCalls+' ranges' : calls) +
+        ' · ' + (fullVisibility ? source.visible.triangles.median.toLocaleString('en-US')+' median vs ' :
+          r.fast && mode!=='neither' && mode!=='exact' ? r.fast.triangles.toLocaleString('en-US') + ' vs ' : '') +
         r.triangles.toLocaleString('en-US') + ' triangles'
+    if (source.workload==='grid') {
+      const scene=r.name==='still-life'?'Still life':r.name.replace('x',' × ')
+      name.textContent=scene+' · '+name.textContent
+    }
     const left = r.blood[metric][stats], right = r.three[metric][stats]
+    const max = Math.max(left,right)
     if (!left || !right) info.textContent = 'Below timer precision'
     else if (Math.abs(left/right-1)<.01) info.textContent = 'Within 1%'
     else {

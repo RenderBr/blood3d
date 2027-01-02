@@ -1,0 +1,383 @@
+namespace blood3d
+
+// JSON numbers can represent every signed or unsigned 32-bit integer exactly.
+// The browser packs each stream to the specified GPU scalar type before upload.
+@derive(std.Json)
+pub struct VertexBuffer {
+    pub type: str = "f32"
+    pub data: Vec<f64>
+}
+
+@derive(std.Json)
+pub struct Attribute {
+    pub name: str
+    pub buffer: u64
+    pub size: u64
+    pub offset: u64 = 0
+    pub stride: u64 = 0
+    pub normalized: bool = false
+    pub integer: bool = false
+    pub divisor: u64 = 0
+}
+
+@derive(Copy, std.Json)
+pub struct DrawGroup {
+    pub start: u64
+    pub count: u64
+    pub material: u64 = 0
+}
+
+@derive(std.Json)
+pub struct Geometry {
+    pub buffers: Vec<VertexBuffer>
+    pub attributes: Vec<Attribute>
+    pub indices: Vec<u32> = []
+    pub groups: Vec<DrawGroup> = []
+    pub materials: Vec<u32> = [0xffffff]
+    pub start: u64 = 0
+    pub count: u64 = 0
+    pub instances: u64 = 1
+}
+
+@derive(Copy)
+priv struct Scalar {
+    bytes: u64
+    min: f64
+    max: f64
+    integral: bool = true
+}
+
+priv fn scalar_type(name: str) -> Scalar fails { Diagnostic } {
+    match name {
+        "f32" => Scalar { bytes: 4, min: -3.4028234663852886e38, max: 3.4028234663852886e38, integral: false }
+        "u8" => Scalar { bytes: 1, min: 0.0, max: 255.0 }
+        "i8" => Scalar { bytes: 1, min: -128.0, max: 127.0 }
+        "u16" => Scalar { bytes: 2, min: 0.0, max: 65535.0 }
+        "i16" => Scalar { bytes: 2, min: -32768.0, max: 32767.0 }
+        "u32" => Scalar { bytes: 4, min: 0.0, max: 4294967295.0 }
+        "i32" => Scalar { bytes: 4, min: -2147483648.0, max: 2147483647.0 }
+        _ => fail issue("geometry.type", name, "Choose f32, u8, i8, u16, i16, u32 or i32.")
+    }
+}
+
+priv fn check_values(buffer: u64, kind: str, values: Vec<f64>) fails { Diagnostic } {
+    if values.is_empty() || values.len() > 2147483647 {
+        fail issue("geometry.length", "buffer $buffer", "Supply 1 to 2147483647 scalar values.")
+    }
+    let format = scalar_type(kind)?
+    for i in 0..values.len() {
+        let v = values[i]
+        if !std.f64.is_finite(v) || v < format.min || v > format.max || (format.integral && std.f64.round(v) != v) {
+            fail issue("geometry.value", "buffer $buffer", "Value $i must fit the $kind scalar type.")
+        }
+    }
+}
+
+priv fn Attribute.step(a: Attribute) -> u64 {
+    if a.stride == 0 { a.size } else { a.stride }
+}
+
+priv fn Geometry.find_attribute(g: Geometry, name: str) -> Option<u64> {
+    for i in 0..g.attributes.len() {
+        if g.attributes[i].name == name { return .Some(i) }
+    }
+    .None
+}
+
+priv fn Geometry.required(g: Geometry, name: str) -> u64 fails { Diagnostic } {
+    let .Some(i) = g.find_attribute(name) else {
+        fail issue("geometry.missing_attribute", name, "Supply a '$name' vertex attribute.")
+    }
+    i
+}
+
+priv fn uv_name(name: str) -> bool {
+    if !std.text.starts_with(name, "uv") { return false }
+    for i in 2..name.len() {
+        let b = std.text.byte(name, i)
+        if b < 48 || b > 57 { return false }
+    }
+    true
+}
+
+priv fn Geometry.rows(g: Geometry, a: Attribute) -> u64 fails { Diagnostic } {
+    if a.buffer >= g.buffers.len() {
+        fail issue("geometry.buffer", a.name, "Reference an existing vertex buffer.")
+    }
+    let buffer = g.buffers[a.buffer]
+    let format = scalar_type(buffer.type)?
+    let step = a.step()
+    if a.size < 1 || a.size > 4 || step < a.size || step > 255 / format.bytes ||
+       a.offset > step - a.size || buffer.data.len() % step != 0 {
+        fail issue("geometry.layout", a.name, "Use complete records, size 1 to 4, offset + size <= stride and at most 255 bytes per record.")
+    }
+    if (a.normalized && a.integer) || (!format.integral && (a.normalized || a.integer)) {
+        fail issue("geometry.conversion", a.name, "Only integer storage can be normalized or passed as integers. Choose one conversion.")
+    }
+    let valid = match a.name {
+        "position" | "normal" => a.size == 3 && a.divisor == 0
+        "tangent" => a.size == 4 && a.divisor == 0
+        "color" => a.size == 3 || a.size == 4
+        "offset" => a.size == 3 && a.divisor > 0
+        _ => !uv_name(a.name) || (a.size == 2 && a.divisor == 0)
+    }
+    if !valid || a.divisor > 2147483647 {
+        fail issue("geometry.attribute", a.name, "Check the component count and instance divisor for this attribute.")
+    }
+    buffer.data.len() / step
+}
+
+priv fn triangle_range(start: u64, count: u64, total: u64) -> bool {
+    start <= total && count <= total - start && start % 3 == 0 && count % 3 == 0
+}
+
+pub fn Geometry.validate(g: Geometry) fails { Diagnostic } {
+    if g.instances == 0 || g.instances > 2147483647 {
+        fail issue("geometry.instances", "instances", "Choose 1 to 2147483647 instances.")
+    }
+    let position = g.required("position")?
+    let vertices = g.rows(g.attributes[position])?
+    if vertices == 0 { fail issue("geometry.empty", "position", "Supply at least one triangle.") }
+    let names: Map<str,u64> = Map.new()
+    for i in 0..g.attributes.len() {
+        let a = g.attributes[i]
+        if a.name.trim().is_empty() || names.contains(a.name) {
+            fail issue("geometry.name", a.name, "Use a unique nonblank attribute name.")
+        }
+        names.insert(a.name.clone(), i)
+        let count = g.rows(a)?
+        if (a.divisor == 0 && count != vertices) || (a.divisor > 0 && count < 1 + (g.instances - 1) / a.divisor) {
+            fail issue("geometry.length", a.name, "Match the position count or provide enough instance records for this divisor.")
+        }
+    }
+    for i in 0..g.buffers.len() {
+        check_values(i, g.buffers[i].type, g.buffers[i].data)?
+    }
+    for i in 0..g.indices.len() {
+        if g.indices[i].to_u64() >= vertices {
+            fail issue("geometry.index", "index $i", "Use an index below the position count ($vertices).")
+        }
+    }
+    let total = if g.indices.is_empty() { vertices } else { g.indices.len() }
+    if total % 3 != 0 || total > 2147483647 || !triangle_range(g.start, g.count, total) {
+        fail issue("geometry.range", "draw", "Use complete triangles within the index or vertex count ($total).")
+    }
+    if g.materials.is_empty() { fail issue("geometry.material", "materials", "Supply at least one RGB24 tint.") }
+    for tint in g.materials {
+        if tint > 0xffffff { fail issue("geometry.material", "materials", "Use RGB24 colors.") }
+    }
+    for i in 0..g.groups.len() {
+        let group = g.groups[i]
+        if group.count == 0 || !triangle_range(group.start, group.count, total) || group.material >= g.materials.len() {
+            fail issue("geometry.group", "group $i", "Select complete triangles and an existing material.")
+        }
+    }
+}
+
+// Check the entire patch before writing. Offset and length count scalar values.
+pub fn Geometry.update(mut g: Geometry, buffer: u64, offset: u64, values: Vec<f64>) fails { Diagnostic } {
+    if buffer >= g.buffers.len() {
+        fail issue("geometry.buffer", "buffer $buffer", "Reference an existing vertex buffer.")
+    }
+    let n = g.buffers[buffer].data.len()
+    if offset > n || values.len() > n - offset {
+        fail issue("geometry.range", "buffer $buffer", "Keep the patch within $n scalar values.")
+    }
+    check_values(buffer, g.buffers[buffer].type, values)?
+    for i in 0..values.len() { g.buffers[buffer].data[offset + i] = values[i] }
+}
+
+pub fn Geometry.update_indices(mut g: Geometry, start: u64, values: Vec<u32>) fails { Diagnostic } {
+    if values.is_empty() || start > g.indices.len() || values.len() > g.indices.len() - start {
+        fail issue("geometry.range", "indices", "Update a nonempty range within the existing index stream.")
+    }
+    let position = g.required("position")?
+    let vertices = g.rows(g.attributes[position])?
+    for index in values {
+        if index.to_u64() >= vertices {
+            fail issue("geometry.index", "indices", "Use an index below the position count ($vertices).")
+        }
+    }
+    for i in 0..values.len() { g.indices[start + i] = values[i] }
+}
+
+// Read attributes as the GPU sees them, including normalized integer formats.
+// Double precision keeps cross products finite across the f32 input range.
+@derive(Copy)
+priv struct Reader {
+    buffer: u64
+    offset: u64
+    step: u64
+    divisor: f64
+}
+
+priv fn Geometry.reader(g: Geometry, name: str) -> Reader fails { Diagnostic } {
+    let i = g.required(name)?
+    let a = g.attributes[i]
+    let format = scalar_type(g.buffers[a.buffer].type)?
+    Reader { buffer: a.buffer, offset: a.offset, step: a.step(), divisor: if a.normalized { format.max } else { 0.0 } }
+}
+
+priv fn Reader.scalar(r: Reader, g: Geometry, row: u64, component: u64) -> f64 {
+    let raw = g.buffers[r.buffer].data[row*r.step + r.offset + component]
+    let value = if r.divisor > 0.0 { std.num.clamp(raw / r.divisor, -1.0, 1.0) } else { raw }
+    value.to_f32().to_f64()
+}
+
+priv fn Reader.xyz(r: Reader, g: Geometry, i: u64) -> math.DVec3 {
+    math.DVec3.new(r.scalar(g, i, 0), r.scalar(g, i, 1), r.scalar(g, i, 2))
+}
+
+priv fn Reader.count(r: Reader, g: Geometry) -> u64 { g.buffers[r.buffer].data.len() / r.step }
+
+pub fn Geometry.bounds(g: Geometry) -> math.Aabb fails { Diagnostic } {
+    g.validate()?
+    let p = g.reader("position")?
+    let box = math.Aabb.EMPTY
+    for i in 0..p.count(g) { box = box.expand(p.xyz(g, i).to_f32()) }
+    box
+}
+
+priv fn Geometry.corner_index(g: Geometry, i: u64) -> u64 {
+    if g.indices.is_empty() { i } else { g.indices[i].to_u64() }
+}
+
+priv fn Geometry.triangles(g: Geometry, positions: Reader) -> u64 {
+    if g.indices.is_empty() { positions.count(g) / 3 } else { g.indices.len() / 3 }
+}
+
+// Generate into a fresh stream, or update an existing f32 field in place.
+// Refuse overlapping views so generated values never overwrite positions or UVs.
+priv fn Geometry.store_generated(mut g: Geometry, name: str, size: u64, move data: Vec<f64>) fails { Diagnostic } {
+    if g.find_attribute(name) is .Some(index) {
+        let a = g.attributes[index]
+        if g.buffers[a.buffer].type != "f32" {
+            fail issue("geometry.destination", name, "Use f32 storage for generated attributes.")
+        }
+        for b in g.attributes {
+            if b.buffer == a.buffer && b.name != name && (a.step() != b.step() ||
+               (a.offset < b.offset + b.size && b.offset < a.offset + a.size)) {
+                fail issue("geometry.destination", name, "Use a non-overlapping field with the same stride as other views.")
+            }
+        }
+        for row in 0..(data.len() / size) {
+            for c in 0..size {
+                g.buffers[a.buffer].data[row*a.step() + a.offset + c] = data[row*size + c]
+            }
+        }
+    } else {
+        let buffer = g.buffers.len()
+        g.buffers.push(VertexBuffer { data: move data })
+        g.attributes.push(Attribute { name: name.clone(), buffer, size })
+    }
+}
+
+priv fn append_vector(mut data: Vec<f64>, v: math.DVec3) {
+    data.push(v.x)
+    data.push(v.y)
+    data.push(v.z)
+}
+
+// Shared indices smooth normals by triangle area. Unindexed faces stay flat.
+pub fn Geometry.generate_normals(mut g: Geometry) fails { Diagnostic } {
+    g.validate()?
+    let p = g.reader("position")?
+    let normals = Vec.filled(p.count(g), math.DVec3.ZERO)
+    for face in 0..g.triangles(p) {
+        let a = g.corner_index(face*3)
+        let b = g.corner_index(face*3 + 1)
+        let c = g.corner_index(face*3 + 2)
+        let origin = p.xyz(g, a)
+        let n = p.xyz(g, b).sub(origin).cross(p.xyz(g, c).sub(origin))
+        normals[a] = normals[a].add(n)
+        normals[b] = normals[b].add(n)
+        normals[c] = normals[c].add(n)
+    }
+    let data: Vec<f64> = []
+    for n in normals { append_vector(mut data, n.normalize_or_zero()) }
+    g.store_generated("normal", 3, move data)?
+}
+
+pub fn Geometry.generate_tangents(mut g: Geometry) fails { Diagnostic } {
+    g.validate()?
+    let p = g.reader("position")?
+    let n = g.reader("normal")?
+    let uv = g.reader(if g.find_attribute("uv") is .None && g.find_attribute("uv0") is .Some(_) { "uv0" } else { "uv" })?
+    let tangents = Vec.filled(p.count(g), math.DVec3.ZERO)
+    let bitangents = Vec.filled(p.count(g), math.DVec3.ZERO)
+    for face in 0..g.triangles(p) {
+        let a = g.corner_index(face*3)
+        let b = g.corner_index(face*3 + 1)
+        let c = g.corner_index(face*3 + 2)
+        let u = uv.scalar(g, a, 0)
+        let v = uv.scalar(g, a, 1)
+        let du1 = uv.scalar(g, b, 0) - u
+        let dv1 = uv.scalar(g, b, 1) - v
+        let du2 = uv.scalar(g, c, 0) - u
+        let dv2 = uv.scalar(g, c, 1) - v
+        let det = du1*dv2 - du2*dv1
+        if det == 0.0 { continue }
+        let origin = p.xyz(g, a)
+        let ab = p.xyz(g, b).sub(origin)
+        let ac = p.xyz(g, c).sub(origin)
+        let t = ab.scale(dv2).sub(ac.scale(dv1)).scale(1.0 / det)
+        let s = ac.scale(du1).sub(ab.scale(du2)).scale(1.0 / det)
+        for i in [a, b, c] {
+            tangents[i] = tangents[i].add(t)
+            bitangents[i] = bitangents[i].add(s)
+        }
+    }
+    let data: Vec<f64> = []
+    for i in 0..p.count(g) {
+        let normal = n.xyz(g, i).normalize_or_zero()
+        let raw = tangents[i]
+        let tangent = raw.sub(normal.scale(normal.dot(raw))).normalize_or_zero()
+        append_vector(mut data, tangent)
+        data.push(if normal.cross(tangent).dot(bitangents[i]) < 0.0 { -1.0 } else { 1.0 })
+    }
+    g.store_generated("tangent", 4, move data)?
+}
+
+// Each pair of vertex indices contributes one edge, regardless of winding.
+// Split UV seams and unindexed faces intentionally retain separate vertices.
+priv fn mesh_edges(mesh: Geometry) -> Vec<f32> fails { Diagnostic } {
+    mesh.validate()?
+    let p = mesh.reader("position")?
+    let edges: Map<u64,bool> = Map.new()
+    let xyz: Vec<f32> = []
+    for face in 0..mesh.triangles(p) {
+        for corner in 0..3 {
+            let a = mesh.corner_index(face * 3 + corner)
+            let b = mesh.corner_index(face * 3 + (corner + 1) % 3)
+            if a == b { continue }
+            let key = if a < b { a * 4294967296 + b } else { b * 4294967296 + a }
+            if edges.contains(key) { continue }
+            edges.insert(key, true)
+            for v in [a, b] {
+                let point = p.xyz(mesh, v).to_f32()
+                xyz.push(point.x)
+                xyz.push(point.y)
+                xyz.push(point.z)
+            }
+        }
+    }
+    move xyz
+}
+
+// Reuse the validated attribute readers for CPU spatial queries.
+priv fn attribute_reader(g: Geometry, name: str) -> Option<Reader> fails { Diagnostic } {
+    if g.find_attribute(name).is_none() { return .None }
+    .Some(g.reader(name)?)
+}
+
+priv fn read_xyz(g: Geometry, source: Reader, row: u64) -> math.DVec3 {
+    source.xyz(g,row)
+}
+
+priv fn read_xy(g: Geometry, source: Reader, row: u64) -> math.Vec2 {
+    math.Vec2.new(source.scalar(g,row,0).to_f32(),source.scalar(g,row,1).to_f32())
+}
+
+priv fn mesh_corners(g: Geometry, source: Reader) -> u64 { g.triangles(source) * 3 }
+
+priv fn mesh_corner(g: Geometry, corner: u64) -> u64 { g.corner_index(corner) }

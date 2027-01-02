@@ -1,0 +1,31 @@
+namespace blood3d
+
+test "asset plan keeps explicit file bytes outside HTML" {
+    let plan = plan_assets([
+        Asset { id: "empty", url: "empty", delivery: .Embed },
+        Asset { id: "logo", url: "assets/logo.png", kind: .Image, delivery: .Embed, data: [0, 255, 1] },
+        Asset { id: "model", url: "assets/model.json", kind: .Json, delivery: .File, data: [123, 125] },
+        Asset { id: "a", url: "textures/map.png", delivery: .Reference },
+        Asset { id: "b", url: "textures/map.png", delivery: .Reference }
+    ])?
+    assert plan.files.len() == 1 && plan.files[0].path == "assets/model.json"
+    assert plan.files[0].data[1] == 125
+    assert std.json.encode(plan.entries[0]).contains(r#""base64":"""#)
+    assert std.json.encode(plan.entries[1]).contains("AP8B")
+    assert !std.json.encode(plan.entries[2]).contains("base64")
+}
+
+test "asset packaging rejects ambiguous resources and unsafe file paths" {
+    for name in ["../x", "assets/../x", "assets/CON", "assets/con.txt", "assets/../", "assets/lpt8", "assets/%2f", "assets/", "/abs", "assets/a:b", "assets/foo."] {
+        let result = try plan_assets([Asset { id: "item", url: name.clone(), delivery: .File }])
+        assert result.err() is .Some(e) && e.code == "asset.path"
+    }
+    let duplicate = try plan_assets([Asset { id: "a", url: "b", delivery: .Embed },
+                                     Asset { id: "a", url: "c", delivery: .Embed }])
+    assert duplicate.err() is .Some(e) && e.code == "asset.id"
+    let conflict = try plan_assets([Asset { id: "a", url: "b", delivery: .Embed },
+                                    Asset { id: "c", url: "b", delivery: .Reference }])
+    assert conflict.err() is .Some(e) && e.code == "asset.conflict"
+    let unused = try plan_assets([Asset { id: "a", url: "b", delivery: .Reference, data: [1] }])
+    assert unused.err() is .Some(e) && e.code == "asset.unused_bytes"
+}

@@ -1,0 +1,52 @@
+namespace blood3d
+
+// A contour starts at one point. Each command adds its endpoint exactly
+// once, so it can feed shape_geometry or a glyph without duplicate joins.
+pub struct Path2 {
+    samples: Vec<Point2>
+}
+
+priv fn xy0(p: Point2) -> Point3 { Point3 { x: p.x, y: p.y, z: 0.0 } }
+
+pub fn Path2.new(start: Point2) -> Path2 fails { Diagnostic } {
+    if !std.f32.is_finite(start.x) || !std.f32.is_finite(start.y) { fail path_error() }
+    Path2 { samples: [start] }
+}
+
+priv fn Path2.last_point(path: Path2) -> Point3 {
+    xy0(path.samples[path.samples.len()-1])
+}
+
+priv fn Path2.extend_samples(mut path: Path2, segment: Vec<Point3>) fails { Diagnostic } {
+    for i in 1..segment.len() {
+        if segment[i] == segment[i-1] { fail path_error() }
+    }
+    for i in 1..segment.len() {
+        let p = segment[i]
+        path.samples.push(Point2 { x: p.x, y: p.y })
+    }
+}
+
+pub fn Path2.line_to(mut path: Path2, end: Point2, segments: u32 = 1) fails { Diagnostic } {
+    let curve = line_path(path.last_point(), xy0(end), segments)?
+    path.extend_samples(curve)?
+}
+
+pub fn Path2.quadratic_to(mut path: Path2, control: Point2, end: Point2, segments: u32) fails { Diagnostic } {
+    let curve = quadratic_bezier_path(path.last_point(), xy0(control), xy0(end), segments)?
+    path.extend_samples(curve)?
+}
+
+pub fn Path2.cubic_to(mut path: Path2, first: Point2, second: Point2, end: Point2, segments: u32) fails { Diagnostic } {
+    let curve = cubic_bezier_path(path.last_point(), xy0(first), xy0(second), xy0(end), segments)?
+    path.extend_samples(curve)?
+}
+
+pub fn Path2.spline_to(mut path: Path2, points: Vec<Point2>, segments: u32, tension: f32 = 0.5) fails { Diagnostic } {
+    let controls: Vec<Point3> = [path.last_point()]
+    for p in points { controls.push(xy0(p)) }
+    let curve = catmull_rom_path(controls, segments, false, tension)?
+    path.extend_samples(curve)?
+}
+
+pub fn Path2.points(move path: Path2) -> Vec<Point2> { move path.samples }

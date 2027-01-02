@@ -1,0 +1,37 @@
+namespace blood3d
+
+test "drawing rejects malformed polylines and contradictory attributes" {
+    let d = Drawing { marks: [Mark { kind: "line", positions: [0.0, 0.0, 0.0] }] }
+    assert (try d.validate()).err() is .Some(e) && e.code == "drawing.length"
+    d.marks[0].positions = [0.0, 0.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 0.0]
+    d.marks[0].dash = 5.0
+    assert (try d.validate()).err() is .Some(e) && e.code == "drawing.dash"
+    d.marks[0].gap = 2.0
+    d.validate()?
+    d.marks[0].kind = "segments"
+    assert (try d.validate()).err() is .Some(e) && e.code == "drawing.length"
+    d.marks[0].kind = "points"
+    assert (try d.validate()).err() is .Some(e) && e.code == "drawing.dash"
+    d.marks[0].gap = 0.0
+    d.marks[0].dash = 0.0
+    d.validate()?
+    d.marks[0].height = 2.0
+    assert (try d.validate()).err() is .Some(e) && e.code == "drawing.sprite"
+    d.marks[0].kind = "sprite"
+    d.validate()?
+    d.marks[0].positions[3] = std.f32.NAN
+    assert (try d.validate()).err() is .Some(e) && e.code == "drawing.position"
+}
+
+test "wireframe converts normalized positions and shares the diagonal" {
+    let square = Geometry {
+        buffers: [VertexBuffer { type: "u8", data: [0.0,0.0,0.0, 255.0,0.0,0.0, 255.0,255.0,0.0, 0.0,255.0,0.0] }]
+        attributes: [Attribute { name: "position", buffer: 0, size: 3, normalized: true }]
+        indices: [0,1,2, 2,3,0]
+    }
+    let lines = wireframe(square, 3.0, 0x1d2839)?
+    assert lines.marks[0].positions.len() == 5 * 6
+    assert lines.marks[0].positions[3] == 1.0
+    assert lines.marks[0].color == 0x1d2839
+    assert (try wireframe(square, 0.0, 0xffffff)).err() is .Some(e) && e.code == "drawing.style"
+}

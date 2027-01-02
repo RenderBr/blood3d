@@ -1,0 +1,91 @@
+namespace blood3d
+
+priv fn check_graph(g: SceneGraph) {
+    let cached = g.report(Camera {}, Lighting {}, 1)
+    let full = resolve(g.snapshot(Camera {}, Lighting {}))
+    assert full.diagnostics.is_empty()
+    assert std.json.encode(cached) == std.json.encode(full)
+}
+
+test "nested graph edits match full resolution and leave sibling caches alone" {
+    let g = SceneGraph.new()
+    let root = g.create(Node { id: "root", scale: math.Vec3.new(2.0, 0.75, 1.0) })?
+    let left = g.create(Node { id: "left", parent: "root" })?
+    let right = g.create(Node { id: "right", parent: "root", position: math.Vec3.X })?
+    let hand = g.create(Node { id: "hand", parent: "left", rotation_order: .Xyz })?
+    let item = g.create(Node { id: "item", shape: .Box, parent: "hand", position: math.Vec3.Y })?
+    let ball = g.create(Node { id: "ball", shape: .Sphere, parent: "right" })?
+    check_graph(g)
+    g.set_local(left, math.Vec3.Z, math.Vec3.new(0.27, 0.04, 0.1), math.Vec3.ONE)?
+    check_graph(g)
+    assert g.find("ball")? == ball && g.state(ball)?.world_version == 1
+    assert g.state(right)?.bounds_version == 2 && g.state(root)?.world_version == 1
+    assert g.state(item)?.world_version == 2
+    g.reparent(hand, right)?
+    assert g.state(left)?.bounds.is_empty()
+    check_graph(g)
+    g.detach(hand)?
+    check_graph(g)
+    g.attach(hand, root)?
+    check_graph(g)
+    let path = g.traverse(root)?
+    assert path.len() == 6 && path[0] == root && path[3] == ball && path[5] == item
+    g.remove(hand)?
+    check_graph(g)
+    assert g.find("ball")? == ball && g.state(ball)?.bounds_version == 1
+    let replacement = g.create(Node { id: "hand" })?
+    assert replacement != hand
+    let problem = (try g.state(hand)).err()
+    assert problem is .Some(e) && e.code == "graph.stale_handle"
+    assert (try g.find("item")).err() is .Some(_)
+}
+
+test "graph rejects invalid edits without publishing partial state" {
+    let g = SceneGraph.new()
+    let a = g.create(Node { id: "a" })?
+    let b = g.create(Node { id: "b", parent: "a" })?
+    let c = g.create(Node { id: "c", parent: "b", shape: .Box, scale: math.Vec3.new(10.0, 1.0, 1.0) })?
+    assert (try g.reparent(a, b)).err() is .Some(cycle) && cycle.code == "node.cycle"
+    assert (try g.create(Node { id: "c" })).err() is .Some(duplicate) && duplicate.code == "node.duplicate_id"
+    assert (try g.attach(b, c)).err() is .Some(parent) && parent.code == "node.invalid_parent"
+    assert (try g.set_local(a, math.Vec3.ZERO, math.Vec3.ZERO, math.Vec3.new(1.0e38, 1.0, 1.0))).err() is .Some(bad) &&
+        bad.code == "node.non_finite"
+    assert g.drain_events().len() == 3
+    assert g.state(a)?.world_version == 1 && g.state(c)?.world_version == 1
+    check_graph(g)
+}
+
+test "visibility is inherited, layers and order are local, removals are child first" {
+    let g = SceneGraph.new()
+    let a = g.create(Node { id: "a" })?
+    let b = g.create(Node { id: "b", parent: "a", shape: .Box })?
+    let c = g.clone_node(b, "c")?
+    g.set_order(c, -1)?
+    g.set_layers(c, 2)?
+    assert g.report(Camera {}, Lighting {}, 1).objects.len() == 2
+    assert g.report(Camera {}, Lighting {}, 3).objects[0].id == "c"
+    assert g.report(Camera {}, Lighting {}, 2).objects.len() == 1
+    g.hide(a, true)?
+    assert g.report(Camera {}, Lighting {}, 3).objects.is_empty()
+    g.hide(a, false)?
+    assert g.state(c)?.world_version == 1
+    let events = g.drain_events()
+    assert events.len() == 7 && events[0].kind == .Created && events[4].kind == .Layers
+    g.remove(a)?
+    let removed = g.drain_events()
+    assert removed.len() == 3 && removed[0].kind == .Removed && removed[2].handle == a
+    assert g.traverse(g.create(Node { id: "new" })?)?.len() == 1
+}
+
+test "bulk import accepts unsorted nodes and owns edits independently" {
+    let scene = Scene { nodes: [
+        Node { id: "child", parent: "base", shape: .Box },
+        Node { id: "base", position: math.Vec3.X }
+    ] }
+    let graph = SceneGraph.from_nodes(scene.nodes)?
+    let child = graph.find("child")?
+    check_graph(graph)
+    graph.detach(child)?
+    assert scene.nodes[0].parent == "base" && graph.local(child)?.parent.is_empty()
+    check_graph(graph)
+}

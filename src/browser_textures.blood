@@ -1,0 +1,38 @@
+namespace blood3d
+
+priv fn check_map_assets(map: TextureMap, entries: Vec<AssetEntry>) fails { Diagnostic } {
+    for id in map.texture.images {
+        let found = false
+        for entry in entries {
+            if entry.id == id && entry.kind == "image" { found = true }
+        }
+        if !found { fail issue("texture.image_asset", id, "Supply an image asset with this ID.") }
+    }
+}
+
+// The page consumes the same manifest as package_scene. Numeric texture
+// sources are embedded directly. Image assets retain their delivery modes.
+pub fn texture_package(mesh: Geometry, maps: TextureMaps, camera: Camera, lighting: Lighting,
+                       move assets: Vec<Asset>) -> AssetPackage fails { Diagnostic } {
+    maps.validate(mesh)?
+    let plan = plan_assets(move assets)?
+    if maps.color is .Some(color) { check_map_assets(color, plan.entries)? }
+    if maps.normal is .Some(normal) { check_map_assets(normal, plan.entries)? }
+    let extension = browser_geometry()
+    if !plan.entries.is_empty() {
+        extension.push("\n")
+        extension.push(browser_loader())
+    }
+    let geometry = std.json.encode(mesh)
+    let textures = std.json.encode(maps)
+    let entries = std.json.encode(plan.entries)
+    let payload = "{\"mesh\":$geometry,\"maps\":$textures,\"entries\":$entries}"
+    let report = resolve(Scene { nodes: [], camera, lighting })
+    let html = export_page(report, extension, payload)
+    AssetPackage { html: move html, files: move plan.files }
+}
+
+pub fn textured_html(mesh: Geometry, maps: TextureMaps, camera: Camera, lighting: Lighting) -> str fails { Diagnostic } {
+    let page = texture_package(mesh, maps, camera, lighting, [])?
+    move page.html
+}

@@ -43,7 +43,7 @@ async function run() {
   if (folder && !folder.startsWith('-') && command === 'preview' && !options.length) {
     const { serveSite } = await import('./site.mjs')
     const { url } = await serveSite(Number(process.env.PORT || 0), folder)
-    console.log('blood-web3d listening at ' + url)
+    console.log('blood-web3d listening at ' + url + 'viewer?scene=custom')
     return
   }
   if (folder && !folder.startsWith('-') && command === 'render') {

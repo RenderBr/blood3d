@@ -1,0 +1,21 @@
+namespace blood3d
+
+test "render passes reject cycles, missing geometry and bad material state" {
+    let mesh = plane_geometry(1.0,1.0,1,1)?
+    let plan = PassPlan { geometry: [move mesh], passes: [
+        RenderPass { draws: [PassDraw { geometry: 0, code: 5 }] },
+        RenderPass { draws: [PassDraw { geometry: 0, code: 6, source: .Some(0) }] }
+    ] }
+    plan.validate()?
+    plan.passes[1].draws[0].source = .Some(1)
+    assert (try plan.validate()).err() is .Some(e) && e.code == "pass.source"
+    plan.passes[1].draws[0].source = .Some(0)
+    plan.passes[0].draws[0].state.planes = [[0.0,0.0,0.0,0.0]]
+    assert (try plan.validate()).err() is .Some(e) && e.code == "pass.clip"
+    plan.passes[0].draws[0].state.planes = []
+    plan.passes[0].draws[0].state.stencil = .Some(StencilState { pass_op: "bad" })
+    assert (try plan.validate()).err() is .Some(e) && e.code == "pass.stencil"
+    plan.passes[0].draws[0].state.stencil = .None
+    plan.passes[0].draws[0].geometry = 2
+    assert (try plan.validate()).err() is .Some(e) && e.code == "pass.draw"
+}

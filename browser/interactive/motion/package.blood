@@ -1,0 +1,6 @@
+Package {
+    name: "motion"
+    caps: []
+    ffi: Ffi { symbols: ["app_state_size", "app_step"] }
+    deps: [Dep { name: "blood3d" }]
+}

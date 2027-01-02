@@ -5,11 +5,15 @@
 // anything this file declines go through the exact path in world.js.
 import { cullNear, programFor } from './world.js'
 
-const facetStride = 16, sphereStride = 52
+const facetStride = 16
 // Slices per cap. The reference sphere has 48 slices and 24 rings.
 export const levels = [8, 12, 16, 24, 32, 48, 64]
 // Error budget in pixels for a cap outline, about half the gap at an edge.
 export const outlineError = .1
+// A subpixel error on many silhouettes can add up to a visible change.
+// Limit the estimated outline band (perimeter × radial error) to 0.4%
+// of the viewport. This is a selection heuristic, not an image guarantee.
+const outlineCoverage = .004
 const maxVertices = 4e6
 
 const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
@@ -52,11 +56,18 @@ export function compileFast(world, draws) {
   if (world.surface || world.fast === false || world.cullFaces === false || !draws.length) return null
   const light = world.scene.lighting
   let vertices=0, spheres=0, triangles=0
+  // Preserve the original cap orientation. Any rotation, reflection, shear
+  // or unequal scaling selects the full ellipsoid transform for the batch.
+  let roundOnly=true
   const shapes=new Map()
   for (const {shape,matrix:m} of draws) {
     for (let i=0;i<16;i++) if (!Number.isFinite(m[i])) return null
     if (m[3] || m[7] || m[11] || m[15]!==1) return null
-    if (shape==='sphere') { spheres++; continue }
+    if (shape==='sphere') {
+      spheres++
+      if (m[0]<=0 || m[0]!==m[5] || m[0]!==m[10] || m[1] || m[2] || m[4] || m[6] || m[8] || m[9]) roundOnly=false
+      continue
+    }
     if (shape!=='box' && shape!=='plane') return null
     if (!shapes.has(shape)) {
       const mesh=world.geometry.get(shape), faces=facesOf(mesh)
@@ -74,8 +85,15 @@ export function compileFast(world, draws) {
   const xyz=new Float32Array(data), source=new Uint32Array(data)
   const color=new Uint8Array(4), word=new Uint32Array(color.buffer)
   color[3]=255
-  const corners=new Uint32Array(triangles*3), limits=new Float64Array(triangles)
-  const buckets=new Uint8Array(triangles), sizes=new Uint32Array(directions.length)
+  // Both triangles of a quad always have the same sort key and visibility
+  // threshold. Keep them together and sort once per face. Unusual meshes
+  // can still fall back to sorting individual triangles.
+  const group=[...shapes.values()].every(({faces})=>faces.every(f=>f.triangles.length===6)) ? 2 : 1
+  const groups=triangles/group, step=group*3
+  const corners=new Uint32Array(triangles*3), limits=new Float64Array(groups)
+  const buckets=new Uint8Array(groups), sizes=new Uint32Array(directions.length)
+  // A center and radius replace twelve floats for ordinary spheres.
+  const sphereStride=roundOnly ? 20 : 52
   const instances=new ArrayBuffer(spheres*sphereStride)
   const instanceFloats=new Float32Array(instances), instanceBytes=new Uint8Array(instances)
   const balls=new Float64Array(spheres*4)
@@ -84,6 +102,20 @@ export function compileFast(world, draws) {
   let v=0, s=0, t=0
   for (const d of draws) {
     const m=d.matrix
+    if (d.shape==='sphere') {
+      const paint=(s+1)*sphereStride-4
+      for (let i=0;i<3;i++) instanceBytes[paint+i]=Math.round(d.color[i]*255)
+      instanceBytes[paint+3]=d.unlit ? 255 : 0
+      if (roundOnly) {
+        const f=s*5, b=s*4
+        instanceFloats[f]=balls[b]=m[12]
+        instanceFloats[f+1]=balls[b+1]=m[13]
+        instanceFloats[f+2]=balls[b+2]=m[14]
+        instanceFloats[f+3]=balls[b+3]=m[0]
+        s++
+        continue
+      }
+    }
     const m0=m[0],m1=m[1],m2=m[2],m4=m[4],m5=m[5],m6=m[6],m8=m[8],m9=m[9],m10=m[10]
     // Cofactors transform normals. They equal det * inverse transpose.
     const ax=m5*m10-m6*m9, ay=m6*m8-m4*m10, az=m4*m9-m5*m8
@@ -97,7 +129,6 @@ export function compileFast(world, draws) {
     if (d.shape==='sphere') {
       // A sphere is symmetric, so undo a reflection by negating one axis.
       instanceFloats.set([m0*sign,m1*sign,m2*sign,m4,m5,m6,m8,m9,m10,m[12],m[13],m[14]],s*13)
-      instanceBytes.set([...d.color.map(x=>Math.round(x*255)),d.unlit ? 255 : 0],s*sphereStride+48)
       // The Frobenius norm bounds the longest semi-axis of a sheared
       // ellipsoid. Orthogonal axes give it exactly.
       const square=la*la+lb*lb+lc*lc
@@ -129,10 +160,13 @@ export function compileFast(world, draws) {
         }
         // A reflection reverses winding, and so does the back of a plane.
         const j=side*sign>0 ? 1 : 2
-        for (let i=0;i<list.length;i+=3,t++) {
-          corners[t*3]=base+list[i]
-          corners[t*3+1]=base+list[i+j]
-          corners[t*3+2]=base+list[i+3-j]
+        for (let i=0;i<list.length;i+=step,t++) {
+          for (let k=0;k<step;k+=3) {
+            const offset=t*step+k
+            corners[offset]=base+list[i+k]
+            corners[offset+1]=base+list[i+k+j]
+            corners[offset+2]=base+list[i+k+3-j]
+          }
           limits[t]=limit
           buckets[t]=bucket
           sizes[bucket]++
@@ -149,28 +183,35 @@ export function compileFast(world, draws) {
   // Store vertices in the order the sorted faces first use them.
   const packed=new Uint32Array(vertices*4), moved=new Int32Array(vertices).fill(-1)
   const members=Array.from(sizes,n=>new Uint32Array(n)), filled=new Uint32Array(sizes.length)
-  for (let i=0;i<triangles;i++) members[buckets[i]][filled[buckets[i]]++]=i
   // Group positions that differ only by rounding, nearest plane first. Source
   // order breaks ties. Both normally fit in one exact integer, which sorts far
   // faster than a comparator.
-  const keys=limits.map(x=>-Math.round(x*16384))
+  const keys=new Float64Array(groups)
   let low=0, high=0
-  for (let i=0;i<triangles;i++) { low=Math.min(low,keys[i]); high=Math.max(high,keys[i]) }
-  const exact=(high-low+1)*triangles <= Number.MAX_SAFE_INTEGER
+  for (let i=0;i<groups;i++) {
+    members[buckets[i]][filled[buckets[i]]++]=i
+    keys[i]=-Math.round(limits[i]*16384)
+    low=Math.min(low,keys[i])
+    high=Math.max(high,keys[i])
+  }
+  const extent=(high-low+1)*groups
   function sort(list) {
-    if (!exact) return list.sort((a,b)=>keys[a]-keys[b] || a-b)
-    const packedKeys=new Float64Array(list.length)
-    for (let n=0;n<list.length;n++) packedKeys[n]=(keys[list[n]]-low)*triangles+list[n]
+    if (extent>Number.MAX_SAFE_INTEGER) return list.sort((a,b)=>keys[a]-keys[b] || a-b)
+    const packedKeys=extent<=2**32 ? list : new Float64Array(list.length)
+    for (let n=0;n<list.length;n++) packedKeys[n]=(keys[list[n]]-low)*groups+list[n]
     packedKeys.sort()
-    for (let n=0;n<list.length;n++) list[n]=packedKeys[n]%triangles
+    for (let n=0;n<list.length;n++) list[n]=packedKeys[n]%groups
     return list
   }
   let cursor=0, placed=0
   const ranges=members.map((member,index) => {
     const first=cursor, list=directions[index] ? sort(member) : member
-    const visibleBelow=new Float64Array(list.length)
-    for (let n=0;n<list.length;n++) visibleBelow[n]=limits[list[n]]
-    for (let n=0;n<list.length;n++) for (let q=list[n]*3, end=q+3;q<end;q++) {
+    const visibleBelow=new Float64Array(list.length*group)
+    for (let n=0;n<list.length;n++) {
+      visibleBelow[n*group]=limits[list[n]]
+      if (group===2) visibleBelow[n*group+1]=limits[list[n]]
+    }
+    for (let n=0;n<list.length;n++) for (let q=list[n]*step, end=q+step;q<end;q++) {
       const from=corners[q]
       if (moved[from]<0) {
         for (let w=0;w<4;w++) packed[placed*4+w]=source[from*4+w]
@@ -185,7 +226,7 @@ export function compileFast(world, draws) {
     bounds[k]=Math.min(bounds[k],solids[i+k])
     bounds[k+3]=Math.max(bounds[k+3],solids[i+k+3])
   }
-  return {facets:packed,indices,ranges,instances,balls,solids:Float64Array.from(solids),bounds,
+  return {facets:packed,indices,ranges,instances,sphereStride,roundOnly,balls,solids:Float64Array.from(solids),bounds,
     bytes:data.byteLength+indices.byteLength+instances.byteLength}
 }
 
@@ -243,8 +284,8 @@ export function makeSelector(plan) {
   const count=balls.length/4
   const assigned=new Int8Array(count).fill(-1)
   const state={eye:new Float32Array(3),viewProjection:new Float32Array(16),
-    spans:new Int32Array(2*directions.length),spanCount:0,assigned,changed:false}
-  state.select=function(camera,height) {
+    spans:new Int32Array(2*directions.length),spanCount:0,assigned,dirty:0}
+  state.select=function(camera,height,width) {
     const near=cullNear(camera), v=camera.view, p=camera.projection
     if (!(near>0)) return false
     // Three unit columns and a determinant of one make a rigid view, so the
@@ -260,20 +301,24 @@ export function makeSelector(plan) {
     if (x>bounds[0]-reach && x<bounds[3]+reach && y>bounds[1]-reach && y<bounds[4]+reach &&
         z>bounds[2]-reach && z<bounds[5]+reach && insideAny(solids,x,y,z,reach)) return false
     const half=p[5]*height/2
-    state.changed=false
+    let projectedRadii=0
     for (let i=0;i<count;i++) {
       const k=i*4, r=balls[k+3]
       const dx=balls[k]-x, dy=balls[k+1]-y, dz=balls[k+2]-z
       if (dx*dx+dy*dy+dz*dz <= (r+reach)*(r+reach)) return false
       const depth=-(v[2]*balls[k]+v[6]*balls[k+1]+v[10]*balls[k+2]+v[14])-r
-      const level=depth<=0 ? (depth+2*r<=0 ? 0 : levels.length-1) : levelFor(half*r/depth)
+      const pixels=depth>0 ? half*r/depth : depth+2*r<=0 ? 0 : Infinity
+      projectedRadii+=pixels
+      const level=levelFor(pixels)
       // Keep a level that is one step finer than needed to avoid flicker
       // and repeated uploads at a threshold.
       if (assigned[i]!==level && assigned[i]!==level+1) {
+        if (assigned[i]>=0) state.dirty |= 1<<assigned[i]
         assigned[i]=level
-        state.changed=true
+        state.dirty |= 1<<level
       }
     }
+    if (projectedRadii*2*Math.PI*outlineError > (width ?? height*p[5]/p[0])*height*outlineCoverage) return false
     const spans=state.spans
     let n=0
     for (let i=0;i<ranges.length;i++) {
@@ -323,20 +368,32 @@ void main() { pixel = color; }`
 // fragment recovers the exact one from its position across the cap. Values
 // constant over an instance stay smooth, because flat varyings are emulated
 // with a geometry shader on Direct3D.
-const sphereShaders = {
-  vertexShader:`precision highp float;
+function sphereShaders(roundOnly) {
+  const mode=roundOnly ? '#define ROUND_SPHERE\n' : ''
+  return {
+  vertexShader:mode+`precision highp float;
 in vec4 point;
+#ifdef ROUND_SPHERE
+in vec4 sphere;
+uniform vec3 towardLight;
+out vec2 incidence;
+#else
 in vec3 axisX, axisY, axisZ, center;
+out vec3 across, toward;
+#endif
 in vec4 paint;
 uniform mat4 viewProjection;
 uniform vec3 eye;
-out vec3 across, toward;
 out vec2 disc;
 out vec4 material;
 void main() {
+#ifdef ROUND_SPHERE
+  vec3 local = (eye - sphere.xyz) / sphere.w;
+#else
   vec3 cx = cross(axisY, axisZ), cy = cross(axisZ, axisX), cz = cross(axisX, axisY);
   vec3 e = eye - center;
   vec3 local = vec3(dot(cx, e), dot(cy, e), dot(cz, e)) / dot(axisX, cx);
+#endif
   float d = length(local);
   vec3 w = local / d;
   float s = w.z < 0. ? -1. : 1.;
@@ -346,50 +403,69 @@ void main() {
   float angle = point.x * acos(1. / d);
   disc = point.yz * sin(angle) * point.w;
   vec3 side = u * disc.x + v * disc.y;
+  material = paint;
+  vec3 p = side + w * cos(angle) * point.w;
+#ifdef ROUND_SPHERE
+  // For a sphere the normal basis is orthonormal. Interpolate its dot
+  // products with the light instead of two world-space vectors.
+  incidence = vec2(dot(side, towardLight), dot(w, towardLight));
+  gl_Position = viewProjection * vec4(sphere.w * p + sphere.xyz, 1.);
+#else
   mat3 cofactor = mat3(cx, cy, cz);
   // Normalizing by the facing direction keeps tiny spheres in range.
   float unit = 1. / length(cofactor * w);
   across = cofactor * side * unit;
   toward = cofactor * w * unit;
-  material = paint;
-  vec3 p = side + w * cos(angle) * point.w;
   gl_Position = viewProjection * vec4(mat3(axisX, axisY, axisZ) * p + center, 1.);
+#endif
 }`,
-  fragmentShader:`precision highp float;
+  fragmentShader:mode+`precision highp float;
+#ifdef ROUND_SPHERE
+in vec2 incidence;
+#else
 in vec3 across, toward;
+uniform vec3 towardLight;
+#endif
 in vec2 disc;
 in vec4 material;
-uniform vec3 towardLight;
 uniform vec2 intensity;
 out vec4 pixel;
 void main() {
-  vec3 normal = across + toward * sqrt(max(0., 1. - dot(disc, disc)));
-  float light = intensity.x + intensity.y * max(0., dot(normalize(normal), towardLight));
+  float r2 = dot(disc, disc);
+  float z = sqrt(max(0., 1. - r2));
+#ifdef ROUND_SPHERE
+  // Inflation can push the interpolated disc just beyond its horizon.
+  float cosine = (incidence.x + incidence.y * z) * inversesqrt(max(1., r2));
+#else
+  float cosine = dot(normalize(across + toward * z), towardLight);
+#endif
+  float light = intensity.x + intensity.y * max(0., cosine);
   pixel = vec4(material.rgb * (material.a > .5 ? 1. : pow(light, 1./2.2)), 1.);
 }`
+  }
 }
 
-export function makeFast(gl, world, draws) {
+export function makeFast(gl, world, draws, scope) {
   const plan=compileFast(world,draws)
   if (!plan) return null
   const selector=makeSelector(plan), {assigned}=selector
   const buffers=[], arrays=[], programs=[]
   const buffer=(target,data,usage=gl.STATIC_DRAW)=>{
-    const b=gl.createBuffer()
-    buffers.push(b)
+    const b=scope ? scope.buffer() : gl.createBuffer()
+    if (!scope) buffers.push(b)
     gl.bindBuffer(target,b)
     gl.bufferData(target,data,usage)
     return b
   }
   const vertexArray=()=>{
-    const a=gl.createVertexArray()
-    arrays.push(a)
+    const a=scope ? scope.vertexArray() : gl.createVertexArray()
+    if (!scope) arrays.push(a)
     gl.bindVertexArray(a)
     return a
   }
   const build=shaders=>{
-    const p=programFor(gl,shaders)
-    programs.push(p)
+    const p=programFor(gl,shaders,scope)
+    if (!scope) programs.push(p)
     gl.useProgram(p)
     return [p,name=>gl.getUniformLocation(p,name)]
   }
@@ -415,9 +491,10 @@ export function makeFast(gl, world, draws) {
 
   let round=null
   const tiers=levels.map(()=>null)
+  const {sphereStride,roundOnly}=plan, stride=sphereStride/4
   const words=new Uint32Array(plan.instances), scratch=new Uint32Array(words.length)
   if (words.length) {
-    const [program,uniform]=build(sphereShaders)
+    const [program,uniform]=build(sphereShaders(roundOnly))
     const light=world.scene.lighting
     gl.uniform3fv(uniform('towardLight'),light.toward_light)
     gl.uniform2f(uniform('intensity'),light.ambient,light.directional)
@@ -430,16 +507,20 @@ export function makeFast(gl, world, draws) {
     attribute(program,'point',4,gl.FLOAT,16,0)
     buffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices)
     const data=buffer(gl.ARRAY_BUFFER,plan.instances.byteLength,gl.DYNAMIC_DRAW)
-    for (const [j,name] of ['axisX','axisY','axisZ','center'].entries()) attribute(program,name,3,gl.FLOAT,sphereStride,12*j,1)
-    attribute(program,'paint',4,gl.UNSIGNED_BYTE,sphereStride,48,1)
+    if (roundOnly) attribute(program,'sphere',4,gl.FLOAT,sphereStride,0,1)
+    else for (const [j,name] of ['axisX','axisY','axisZ','center'].entries()) attribute(program,name,3,gl.FLOAT,sphereStride,12*j,1)
+    attribute(program,'paint',4,gl.UNSIGNED_BYTE,sphereStride,sphereStride-4,1)
     return tiers[i]={vao,data,indices:mesh.indices.length,count:0}
   }
   function assign() {
+    // Upload only tiers whose membership changed. Clear the dirty bits
+    // after a successful selection, so an exact fallback cannot lose edits.
     for (let i=0;i<levels.length;i++) {
+      if (!(selector.dirty & (1<<i))) continue
       let n=0
       for (let j=0;j<assigned.length;j++) {
         if (assigned[j]!==i) continue
-        for (let k=0;k<13;k++) scratch[n*13+k]=words[j*13+k]
+        for (let k=0;k<stride;k++) scratch[n*stride+k]=words[j*stride+k]
         n++
       }
       if (!n && !tiers[i]) continue
@@ -447,17 +528,18 @@ export function makeFast(gl, world, draws) {
       t.count=n
       if (!n) continue
       gl.bindBuffer(gl.ARRAY_BUFFER,t.data)
-      gl.bufferSubData(gl.ARRAY_BUFFER,0,scratch,0,n*13)
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,scratch,0,n*stride)
     }
+    selector.dirty=0
   }
   gl.bindVertexArray(null)
 
   const stats={calls:0,triangles:0}
   // The caller clears, sets the viewport and enables back-face culling.
   // Returns false to decline a camera.
-  function prepare(camera,height) { return selector.select(camera,height) }
+  function prepare(camera,height,width) { return selector.select(camera,height,width) }
   function draw() {
-    if (selector.changed) assign()
+    if (selector.dirty) assign()
     stats.calls=stats.triangles=0
     if (facets && selector.spanCount) {
       const {spans,spanCount}=selector
@@ -489,6 +571,7 @@ export function makeFast(gl, world, draws) {
     for (const a of arrays) gl.deleteVertexArray(a)
     for (const b of buffers) gl.deleteBuffer(b)
     for (const p of programs) gl.deleteProgram(p)
+    arrays.length=buffers.length=programs.length=0
   }
   return {prepare,draw,dispose,stats,bytes:plan.bytes}
 }

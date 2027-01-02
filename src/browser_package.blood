@@ -1,0 +1,35 @@
+namespace blood3d
+
+pub struct AssetPackage {
+    pub html: str
+    pub files: Vec<AssetFile>
+}
+
+@derive(std.Json)
+priv struct PageAssets {
+    entries: Vec<AssetEntry>
+    geometry: str
+}
+
+// With a geometry ID, the selected JSON asset supplies the geometry renderer's
+// entire mesh. Without one, preload assets alongside a normal Blood scene.
+pub fn package_scene(move scene: Scene, move assets: Vec<Asset>, geometry: str = "") -> AssetPackage fails { Diagnostic } {
+    let plan = plan_assets(move assets)?
+    let extension = "const extension = {}"
+    if !geometry.is_empty() {
+        if !scene.nodes.is_empty() {
+            fail issue("asset.scene", geometry, "Use an empty node list for a custom geometry page.")
+        }
+        let found = false
+        for entry in plan.entries {
+            if entry.id == geometry && entry.kind == "json" { found = true }
+        }
+        if !found { fail issue("asset.geometry", geometry, "Select the ID of a JSON geometry asset.") }
+        extension = browser_geometry()
+    }
+    let manifest = PageAssets { entries: move plan.entries, geometry: geometry.clone() }
+    extension.push("\n")
+    extension.push(browser_loader())
+    let html = export_page(resolve(move scene), extension, std.json.encode(manifest))
+    AssetPackage { html: move html, files: move plan.files }
+}

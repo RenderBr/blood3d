@@ -1,0 +1,188 @@
+namespace blood3d
+
+/// Pixel rectangles use a top-left origin and increase downwards.
+@derive(Copy)
+pub struct Viewport {
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub width: f32
+    pub height: f32
+}
+
+@derive(Copy)
+pub struct ViewOffset {
+    pub full_width: f32
+    pub full_height: f32
+    pub tile: Viewport
+}
+
+@derive(Copy)
+pub struct Lens {
+    pub zoom: f32 = 1.0
+    pub offset: Option<ViewOffset> = .None
+    pub layers: u32 = 1
+}
+
+@derive(Copy)
+pub struct OrthoBounds {
+    pub left: f32
+    pub right: f32
+    pub bottom: f32
+    pub top: f32
+}
+
+/// Cache the inverse once per view. All coordinates use WebGL depth [-1, 1].
+pub struct CameraView {
+    pub view_matrix: math.Mat4
+    pub projection: math.Mat4
+    pub clip: math.Mat4
+    pub inverse: math.Mat4
+    pub layers: u32
+}
+
+priv fn positive(x: f32) -> bool { std.f32.is_finite(x) && x > 0.0 }
+
+priv fn valid_viewport(v: Viewport) -> bool {
+    std.f32.is_finite(v.x) && std.f32.is_finite(v.y) && positive(v.width) && positive(v.height)
+}
+
+// Crop in clip space so the same transform applies to both projection kinds.
+priv fn camera_view(c: Camera, lens: Lens, projection: math.Mat4) -> Option<CameraView> {
+    let p = projection
+    if lens.offset is .Some(o) {
+        let t = o.tile
+        if !positive(o.full_width) || !positive(o.full_height) || !valid_viewport(t) { return .None }
+        let shift = math.Vec3.new((o.full_width - 2.0 * t.x - t.width) / t.width,
+                                  (2.0 * t.y + t.height - o.full_height) / t.height, 0.0)
+        let zoom = math.Vec3.new(o.full_width / t.width, o.full_height / t.height, 1.0)
+        p = math.Mat4.from_translation(shift).mul(math.Mat4.from_scale(zoom)).mul(p)
+    }
+    let v = math.Mat4.look_at_rh(c.eye, c.target, c.up)
+    let clip = p.mul(v)
+    if !clip.is_finite() { return .None }
+    let .Some(inverse) = clip.try_inverse() else { return .None }
+    .Some(CameraView { view_matrix: v, projection: p, clip: clip, inverse: inverse, layers: lens.layers })
+}
+
+pub fn perspective_view(camera: Camera, lens: Lens) -> Option<CameraView> {
+    let c = camera
+    if lens.offset is .Some(o) {
+        if !positive(o.full_height) { return .None }
+        c.aspect = o.full_width / o.full_height
+    }
+    if !valid_camera(c) || !positive(lens.zoom) { return .None }
+    let p = math.Mat4.perspective_rh_no(c.fov_y, c.aspect, c.near, c.far)
+    if p.z_axis.w != -1.0 { return .None }
+    p.x_axis.x *= lens.zoom
+    p.y_axis.y *= lens.zoom
+    camera_view(c, lens, p)
+}
+
+pub fn orthographic_view(c: Camera, bounds: OrthoBounds, lens: Lens) -> Option<CameraView> {
+    if !valid_pose(c) || !positive(lens.zoom) || !std.f32.is_finite(c.near) || c.near < 0.0 ||
+       !positive(c.far - c.near) || !positive(bounds.right - bounds.left) ||
+       !positive(bounds.top - bounds.bottom) { return .None }
+    let p = math.Mat4.orthographic_rh_no(bounds.left, bounds.right, bounds.bottom, bounds.top, c.near, c.far)
+    if p.z_axis.z >= 0.0 { return .None }
+    let scale = math.Mat4.from_scale(math.Vec3.new(lens.zoom, lens.zoom, 1.0))
+    camera_view(c, lens, scale.mul(p))
+}
+
+priv fn project_point(m: math.Mat4, point: math.Vec3) -> Option<math.Vec3> {
+    let h = m.mul_vec4(point.extend(1.0))
+    if h.w == 0.0 || !h.is_finite() { return .None }
+    let result = h.truncate().scale(1.0 / h.w)
+    if !result.is_finite() { return .None }
+    .Some(result)
+}
+
+pub fn CameraView.project(v: CameraView, point: math.Vec3) -> Option<math.Vec3> {
+    project_point(v.clip, point)
+}
+
+pub fn CameraView.unproject(v: CameraView, ndc: math.Vec3) -> Option<math.Vec3> {
+    project_point(v.inverse, ndc)
+}
+
+/// A projection outside the clip volume still has meaningful coordinates.
+pub fn CameraView.world_to_screen(v: CameraView, point: math.Vec3, rect: Viewport) -> Option<math.Vec3> {
+    if !valid_viewport(rect) { return .None }
+    let .Some(p) = v.project(point) else { return .None }
+    let screen = math.Vec3.new(rect.x + (p.x + 1.0) * 0.5 * rect.width,
+                               rect.y + (1.0 - p.y) * 0.5 * rect.height, p.z)
+    if !screen.is_finite() { return .None }
+    .Some(screen)
+}
+
+pub fn CameraView.screen_to_world(v: CameraView, point: math.Vec3, rect: Viewport) -> Option<math.Vec3> {
+    if !valid_viewport(rect) { return .None }
+    v.unproject(math.Vec3.new(2.0 * (point.x - rect.x) / rect.width - 1.0,
+                              1.0 - 2.0 * (point.y - rect.y) / rect.height, point.z))
+}
+
+pub fn CameraView.includes_layers(v: CameraView, mask: u32) -> bool {
+    (v.layers & mask) != 0
+}
+
+pub fn CameraView.frustum(v: CameraView, bounds: math.Aabb) -> str {
+    classify(bounds, v.clip)
+}
+
+/// Array cameras pair a projection with each destination rectangle.
+pub struct CameraTile {
+    pub camera: CameraView
+    pub viewport: Viewport
+}
+
+/// A point on a shared edge belongs to the tile on the right or below.
+/// In an overlap the last tile drawn wins.
+pub fn camera_at(tiles: [CameraTile], x: f32, y: f32) -> Option<u64> {
+    for offset in 0..tiles.len() {
+        let i = tiles.len() - offset - 1
+        let r = tiles[i].viewport
+        if valid_viewport(r) && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+/// Stereo eyes use parallel axes and asymmetric frusta at the focus plane.
+pub fn stereo_views(c: Camera, zoom: f32, separation: f32, focus: f32) -> Option<Vec<CameraView>> {
+    if !positive(focus) || separation < 0.0 || !std.f32.is_finite(separation) { return .None }
+    let .Some(base) = perspective_view(c, Lens { zoom: zoom }) else { return .None }
+    let right = base.view_matrix.transpose().x_axis.truncate()
+    let views: Vec<CameraView> = []
+    for i in 0..2 {
+        let distance = if i == 0 { -0.5 * separation } else { 0.5 * separation }
+        let shift = right.scale(distance)
+        let eye = Camera { eye: c.eye.add(shift), target: c.target.add(shift), ..c }
+        if !valid_pose(eye) { return .None }
+        let p = base.projection
+        p.z_axis.x = -distance * p.x_axis.x / focus
+        let lens = Lens { layers: if i == 0 { 3 } else { 5 } }
+        let .Some(result) = camera_view(eye, lens, p) else { return .None }
+        views.push(move result)
+    }
+    .Some(move views)
+}
+
+/// WebGL cube target order +X, -X, +Y, -Y, +Z, -Z.
+pub fn cube_views(eye: math.Vec3, near: f32, far: f32) -> Option<Vec<CameraView>> {
+    let directions = [math.Vec3.X, math.Vec3.X.neg(), math.Vec3.Y, math.Vec3.Y.neg(), math.Vec3.Z, math.Vec3.Z.neg()]
+    let views: Vec<CameraView> = []
+    for i in 0..6 {
+        let up = if i == 2 { math.Vec3.Z.neg() } else if i == 3 { math.Vec3.Z } else { math.Vec3.Y }
+        let c = Camera { eye: eye, target: eye.add(directions[i]), up: up, near: near, far: far,
+                         fov_y: std.f32.HALF_PI, aspect: 1.0 }
+        if !valid_camera(c) { return .None }
+        let p = math.Mat4.perspective_rh_no(c.fov_y, c.aspect, near, far)
+        if p.z_axis.w != -1.0 { return .None }
+        // Cube render targets use a flipped 90-degree projection.
+        p.x_axis.x = -1.0
+        p.y_axis.y = -1.0
+        let .Some(result) = camera_view(c, Lens {}, p) else { return .None }
+        views.push(move result)
+    }
+    .Some(move views)
+}

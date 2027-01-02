@@ -1,0 +1,46 @@
+namespace blood3d
+
+test "Euler orders round-trip through quaternions and signed TRS" {
+    let angles = math.Vec3.new(0.31, -0.57, 1.29)
+    let orders: [math.EulerRot; 6] = [.Xyz, .Xzy, .Yxz, .Yzx, .Zxy, .Zyx]
+    for order in orders {
+        let q = quaternion(angles, order)
+        assert angles.distance(euler_angles(q, order)) < 0.00001
+        let t = Trs { position: math.Vec3.Y, scale: math.Vec3.new(-2.0, 0.5, 4.0), rotation: q }
+        let m = t.compose()
+        let .Some(inverse) = m.try_inverse() else { assert false; return }
+        let .Some(parts) = decompose(m) else { assert false; return }
+        assert parts.position == t.position && parts.scale.distance(t.scale) < 0.00001
+        assert std.f32.abs(parts.rotation.dot(q)) > 0.99999
+        assert inverse.transform_point3(m.transform_point3(angles)).distance(angles) < 0.00001
+        let report = resolve(Scene { nodes: [Node { id: "a", rotation_order: order, rotation: angles,
+                                                     position: t.position, scale: t.scale }] })
+        let expected = columns(m)
+        for i in 0..16 {
+            assert std.f32.abs(report.objects[0].world[i] - expected[i]) < 0.00001
+        }
+    }
+}
+
+test "singular, projective and sheared matrices cannot decompose to TRS" {
+    let singular = math.Mat4.from_scale(math.Vec3.X)
+    assert singular.try_inverse().is_none()
+    assert decompose(singular).is_none()
+    assert decompose(math.Mat4.perspective_rh_no(1.0, 1.0, 0.1, 10.0)).is_none()
+    let shear = math.Mat4.from_scale(math.Vec3.new(2.0, 1.0, 1.0)).mul(math.Mat4.from_rotation_z(0.5))
+    assert decompose(shear).is_none()
+    let m = math.Mat4.IDENTITY
+    m.w_axis.x = std.f32.NAN
+    assert decompose(m).is_none()
+}
+
+test "interpolation uses the shortest arc and channels round-trip" {
+    let q = math.Quat.from_rotation_y(std.f32.HALF_PI).neg()
+    let t = Trs {}.interpolate(Trs { position: math.Vec3.ONE, rotation: q }, 0.5)
+    let rotated = t.rotation.mul_vec3(math.Vec3.X)
+    assert t.position == math.Vec3.splat(0.5)
+    assert rotated.distance(math.Vec3.new(0.70710678, 0.0, -0.70710678)) < 0.00001
+    assert (rgb24(rgb_channels(0xff7801)) ?? 0) == 0xff7801
+    assert (rgb24(math.Vec3.new(1.5, 0.5, -0.2)) ?? 0) == 0xff8000
+    assert rgb24(math.Vec3.splat(std.f32.NAN)).is_none()
+}

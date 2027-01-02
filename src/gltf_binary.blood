@@ -1,0 +1,224 @@
+namespace blood3d
+
+// All offsets and lengths in a file are checked as u32 then widened before
+// multiplication. Decode little-endian values without casting aligned pointers.
+priv fn gltf_word(b: [u8], i: u64) -> u32 {
+    b[i].to_u32() | (b[i+1].to_u32() << 8) | (b[i+2].to_u32() << 16) | (b[i+3].to_u32() << 24)
+}
+
+priv fn gltf_bytes(bytes: [u8]) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    out.push_bytes(bytes)
+    std.bytes.Bytes.into_vec(move out)
+}
+
+priv fn gltf_document(path: str, bytes: [u8]) -> (std.json.Value,Vec<u8>) fails { Diagnostic } {
+    let start: u64 = 0
+    let end = bytes.len()
+    let bin: Vec<u8> = []
+    if bytes.len() >= 4 && gltf_word(bytes,0) == 0x46546c67 {
+        if end < 20 || gltf_word(bytes,4) != 2 || gltf_word(bytes,8).to_u64() != end {
+            fail gltf_error("$path#header","Expected a complete GLB 2.0 file.")
+        }
+        let offset: u64 = 12
+        while offset < bytes.len() {
+            if offset+8 > bytes.len() { fail gltf_error("$path#byte-$offset","Incomplete chunk header.") }
+            let length = gltf_word(bytes,offset).to_u64()
+            let tag = gltf_word(bytes,offset+4)
+            let next = offset+8+length
+            if length%4 != 0 || next > bytes.len() { fail gltf_error("$path#byte-$offset","Invalid chunk length.") }
+            if offset == 12 && tag == 0x4e4f534a {
+                start = 20
+                end = next
+            } else if offset == 12 || tag == 0x4e4f534a {
+                fail gltf_error("$path#byte-$offset","Only the first GLB chunk must be JSON.")
+            } else if tag == 0x004e4942 {
+                if offset != end { fail gltf_error("$path#byte-$offset","BIN must be the second chunk.") }
+                bin = gltf_bytes(bytes[offset+8..next])
+            }
+            offset = next
+        }
+    }
+    let parsed = try std.json.Value.parse_bytes(bytes[start..end])
+    if parsed is .Err(bad) {
+        let offset = start+bad.offset()
+        fail gltf_error("$path#byte-$offset",bad.format())
+    }
+    let .Ok(root) = parsed else { fail gltf_error("$path#","Invalid JSON.") }
+    if !root.is_object() || gltf_text(child(root,"asset"),"version","$path#/asset")? != "2.0" {
+        fail gltf_error("$path#/asset/version","Expected glTF 2.0.")
+    }
+    let required = gltf_list(root,"extensionsRequired","$path#")?
+    for i in 0..required.len() {
+        let name = (required.at(i) ?? .Null).as_str() ?? ""
+        if name != "KHR_texture_transform" && name != "KHR_materials_unlit" {
+            fail issue("gltf.extension","$path#/extensionsRequired/$i","Unsupported required extension $name.")
+        }
+    }
+    (move root,move bin)
+}
+
+priv fn gltf_uri(uri: str, resources: Vec<AssetFile>, at: str) -> Vec<u8> fails { Diagnostic } {
+    if uri.starts_with("data:") {
+        let cut = uri.find(",") ?? uri.len()
+        if cut == uri.len() || !uri[0..cut].ends_with(";base64") {
+            fail gltf_error("$at/uri","Expected a base64 data URI.")
+        }
+        let bytes = std.bytes.of_str(uri[cut+1..uri.len()])
+        let .Ok(data) = try std.enc.base64_decode_vec(bytes,.Standard) else {
+            fail gltf_error("$at/uri","Malformed base64 data.")
+        }
+        return move data
+    }
+    for file in resources {
+        if file.path == uri { return file.data.clone() }
+    }
+    fail issue("gltf.resource","$at/uri","Supply bytes for $uri.")
+}
+
+@derive(Copy)
+priv struct GltfView {
+    index: u64
+    offset: u64
+    length: u64
+    stride: u64
+}
+
+priv struct GltfSource {
+    buffers: Vec<Vec<u8>> = []
+    views: Vec<GltfView> = []
+}
+
+priv fn gltf_source(root: std.json.Value, path: str, move bin: Vec<u8>, resources: Vec<AssetFile>) -> GltfSource fails { Diagnostic } {
+    let source = GltfSource {}
+    let buffers = gltf_list(root,"buffers",path)?
+    for i in 0..buffers.len() {
+        let at = "$path/buffers/$i"
+        let b = gltf_item(buffers,i,at)?
+        let length = uint(b,"byteLength",at)?
+        let uri = gltf_text(b,"uri",at)?
+        let data = if uri.is_empty() && i == 0 { std.mem.take(mut bin) } else { gltf_uri(uri,resources,at)? }
+        if length == 0 || data.len() < length || (uri.is_empty() && data.len() > length+3) {
+            fail gltf_error("$at/byteLength","Buffer length mismatch.")
+        }
+        if data.len() > length { data = data.slice(0,length) }
+        source.buffers.push(move data)
+    }
+    let views = gltf_list(root,"bufferViews",path)?
+    for i in 0..views.len() {
+        let at = "$path/bufferViews/$i"
+        let v = gltf_item(views,i,at)?
+        let index = gltf_index(v,"buffer",at,source.buffers.len())?
+        let offset = uint(v,"byteOffset",at,0)?
+        let length = uint(v,"byteLength",at)?
+        let stride = uint(v,"byteStride",at,0)?
+        if length == 0 || offset+length > source.buffers[index].len() || stride%4 != 0 || stride > 252 {
+            fail gltf_error(at,"Invalid buffer view range or stride.")
+        }
+        source.views.push(GltfView { index,offset,length,stride })
+    }
+    move source
+}
+
+priv fn gltf_component(bytes: [u8], i: u64, kind: u64, normalized: bool) -> f64 {
+    if kind == 5126 { return std.f32.from_bits(gltf_word(bytes,i)).to_f64() }
+    if kind == 5125 { return gltf_word(bytes,i).to_f64() }
+    let x = bytes[i].to_f64()
+    let max: f64 = 255.0
+    if kind >= 5122 {
+        x += bytes[i+1].to_f64()*256.0
+        max = 65535.0
+    }
+    if kind == 5120 || kind == 5122 {
+        max = (max-1.0)/2.0
+        if x > max { x -= 2.0*(max+1.0) }
+    }
+    if normalized { std.num.max(-1.0,x/max) } else { x }
+}
+
+priv fn gltf_width(kind: u64, at: str) -> u64 fails { Diagnostic } {
+    match kind {
+        5120 | 5121 => 1
+        5122 | 5123 => 2
+        5125 | 5126 => 4
+        _ => fail gltf_error("$at/componentType","Unknown component type.")
+    }
+}
+
+// Matrix columns are padded to four bytes even with 8- or 16-bit data.
+priv fn gltf_read(source: GltfSource, v: std.json.Value, at: str, kind: u64, size: u64, cols: u64,
+                  normalized: bool, count: u64, sparse: bool, mut data: Vec<f64>, indices: Vec<u64>) fails { Diagnostic } {
+    let width = gltf_width(kind,at)?
+    let view = source.views[gltf_index(v,"bufferView",at,source.views.len())?]
+    let off = uint(v,"byteOffset",at,0)?
+    let rows = size/cols
+    let column = if cols > 1 { (rows*width+3)/4*4 } else { rows*width }
+    let stride = if view.stride == 0 { column*cols } else { view.stride }
+    if (sparse && view.stride != 0) || off%width != 0 || (view.offset+off)%width != 0 ||
+       stride < column*cols || off + (count-1)*stride + (cols-1)*column + rows*width > view.length {
+        fail gltf_error(at,"Misaligned or out-of-range accessor.")
+    }
+    let bytes = source.buffers[view.index].view_of()
+    for i in 0..count {
+        let base = view.offset+off+i*stride
+        let row = if indices.is_empty() { i } else { indices[i] }
+        for j in 0..size {
+            let x = gltf_component(bytes,base+(j/rows)*column+(j%rows)*width,kind,normalized)
+            if !std.f64.is_finite(x) { fail gltf_error(at,"Nonfinite component.") }
+            data[row*size+j] = x
+        }
+    }
+}
+
+priv fn gltf_accessors(root: std.json.Value,path: str,source: GltfSource) -> Vec<GltfAccessor> fails { Diagnostic } {
+    let all = gltf_list(root,"accessors",path)?
+    let result: Vec<GltfAccessor> = []
+    let budget: u64 = 16777216
+    for i in 0..all.len() {
+        let at = "$path/accessors/$i"
+        let a = gltf_item(all,i,at)?
+        let shape = gltf_text(a,"type",at)?
+        let size: u64 = match shape {
+            "SCALAR" => 1
+            "VEC2" => 2
+            "VEC3" => 3
+            "VEC4" | "MAT2" => 4
+            "MAT3" => 9
+            "MAT4" => 16
+            _ => fail gltf_error("$at/type","Expected scalar, vector or matrix.")
+        }
+        let cols: u64 = match shape { "MAT2" => 2, "MAT3" => 3, "MAT4" => 4, _ => 1 }
+        let count = uint(a,"count",at)?
+        let kind = uint(a,"componentType",at)?
+        let _ = gltf_width(kind,at)?
+        let normalized = gltf_bool(a,"normalized",at)?
+        if count == 0 || count*size > budget || (normalized && kind >= 5125) {
+            fail gltf_error(at,"Invalid count, normalization, or total above 16M decoded components.")
+        }
+        budget -= count*size
+        let data: Vec<f64> = Vec.filled(count*size,0.0)
+        if !child(a,"bufferView").is_null() {
+            gltf_read(source,a,at,kind,size,cols,normalized,count,false,mut data,[])?
+        } else if uint(a,"byteOffset",at,0)? != 0 { fail gltf_error(at,"Offset without a view.") }
+        let s = child(a,"sparse")
+        if !s.is_null() {
+            let loc = "$at/sparse"
+            let n = uint(s,"count",loc)?
+            let idx = child(s,"indices")
+            let ty = uint(idx,"componentType","$loc/indices")?
+            if n == 0 || n > count || (ty != 5121 && ty != 5123 && ty != 5125) { fail gltf_error(loc,"Invalid sparse count or index type.") }
+            let raw: Vec<f64> = Vec.filled(n,0.0)
+            gltf_read(source,idx,"$loc/indices",ty,1,1,false,n,true,mut raw,[])?
+            let indices: Vec<u64> = []
+            for x in raw {
+                if x >= count.to_f64() || (!indices.is_empty() && x.to_u64() <= indices[indices.len()-1]) {
+                    fail gltf_error("$loc/indices","Sparse indices must be increasing and in range.")
+                }
+                indices.push(x.to_u64())
+            }
+            gltf_read(source,child(s,"values"),"$loc/values",kind,size,cols,normalized,n,true,mut data,indices)?
+        }
+        result.push(GltfAccessor { size, shape: move shape, count, component_type: kind, normalized, data: move data })
+    }
+    move result
+}

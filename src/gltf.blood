@@ -1,0 +1,223 @@
+namespace blood3d
+
+// Indexes always refer to the original glTF arrays. Names need not be unique.
+@derive(std.Json)
+pub struct GltfModel {
+    pub path: str
+    pub scene: u64 = 0
+    pub scenes: Vec<GltfScene> = []
+    pub nodes: Vec<GltfNode> = []
+    pub meshes: Vec<GltfMesh> = []
+    pub materials: Vec<GltfMaterial> = []
+    pub images: Vec<GltfImage> = []
+    pub textures: Vec<GltfTexture> = []
+    pub samplers: Vec<GltfSampler> = []
+    pub accessors: Vec<GltfAccessor> = []
+    pub cameras: Vec<GltfRecord> = []
+    pub skins: Vec<GltfRecord> = []
+    pub animations: Vec<GltfRecord> = []
+    pub extensions: str = "{}"
+    pub extras: str = "null"
+}
+
+@derive(std.Json)
+pub struct GltfScene {
+    pub id: str
+    pub name: str
+    pub extras: str
+    pub nodes: Vec<u64>
+}
+
+@derive(std.Json)
+pub struct GltfNode {
+    pub id: str
+    pub name: str
+    pub extras: str
+    pub extensions: str
+    pub children: Vec<u64>
+    pub mesh: Option<u64>
+    pub camera: Option<u64>
+    pub skin: Option<u64>
+    pub weights: Vec<f32> = []
+    pub local: Vec<f32>
+    pub world: Vec<f32> = []
+    pub active: bool = false
+}
+
+@derive(std.Json)
+pub struct GltfMesh {
+    pub id: str
+    pub name: str
+    pub extras: str
+    pub weights: Vec<f32> = []
+    pub primitives: Vec<GltfPrimitive> = []
+}
+
+@derive(std.Json)
+pub struct GltfPrimitive {
+    pub geometry: Geometry
+    pub material: Option<u64>
+    pub extras: str
+    pub extensions: str
+    pub targets: str
+}
+
+@derive(std.Json)
+pub struct GltfRecord {
+    pub id: str
+    pub name: str
+    pub json: str
+}
+
+@derive(std.Json)
+pub struct GltfAccessor {
+    pub component_type: u64
+    pub normalized: bool
+    pub shape: str
+    pub size: u64
+    pub count: u64
+    pub data: Vec<f64>
+}
+
+@derive(std.Json)
+pub struct GltfImage {
+    pub id: str
+    pub name: str
+    pub extras: str
+    pub mime_type: str
+    pub uri: str
+    pub data: Vec<u8>
+}
+
+@derive(std.Json)
+pub struct GltfTexture {
+    pub id: str
+    pub name: str
+    pub source: u64
+    pub sampler: Option<u64>
+    pub extensions: str
+    pub extras: str
+}
+
+@derive(Copy, std.Json)
+pub struct GltfSampler {
+    pub mag: u64 = 9729
+    pub min: u64 = 9987
+    pub wrap_s: u64 = 10497
+    pub wrap_t: u64 = 10497
+}
+
+@derive(std.Json)
+pub struct GltfMap {
+    pub texture: u64
+    pub tex_coord: u64
+    pub offset: Vec<f32> = [0.0,0.0]
+    pub scale: Vec<f32> = [1.0,1.0]
+    pub rotation: f32 = 0.0
+}
+
+@derive(std.Json)
+pub struct GltfMaterial {
+    pub id: str
+    pub name: str
+    pub extras: str
+    pub extensions: str
+    pub base_color: Vec<f32>
+    pub base_color_texture: Option<GltfMap>
+    pub metallic: f32
+    pub roughness: f32
+    pub metallic_roughness_texture: Option<GltfMap>
+    pub normal_texture: Option<GltfMap>
+    pub normal_scale: f32
+    pub occlusion_texture: Option<GltfMap>
+    pub occlusion_strength: f32
+    pub emissive: Vec<f32>
+    pub emissive_texture: Option<GltfMap>
+    pub alpha_mode: str
+    pub alpha_cutoff: f32
+    pub double_sided: bool
+    pub unlit: bool
+}
+
+priv fn gltf_error(at: str, hint: str) -> Diagnostic { issue("gltf.invalid",at,hint) }
+
+priv fn child(v: std.json.Value, key: str) -> std.json.Value {
+    v.get(key) ?? .Null
+}
+
+priv fn gltf_list(v: std.json.Value, key: str, at: str) -> std.json.Value fails { Diagnostic } {
+    let a = child(v,key)
+    if !a.is_null() && !a.is_array() { fail gltf_error("$at/$key","Expected an array.") }
+    move a
+}
+
+priv fn gltf_item(v: std.json.Value, i: u64, at: str) -> std.json.Value fails { Diagnostic } {
+    let a = v.at(i) ?? .Null
+    if !a.is_object() { fail gltf_error(at,"Expected an object.") }
+    move a
+}
+
+priv fn gltf_text(v: std.json.Value, key: str, at: str, fallback: str = "") -> str fails { Diagnostic } {
+    let t = child(v,key)
+    if t.is_null() { return fallback.clone() }
+    let .Some(s) = t.as_str() else { fail gltf_error("$at/$key","Expected text.") }
+    move s
+}
+
+priv fn gltf_bool(v: std.json.Value, key: str, at: str) -> bool fails { Diagnostic } {
+    let t = child(v,key)
+    if t.is_null() { return false }
+    let .Some(b) = t.as_bool() else { fail gltf_error("$at/$key","Expected true or false.") }
+    b
+}
+
+priv fn uint(v: std.json.Value, key: str, at: str, fallback: u64 = std.u64.MAX) -> u64 fails { Diagnostic } {
+    let t = child(v,key)
+    if t.is_null() && fallback != std.u64.MAX { return fallback }
+    let .Some(n) = t.as_u64() else { fail gltf_error("$at/$key","Expected an unsigned integer.") }
+    if n > 4294967295 { fail gltf_error("$at/$key","Value exceeds 32 bits.") }
+    n
+}
+
+priv fn gltf_index(v: std.json.Value, key: str, at: str, count: u64) -> u64 fails { Diagnostic } {
+    let i = uint(v,key,at)?
+    if i >= count { fail gltf_error("$at/$key","Index $i out of bounds.") }
+    i
+}
+
+priv fn opt_index(v: std.json.Value, key: str, at: str, count: u64) -> Option<u64> fails { Diagnostic } {
+    if child(v,key).is_null() { return .None }
+    .Some(gltf_index(v,key,at,count)?)
+}
+
+priv fn gltf_indices(v: std.json.Value, key: str, at: str, count: u64) -> Vec<u64> fails { Diagnostic } {
+    let a = gltf_list(v,key,at)?
+    let result: Vec<u64> = []
+    for i in 0..a.len() {
+        let n = (a.at(i) ?? .Null).as_u64() ?? std.u64.MAX
+        if n >= count { fail gltf_error("$at/$key/$i","Unknown index.") }
+        result.push(n)
+    }
+    move result
+}
+
+priv fn gltf_float(v: std.json.Value, at: str) -> f32 fails { Diagnostic } {
+    let .Some(n) = v.as_f64() else { fail gltf_error(at,"Expected a number.") }
+    if !std.f32.is_finite(n.to_f32()) { fail gltf_error(at,"Value exceeds float range.") }
+    n.to_f32()
+}
+
+priv fn number_or(v: std.json.Value,key: str,at: str,fallback: f32) -> f32 fails { Diagnostic } {
+    let t = child(v,key)
+    if t.is_null() { return fallback }
+    gltf_float(t,"$at/$key")?
+}
+
+priv fn vec_or(v: std.json.Value,key: str,at: str,move fallback: Vec<f32>) -> Vec<f32> fails { Diagnostic } {
+    let a = gltf_list(v,key,at)?
+    if a.is_null() { return move fallback }
+    if fallback.len() > 0 && fallback.len() != a.len() { fail gltf_error("$at/$key","Wrong vector length.") }
+    let result: Vec<f32> = []
+    for i in 0..a.len() { result.push(gltf_float(a.at(i) ?? .Null,"$at/$key/$i")?) }
+    move result
+}

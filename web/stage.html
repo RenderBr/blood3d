@@ -10,7 +10,7 @@
   <script type="module">if (!location.search.includes('benchmark')) import('./stage.js')</script>
 </head>
 <body>
-  <header class="site" data-page="/"><small id="status">Loading scene…</small></header>
+  <header class="site" data-page="viewer"><small id="status">Loading scene…</small></header>
   <script src="/site.js"></script>
   <main>
     <section class="stage" aria-label="Scene viewport">
@@ -23,6 +23,12 @@
     </section>
     <aside>
       <div class="line"><h1>Objects</h1><span id="count"></span></div>
+      <select id="example" hidden aria-label="Viewer scene">
+        <!--CUSTOM-->
+        <option value="">Still life</option><option value="nested">Nested objects</option>
+        <option value="framed">Automatic framing</option><option value="pedestal">Pedestal · gap</option>
+        <option value="pedestal-fixed">Pedestal · repaired</option>
+      </select>
       <div class="line label"><span>Name</span><span>Visible pixels</span></div>
       <div id="objects"></div>
       <div class="line bottom"><span id="size"></span><span id="mesh"></span></div>

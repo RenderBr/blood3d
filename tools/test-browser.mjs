@@ -23,6 +23,11 @@ function buildExample() {
   const example = read('browser/main.blood')
   assert(read('README.md').includes(example.trim()), 'Keep README and browser/main.blood in sync')
   writeFileSync(path('gallery/main.blood'),example)
+  const graph = read('docs/graph.md').split('```blood\n')[1].split('```')[0]
+  writeFileSync(path('gallery/graph_tests.blood'),graph)
+  execFileSync('blood',['test','--frozen','--offline','--db',path('store')],{
+    cwd:path('gallery'), windowsHide:true, stdio:'inherit'
+  })
   execFileSync('blood',['run','--frozen','--offline','--db',path('store')],{
     cwd:path('gallery'), windowsHide:true, stdio:'inherit'
   })
@@ -61,6 +66,23 @@ try {
   assert(!(await capture()).equals(moving))
   await page.click('#reset')
   assert((await capture()).equals(first),'Reset should restore the authored view')
+  // Exercise the actual inline bundle, including recovery of the camera pose.
+  // A detached JS module test alone would not catch a stale packaged runtime.
+  if (!process.argv[2]) {
+    await canvas.press('ArrowLeft')
+    await page.waitForTimeout(200) // let the interactive sphere detail settle
+    const beforeLoss = await capture()
+    assert(!beforeLoss.equals(first))
+    await canvas.evaluate(el => {
+      const ext = el.getContext('webgl2').getExtension('WEBGL_lose_context')
+      if (!ext) throw Error('Chromium test requires WEBGL_lose_context')
+      el.addEventListener('webglcontextlost', () => setTimeout(() => ext.restoreContext(), 0), {once:true})
+      ext.loseContext()
+      return new Promise(resolve => el.addEventListener('webglcontextrestored', () => resolve(), {once:true}))
+    })
+    await page.waitForSelector('body[data-frame=ready]')
+    assert((await capture()).equals(beforeLoss),'The offline viewer lost its frame during restoration')
+  }
   await page.setViewportSize({width:390,height:760})
   await page.waitForFunction(()=>document.querySelector('canvas').width===390)
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

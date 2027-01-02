@@ -1,14 +1,33 @@
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 
 const files = new Map([
+  ['/gallery.js',['gallery.js','text/javascript']],
+  ['/gallery.css',['gallery.css','text/css']],
+  ['/results.js',['results.js','text/javascript']],
+  ['/results.css',['results.css','text/css']],
+  ['/viewer',['stage.html','text/html']],
   ['/', ['index.html', 'text/html']],
   ['/depth', ['index.html', 'text/html']],
   ['/site.js', ['site.js', 'text/javascript']],
   ['/site.css', ['site.css', 'text/css']],
   ['/batches.js', ['batches.js', 'text/javascript']],
   ['/fast.js', ['fast.js', 'text/javascript']],
+  ['/resources.js', ['resources.js', 'text/javascript']],
+  ['/pcf.js', ['pcf.js', 'text/javascript']],
+  ['/visibility.js', ['visibility.js', 'text/javascript']],
+  ['/vertex-packing.js', ['vertex-packing.js', 'text/javascript']],
+  ['/assets.js', ['assets.js', 'text/javascript']],
+  ['/drawing.js', ['drawing.js', 'text/javascript']],
+  ['/textures.js', ['textures.js', 'text/javascript']],
+  ['/mapping.js', ['mapping.js', 'text/javascript']],
+  ['/controls.js', ['controls.js', 'text/javascript']],
+  ['/targets.js', ['targets.js', 'text/javascript']],
+  ['/passes.js', ['passes.js', 'text/javascript']],
+  ['/geometry.js', ['geometry.js', 'text/javascript']],
+  ['/interaction.js', ['interaction.js', 'text/javascript']],
   ['/world.js', ['world.js', 'text/javascript']],
   ['/stage.js', ['stage.js', 'text/javascript']],
   ['/stage.css', ['stage.css', 'text/css']],
@@ -30,7 +49,20 @@ export async function serve(port = 0, modulePath, benchmark = false, site) {
     assets.set('/world.wasm', [modulePath, 'application/wasm'])
   }
   if (site) {
+    if(site.gallery) {
+      assets.set('/', ['gallery.html','text/html'])
+      addShowcase(assets,site.gallery)
+      if (site.gallery.has('showcase/custom.wasm')) {
+        const html = readFileSync(new URL('../web/stage.html',import.meta.url),'utf8')
+        assets.set('/viewer',[()=>html.replace('<!--CUSTOM-->','<option value="custom">Custom scene</option>'),'text/html'])
+      }
+    }
     addStreet(assets, site.street)
+    if (site.beach) addBeach(assets,site.beach)
+    if(site.streetResult) {
+      assets.set('/street/lod-run.json',[()=>site.streetResult(true),'application/json'])
+      assets.set('/street/last-run.json',[()=>site.streetResult(false),'application/json'])
+    }
     assets.set('/benchmarks', [site.report, 'text/html'])
   }
   if (benchmark) {
@@ -40,8 +72,16 @@ export async function serve(port = 0, modulePath, benchmark = false, site) {
 }
 
 // The downloadable demo ships the prebuilt modules and the two Three.js files under web/.
+function addShowcase(assets,routes) {
+  const types={jpg:'image/jpeg',png:'image/png',wasm:'application/wasm',html:'text/html',json:'application/json'}
+  for(const [key,path] of routes) assets.set('/'+key,[path,types[key.split('.').pop()]])
+}
+
 export function serveDemo(port = 0) {
   const assets = new Map(files)
+  assets.set('/viewer',['viewer.html','text/html'])
+  addShowcase(assets,JSON.parse(readFileSync(new URL('../web/routes.json',import.meta.url))).map(key=>[key,key]))
+  addBeach(assets,new URL('../web/beach/world.wasm',import.meta.url))
   addStreet(assets, new URL('../web/street/world.wasm', import.meta.url))
   assets.set('/benchmarks', ['report.html', 'text/html'])
   assets.set('/street/lod-run.json', ['street/lod-run.json', 'application/json'])
@@ -52,6 +92,20 @@ export function serveDemo(port = 0) {
     assets.set('/' + name, [name, 'text/javascript'])
   }
   return serveAssets(port, assets)
+}
+
+function addBeach(assets,modulePath) {
+  assets.set('/beach',['beach/index.html','text/html'])
+  assets.set('/beach/world.wasm',[modulePath,'application/wasm'])
+  for (const name of ['main','mesh','surface']) assets.set('/beach/'+name+'.js',['beach/'+name+'.js','text/javascript'])
+  for (const name of ['sky','foam','sand']) assets.set('/beach/'+name+'.png',['beach/'+name+'.png','image/png'])
+}
+
+export function serveBeach(port,modulePath) {
+  const assets = new Map(files)
+  addBeach(assets,modulePath)
+  assets.set('/compare.js',['compare.js','text/javascript'])
+  return serveAssets(port,assets)
 }
 
 export function serveStreet(port, modulePath) {
@@ -81,7 +135,7 @@ async function serveAssets(port, assets) {
       const [name, type] = entry
       try {
         const data = typeof name === 'function' ? name() :
-          await readFile(key.endsWith('/world.wasm') ? name : new URL('../web/' + name, import.meta.url))
+          await readFile(name instanceof URL || key.endsWith('/world.wasm') ? name : new URL('../web/' + name, import.meta.url))
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store',
           'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }).end(data)
         return

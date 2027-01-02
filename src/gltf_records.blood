@@ -1,0 +1,76 @@
+namespace blood3d
+
+// Preserve records in their source shape. Check cross references now so
+// animation and skin consumers can resolve them into the decoded accessors.
+priv fn gltf_camera(v: std.json.Value, at: str) fails { Diagnostic } {
+    let kind = gltf_text(v,"type",at)?
+    if kind != "orthographic" && kind != "perspective" { fail gltf_error("$at/type","Invalid camera projection.") }
+    let lens = child(v,kind)
+    let near = number_or(lens,"znear",at,-1.0)?
+    let far = number_or(lens,"zfar",at,if kind == "perspective" { 3.4028234e38 } else { -1.0 })?
+    if near < 0.0 || far <= near { fail gltf_error(at,"Invalid camera clip distances.") }
+    if kind == "perspective" {
+        let fov = number_or(lens,"yfov",at,0.0)?
+        if near <= 0.0 || fov <= 0.0 || fov >= std.f32.PI || number_or(lens,"aspectRatio",at,1.0)? <= 0.0 {
+            fail gltf_error(at,"Invalid perspective camera.")
+        }
+    } else if number_or(lens,"xmag",at,0.0)? <= 0.0 || number_or(lens,"ymag",at,0.0)? <= 0.0 {
+        fail gltf_error(at,"Invalid orthographic camera.")
+    }
+}
+
+priv fn gltf_skin(v: std.json.Value, at: str, nodes: u64, data: Vec<GltfAccessor>) fails { Diagnostic } {
+    let joints = gltf_indices(v,"joints",at,nodes)?
+    if joints.is_empty() { fail gltf_error("$at/joints","A skin needs joints.") }
+    let seen: Set<u64> = Set.new()
+    for joint in joints { if !seen.insert(joint) { fail gltf_error("$at/joints","Duplicate joint.") } }
+    let _ = opt_index(v,"skeleton",at,nodes)?
+    if opt_index(v,"inverseBindMatrices",at,data.len())? is .Some(i) {
+        let a = data[i]
+        if a.component_type != 5126 || a.shape != "MAT4" || a.count < joints.len() {
+            fail gltf_error("$at/inverseBindMatrices","Expected a float matrix for each joint.")
+        }
+    }
+}
+
+priv fn gltf_animation(v: std.json.Value, at: str, nodes: u64, data: Vec<GltfAccessor>) fails { Diagnostic } {
+    let samplers = gltf_list(v,"samplers",at)?
+    let channels = gltf_list(v,"channels",at)?
+    if samplers.len() == 0 || channels.len() == 0 { fail gltf_error(at,"Missing channels or animation samplers.") }
+    for i in 0..samplers.len() {
+        let loc = "$at/samplers/$i"
+        let s = gltf_item(samplers,i,loc)?
+        let a = data[gltf_index(s,"input",loc,data.len())?]
+        let b = data[gltf_index(s,"output",loc,data.len())?]
+        let mode = gltf_text(s,"interpolation",loc,"LINEAR")?
+        if mode != "STEP" && mode != "LINEAR" && mode != "CUBICSPLINE" {
+            fail gltf_error("$loc/interpolation","Unsupported interpolation.")
+        }
+        if a.shape != "SCALAR" || a.component_type != 5126 { fail gltf_error("$loc/input","Expected floating point timestamps.") }
+        let last: f64 = -1.0
+        for t in a.data {
+            if t < 0.0 || t <= last { fail gltf_error("$loc/input","Expected strictly increasing nonnegative times.") }
+            last = t
+        }
+        let frames = if mode == "CUBICSPLINE" { a.count*3 } else { a.count }
+        if b.count%frames != 0 { fail gltf_error("$loc/output","Animation input and output counts disagree.") }
+    }
+    for i in 0..channels.len() {
+        let loc = "$at/channels/$i"
+        let c = gltf_item(channels,i,loc)?
+        let j = gltf_index(c,"sampler",loc,samplers.len())?
+        let s = gltf_item(samplers,j,loc)?
+        let target = child(c,"target")
+        let _ = opt_index(target,"node","$loc/target",nodes)?
+        let b = data[gltf_index(s,"output",loc,data.len())?]
+        let path = gltf_text(target,"path","$loc/target")?
+        let valid = match path {
+            "translation" | "scale" => b.shape == "VEC3" && b.component_type == 5126
+            "rotation" => b.shape == "VEC4"
+            "weights" => b.shape == "SCALAR"
+            "pointer" => !child(child(target,"extensions"),"KHR_animation_pointer").is_null()
+            _ => false
+        }
+        if !valid { fail gltf_error("$loc/target/path","Unknown animation target or incompatible output.") }
+    }
+}

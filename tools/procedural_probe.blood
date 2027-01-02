@@ -1,0 +1,60 @@
+namespace blood3d
+
+@derive(std.Json)
+priv struct SurfaceSample {
+    name: str
+    mesh: Geometry
+    bounds: Option<Bounds>
+}
+
+priv fn surface_sample(name: str, move mesh: Geometry) -> SurfaceSample fails { Diagnostic } {
+    let bounds = mesh.bounds()?
+    SurfaceSample { name: name.clone(), mesh: move mesh, bounds: bounds_info(bounds) }
+}
+
+@derive(std.Json)
+priv struct Samples {
+    meshes: Vec<SurfaceSample>
+    curve: Vec<f64>
+}
+
+priv fn surface_samples() -> Samples fails { Diagnostic } {
+    let outer: Vec<Point2> = [Point2 { x: -1.0, y: -1.0 }, Point2 { x: 1.0, y: -1.0 },
+                               Point2 { x: 1.0, y: 1.0 }, Point2 { x: -1.0, y: 1.0 }]
+    let hole: Vec<Point2> = [Point2 { x: -0.45, y: -0.45 }, Point2 { x: -0.45, y: 0.45 },
+                              Point2 { x: 0.45, y: 0.45 }, Point2 { x: 0.45, y: -0.45 }]
+    let curve = cubic_bezier_path(Point3 { x: -1.0, y: 0.0, z: 0.0 },
+                                  Point3 { x: -0.4, y: 1.0, z: 0.0 },
+                                  Point3 { x: 0.4, y: -1.0, z: 0.0 },
+                                  Point3 { x: 1.0, y: 0.0, z: 0.0 }, 32)?
+    let points: Vec<f64> = []
+    for p in curve {
+        points.push(p.x.to_f64())
+        points.push(p.y.to_f64())
+        points.push(p.z.to_f64())
+    }
+    let samples: Vec<SurfaceSample> = [
+        surface_sample("plane", plane_geometry(2.0,1.0,3,2)?)?,
+        surface_sample("box", box_geometry(2.0,1.5,1.0,2,3,1)?)?,
+        surface_sample("ring", ring_geometry(0.5,1.0,16)?)?,
+        surface_sample("circle", circle_geometry(1.0,16)?)?,
+        surface_sample("torus", torus_geometry(1.0,0.25,12,32)?)?,
+        surface_sample("sphere", sphere_geometry(1.0,16,8)?)?,
+        surface_sample("cylinder", cylinder_geometry(0.5,1.0,2.0,16,3,false)?)?,
+        surface_sample("cone", cone_geometry(1.0,2.0,16,3,false)?)?,
+        surface_sample("hole", shape_geometry(outer,[move hole])?)?
+    ]
+    Samples { meshes: move samples, curve: move points }
+}
+
+@export("procedural_probe")
+pub fn procedural_probe(mut buffer: [u8]) -> u32 {
+    let samples = surface_samples() catch { error => {
+        let data = std.json.encode(error)
+        if data.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, data) }
+        return data.len().to_u32()
+    } }
+    let json = std.json.encode(samples)
+    if json.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, json) }
+    json.len().to_u32()
+}

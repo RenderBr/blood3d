@@ -13,6 +13,8 @@
     border:1px solid #ffffff29;box-shadow:0 4px 20px #0003;border-radius:14px;padding:5px}
   nav {bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:3px;white-space:nowrap}
   output {top:16px;width:max-content;max-width:90%;padding:12px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+  select {color-scheme:dark;background:#303248;color:inherit;font:inherit;border:0;border-radius:9px;padding:0 8px;min-height:40px}
+  nav {width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
   button {font:inherit;font-weight:550;background:none;color:inherit;border:0;border-radius:9px;cursor:pointer;
     min-width:38px;min-height:40px;padding:0 10px}
   button:hover {background:#ffffff20}
@@ -24,6 +26,13 @@
 <canvas tabindex="0" aria-label="3D scene. Drag or use arrow keys to orbit. Scroll to zoom."></canvas>
 <output>Loading scene…</output>
 <nav hidden aria-label="Scene controls">
+  <select hidden id="mode" aria-label="Camera or object control"></select>
+  <select hidden id="transform" aria-label="Transform">
+    <option value="rotate">Rotate</option>
+    <option value="translate">Translate</option>
+    <option value="scale">Scale</option>
+  </select>
+  <button id="pause" hidden>Pause</button>
   <button id="spin" aria-pressed="false" title="Turn the camera around the scene">Orbit</button>
   <button id="minus" aria-label="Zoom out">−</button>
   <button id="plus" aria-label="Zoom in">+</button>
@@ -33,6 +42,7 @@
 <script type="application/json" id="scene">__SCENE__</script>
 <script type="module">
 __ENGINE__
+__EXTENSION__
 
 const canvas = document.querySelector('canvas')
 const message = document.querySelector('output')
@@ -41,24 +51,60 @@ const pressed = (name,value) => button(name).setAttribute('aria-pressed',String(
 
 function fail(error) {
   message.hidden = false
-  message.textContent = error.message
+  message.textContent = error.code ? error.code+' · '+error.message : error.message
   document.body.dataset.frame = 'error'
 }
 
 async function start() {
-  const scene = JSON.parse(document.getElementById('scene').textContent)
+  const [scene,payload] = JSON.parse(document.getElementById('scene').textContent)
   if (scene.diagnostics.length) {
     message.textContent = scene.diagnostics.map(d => d.code+' · '+d.object+' · '+d.hint).join('\n')
     if (!scene.camera) throw Error(message.textContent)
   } else message.hidden = true
+  let content = payload, loaded, maps
+  if (extension.makeAssetManager) {
+    const manager = extension.makeAssetManager({entries:payload.entries})
+    window.blood3dAssets = manager
+    window.addEventListener('pagehide',event => { if (!event.persisted) manager.dispose() })
+    loaded = await manager.preload()
+    if (typeof payload.geometry==='string' && payload.geometry) content = loaded.get(payload.geometry)
+  }
+  if (extension.pageMaps && payload.maps) {
+    content = payload.mesh
+    maps = extension.pageMaps(payload.maps,loaded)
+  }
   const bytes = Uint8Array.from(atob('__WASM__'), c => c.charCodeAt(0))
   const {instance} = await WebAssembly.instantiate(bytes)
   const world = worldFromInstance(instance,scene)
-  const renderer = makeRenderer(canvas,world)
+  const interactive = !!extension.createPlayer
+  const controlled = !!extension.createControls
+  const customRenderer = extension.makePassRenderer ?? extension.makeDrawingRenderer ?? extension.makeGeometryRenderer
+  function builtins() {
+    const draws = drawsFor(scene)
+    const plan = interactive || controlled ? {...world,dynamic:true,trackedTransforms:true} : compileDraws(world,draws)
+    return makeRenderer(canvas,plan,draws)
+  }
+  const renderer = customRenderer
+    ? customRenderer(canvas,content,{lighting:scene.lighting,maps,loaded})
+    : builtins()
+  let player, controls, controlledFrame
   let pose = [...poses.home], ids = false, spinning = false, pending = 0, last = 0
   // Moving frames may use the fast path, whose sphere detail depends on
   // earlier frames. Still frames are exact, so a view always looks the same.
   let moving = false, settle = 0
+  let lastAspect, yaw, pitch, zoom, cachedCamera
+  // A moving model does not change the exported camera. Keep one frame
+  // until the viewport aspect or orbit changes, including for picking.
+  function cameraFrame() {
+    if (controlledFrame) return controlledFrame
+    const aspect = canvas.width/canvas.height
+    if (aspect!==lastAspect || pose[0]!==yaw || pose[1]!==pitch || pose[2]!==zoom) {
+      cachedCamera = world.camera(aspect,pose)
+      lastAspect = aspect
+      yaw = pose[0]; pitch = pose[1]; zoom = pose[2]
+    }
+    return cachedCamera
+  }
   function redraw() {
     if (!pending) pending = requestAnimationFrame(paint)
   }
@@ -69,9 +115,8 @@ async function start() {
         if (last) pose[0] += Math.min(100,now-last)*.00045
         last = now
       }
-      const camera = world.camera(canvas.width/canvas.height,pose)
-      renderer.draw(camera,ids,!spinning && !moving)
-      document.body.dataset.frame = 'ready'
+      if (!renderer.draw(cameraFrame(),ids,!spinning && !moving)) return
+      if (document.body.dataset.frame!=='ready') document.body.dataset.frame = 'ready'
       if (spinning) redraw()
     } catch (err) { spin(false); fail(err) }
   }
@@ -101,11 +146,15 @@ async function start() {
     pose = [...poses.home]
     still()
   }
-  function size() {
+  function resizeBuffer() {
     const w = Math.max(1,canvas.clientWidth), h = Math.max(1,canvas.clientHeight)
     const scale = Math.min(devicePixelRatio,2,4096/Math.max(w,h))
-    canvas.width = Math.max(1,Math.round(w*scale))
-    canvas.height = Math.max(1,Math.round(h*scale))
+    const width = Math.max(1,Math.round(w*scale)), height = Math.max(1,Math.round(h*scale))
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+  }
+  function size() {
+    resizeBuffer()
     redraw()
   }
   button('ids').onclick = () => { ids = !ids; pressed('ids',ids); redraw() }
@@ -140,12 +189,110 @@ async function start() {
     else return
     event.preventDefault()
   }
-  window.addEventListener('resize',size)
+  const picks = interactive || controlled ? new Map(renderer.draws.map((d,i) => [d.code,i])) : null
+  const pixel = new Uint8Array(4)
+  function pickIndex(u,v,camera) {
+    if (u<0 || v<0 || u>=1 || v>=1 || !renderer.draw(camera,true,true)) return -1
+    const gl = renderer.gl
+    gl.readPixels(Math.floor(u*canvas.width),canvas.height-1-Math.floor(v*canvas.height),
+      1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    redraw()
+    return picks.get(pixel[0]*65536 + pixel[1]*256 + pixel[2]) ?? -1
+  }
+  if (controlled) {
+    canvas.onwheel = canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
+    canvas.setAttribute('aria-label','3D scene. Select a control below, then drag or click an object.')
+    button('spin').hidden = true
+    const mode = button('mode'), transform = button('transform')
+    for (const key of extension.controlModes) {
+      mode.add(new Option(key[0].toUpperCase()+key.slice(1).replace('-',' '),key))
+    }
+    mode.hidden = false
+    mode.value = payload.mode
+    transform.value = payload.transform
+    transform.hidden = mode.value!=='transform'
+    resizeBuffer()
+    controls = extension.createControls(canvas,instance,{
+      ...payload,camera:scene.camera,fail,
+      pick(u,v,frame) {
+        const index = pickIndex(u,v,frame)
+        return index<0 ? null : {index,matrix:renderer.draws[index].matrix}
+      },
+      change(index,matrix) { renderer.setMatrix(index,matrix) },
+      draw(frame,selected) {
+        controlledFrame = frame
+        if (!scene.diagnostics.length) {
+          message.hidden = selected<0
+          message.textContent = selected<0 ? '' : renderer.draws[selected].id
+        }
+        resizeBuffer()
+        redraw()
+      },
+      lockError() {
+        message.hidden = false
+        message.textContent = 'Pointer lock unavailable. Choose another control.'
+      }
+    })
+    window.blood3dControls = controls
+    mode.onchange = () => {
+      controls.setMode(mode.value)
+      transform.hidden = mode.value!=='transform'
+    }
+    transform.onchange = () => controls.setTransform(transform.value)
+    button('reset').onclick = () => controls.reset()
+    button('minus').onclick = () => controls.dolly(1.2)
+    button('plus').onclick = () => controls.dolly(1/1.2)
+  } else if (interactive) {
+    // The application owns canvas pointer and keyboard input. Camera controls
+    // on the toolbar stay available without also interpreting a drag as orbit.
+    canvas.onpointerdown = canvas.onpointermove = canvas.onkeydown = null
+    canvas.setAttribute('aria-label','Interactive 3D scene. Focus for keyboard input.')
+    const initial = renderer.draws.map(d => d.matrix.slice())
+    const {instance:app} = await WebAssembly.instantiate(Uint8Array.from(atob(payload),c => c.charCodeAt(0)))
+    resizeBuffer()
+    const pause = button('pause')
+    player = extension.createPlayer(canvas,app,{
+      count:initial.length,
+      reset() { initial.forEach((matrix,i) => renderer.setMatrix(i,matrix)) },
+      updateFrom(i,values,offset) { renderer.setMatrix(i,values,offset) },
+      pick(u,v) { return pickIndex(u,v,cameraFrame()) },
+      draw() { resizeBuffer(); redraw() },
+      drawFrame(now) {
+        // The player is already in requestAnimationFrame. Do not queue
+        // another display interval between simulation and submission.
+        if (pending) cancelAnimationFrame(pending)
+        resizeBuffer()
+        paint(now)
+      },
+      status(paused,disposed) {
+        pause.disabled = disposed
+        pause.textContent = paused ? 'Resume' : 'Pause'
+      },
+      fail
+    })
+    window.blood3dPlayer = player
+    pause.hidden = false
+    pause.onclick = () => {
+      if (player.paused) player.resume()
+      else player.pause()
+    }
+  } else window.addEventListener('resize',size)
+  canvas.addEventListener('webglcontextlost', () => {
+    document.body.dataset.frame = 'lost'
+    cancelAnimationFrame(pending)
+    pending = 0
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (renderer.error) fail(renderer.error)
+    else redraw()
+  })
   window.addEventListener('pageshow',size)
   window.addEventListener('pagehide',event => {
     if (!event.persisted) {
       clearTimeout(settle)
       cancelAnimationFrame(pending)
+      player?.dispose()
+      controls?.dispose()
       renderer.dispose()
       world.dispose()
     }
@@ -153,6 +300,9 @@ async function start() {
   document.querySelector('nav').hidden = false
   size()
 }
-start().catch(fail)
+start().catch(error => {
+  window.blood3dAssets?.dispose()
+  fail(error)
+})
 </script>
 </html>

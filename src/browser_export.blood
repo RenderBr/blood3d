@@ -1,9 +1,43 @@
 namespace blood3d
 
-// Return an offline WebGL2 page. The caller owns file I/O. Scene data goes
-// into an inert JSON script element, never into executable JavaScript.
+// Encode inert JSON only after every code placeholder has been expanded.
+priv fn export_page(report: Report, extension: str, payload: str) -> str {
+    let scene = std.json.encode(report)
+    let data = "[$scene,$payload]".replace("<", r"\u003c")
+    browser_template().replace("__EXTENSION__", extension).replace("__SCENE__", data)
+}
+
 pub fn html(move scene: Scene) -> str {
-    let report = resolve(move scene)
-    let data = std.json.encode(report).replace("<", r"\u003c")
-    browser_template().replace("__SCENE__", data)
+    report_html(resolve(move scene))
+}
+
+pub fn report_html(report: Report) -> str {
+    export_page(report, "const extension = {}", "null")
+}
+
+// Pass the import-free Wasm bytes built from the application's Blood callbacks.
+pub fn interactive_html(move scene: Scene, wasm: [u8]) -> str fails { Diagnostic } {
+    if wasm.len() < 8 || wasm[0] != 0 || wasm[1] != 97 || wasm[2] != 115 || wasm[3] != 109 ||
+       wasm[4] != 1 || wasm[5] != 0 || wasm[6] != 0 || wasm[7] != 0 {
+        fail issue("app.invalid_module", "app", "Build a wasm32-unknown-unknown cdylib and pass its bytes.")
+    }
+    let data = std.enc.base64_str(wasm, .Standard)
+    export_page(resolve(move scene), browser_player(), std.json.encode(data))
+}
+
+pub fn geometry_html(mesh: Geometry, camera: Camera, lighting: Lighting) -> str fails { Diagnostic } {
+    mesh.validate()?
+    let report = resolve(Scene { nodes: [], camera, lighting })
+    export_page(report, browser_geometry(), std.json.encode(mesh))
+}
+
+pub fn drawing_html(drawing: Drawing, camera: Camera, lighting: Lighting) -> str fails { Diagnostic } {
+    drawing.validate()?
+    let report = resolve(Scene { nodes: [], camera, lighting })
+    export_page(report, browser_drawing(), std.json.encode(drawing))
+}
+
+pub fn controls_html(move scene: Scene, options: ControlOptions) -> str fails { Diagnostic } {
+    options.validate()?
+    export_page(resolve(move scene), browser_controls(), std.json.encode(options))
 }

@@ -1,0 +1,84 @@
+namespace blood3d
+
+@derive(std.Json)
+priv struct HitInfo {
+    id: str
+    distance: f32
+    face: Option<u64>
+    instance: Option<u64>
+    position: Vec<f32>
+    normal: Vec<f32>
+    uv: Vec<f32>
+}
+
+@derive(std.Json)
+priv struct RaySample {
+    ortho: bool
+    x: f32
+    y: f32
+    view: Vec<f32>
+    projection: Vec<f32>
+    hits: Vec<HitInfo>
+    panels: Vec<HitInfo>
+}
+
+@derive(std.Json)
+priv struct RayProbe {
+    report: Report
+    samples: Vec<RaySample>
+}
+
+priv fn hit_info(hits: Vec<RayHit>) -> Vec<HitInfo> {
+    let rows: Vec<HitInfo> = []
+    for h in hits {
+        let normal: Vec<f32> = []
+        if h.normal is .Some(n) { normal = coords(n) }
+        let uv: Vec<f32> = []
+        if h.uv is .Some(t) { uv = [t.x,t.y] }
+        rows.push(HitInfo { id: h.id.clone(), distance: h.distance, face: h.face,
+                           instance: h.instance, position: coords(h.position), normal: move normal, uv: move uv })
+    }
+    move rows
+}
+
+priv fn ray_samples() -> RayProbe fails { Diagnostic } {
+    let c = Camera { eye: math.Vec3.new(0.0,0.0,5.0), target: math.Vec3.ZERO, near: 0.2, far: 20.0 }
+    let rect = Viewport { width: 320.0, height: 240.0 }
+    let graph = SceneGraph.from_nodes([
+        Node { id: "rear", shape: .Box, position: math.Vec3.new(0.0,0.0,-0.8), size: math.Vec3.new(3.0,2.0,0.5) },
+        Node { id: "front", parent: "pivot", shape: .Box, size: math.Vec3.new(1.25,1.2,0.6) },
+        Node { id: "pivot", position: math.Vec3.new(0.0,0.0,0.7), rotation: math.Vec3.new(0.1,0.25,0.0) }
+    ])?
+    let .Some(p) = perspective_view(c,Lens {}) else { fail issue("probe.camera","view","Expected perspective.") }
+    let .Some(o) = orthographic_view(c,OrthoBounds { left: -4.0, right: 4.0, top: 3.0, bottom: -3.0 },Lens {})
+        else { fail issue("probe.camera","view","Expected orthographic.") }
+    let mesh = plane_geometry(2.0,2.0,2,2)?
+    mesh.buffers.push(VertexBuffer { data: [0.1,0.0,-0.6, -0.25,0.0,1.0] })
+    mesh.attributes.push(Attribute { name: "offset", buffer: 1, size: 3, divisor: 1 })
+    mesh.instances = 2
+    let world = math.Mat4.from_rotation_y(0.27).mul(math.Mat4.from_scale(math.Vec3.new(1.5,0.7,0.9)))
+    let samples: Vec<RaySample> = []
+    for ortho in [false,true] {
+        let view = if ortho { o } else { p }
+        let xs: [f32; 4] = [166.5,114.5,203.5,265.5]
+        for x in xs {
+            let y: f32 = 115.5
+            let ray = screen_ray(view,rect,x,y)?
+            samples.push(RaySample { ortho, x, y, view: columns(view.view_matrix), projection: columns(view.projection),
+                hits: hit_info(ray.graph(graph)?), panels: hit_info(ray.geometry("panels",mesh,world)?) })
+        }
+    }
+    RayProbe { report: graph.report(c,Lighting {},1), samples: move samples }
+}
+
+@export("raycast_probe")
+pub fn raycast_probe(mut buffer: [u8]) -> u32 {
+    let probe = ray_samples() catch { problem => {
+        let error = std.json.encode(problem)
+        if error.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, error) }
+        return error.len().to_u32()
+    } }
+    let data = std.json.encode(probe)
+    if data.len() <= buffer.len() { std.slice.copy_bytes(mut buffer, data) }
+    data.len().to_u32()
+}

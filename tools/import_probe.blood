@@ -1,0 +1,37 @@
+namespace gallery
+
+// A consumer resolves the external resources. The library itself has no
+// host capabilities. Return complete imported records to the reference test.
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, blood3d.Diagnostic } {
+    let files: Vec<blood3d.AssetFile> = [
+        blood3d.AssetFile { path: "camera.bin", data: std.sys.Fs.read("assets/camera.bin")? },
+        blood3d.AssetFile { path: "atlas.png", data: std.sys.Fs.read("assets/atlas.png")? }
+    ]
+    for file in ["camera.glb","camera.gltf","inline.gltf","rig.gltf",
+                 "truncated.glb","range.gltf","sparse.gltf","required.gltf","missing.gltf"] {
+        let bytes = std.sys.Fs.read("assets/$file")?
+        let resources = if file == "camera.gltf" || file == "range.gltf" || file == "sparse.gltf" { files.clone() } else { [] }
+        let result = try blood3d.import_gltf("assets/$file", bytes, resources)
+        if result is .Ok(model) {
+            std.sys.write_text("$file.json",std.json.encode(model))?
+            if file == "camera.glb" || file == "camera.gltf" {
+                let camera = blood3d.Camera { fov_y: 0.68 }
+                camera.eye.x = 2.6
+                camera.eye.y = 1.8
+                camera.eye.z = 5.2
+                camera.target.y = 0.0
+                let light = blood3d.Lighting { ambient: 0.52, directional: 0.88, background: 0x111625 }
+                let page = blood3d.gltf_html(model.clone(),camera,light)?
+                std.sys.write_text("$file.html",page)?
+            } else if file == "inline.gltf" {
+                std.sys.write_text("binding.json",std.json.encode(model.color_map(0)?))?
+            }
+        } else if result is .Err(e) {
+            std.sys.write_text("$file.json",std.json.encode(e))?
+        }
+    }
+    let edited = blood3d.import_gltf("camera.glb",std.sys.Fs.read("assets/camera.glb")?)?
+    edited.nodes[0].local[12] += 2.0
+    edited.refresh()?
+    std.sys.write_text("edited.json",std.json.encode(edited.nodes))?
+}

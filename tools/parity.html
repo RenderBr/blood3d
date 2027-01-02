@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three.js coverage · blood3d</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#12131b;color:#f7f5fb;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1240px,94vw);margin:32px auto}
+a{color:#b5b6ff;text-underline-offset:3px}
+header,form,footer,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header strong{font-size:19px}header strong b{color:#ff8460}
+h1{font-size:clamp(26px,4vw,46px);letter-spacing:-.04em;line-height:1.1;margin:40px 0 10px}
+p,small,label{color:#babdcd}p{max-width:78ch}
+nav{margin:26px 0 18px}
+button,input,select{color:inherit;font:inherit;background:#1c1e2a;border:1px solid #383b4e;border-radius:8px;padding:9px 13px}
+button,select{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button:hover:enabled,button[aria-pressed=true]{background:#303254;border-color:#979bfd}
+button b{margin-left:9px;font-variant-numeric:tabular-nums}
+label{display:grid;gap:4px;font-size:13px}label:first-child{flex:1;min-width:min(290px,90vw)}
+input,select{color:#fff;font-size:15px}
+section{overflow:auto;margin:22px 0;border-top:1px solid #36384b}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+td,th{padding:13px 12px;border-bottom:1px solid #303244}th{color:#c5c6d6;font-weight:500;white-space:nowrap}
+td:first-child{width:34%;overflow-wrap:anywhere}td:nth-child(4){width:29%}
+td small{display:block;margin-top:3px}code{font-size:13px}
+td.partial{color:#ffb083}td.experimental{color:#b8b4ff}td.shipped{color:#85e0b6}td.missing,td.vendor{color:#abadbd}
+#empty{padding:25px}
+</style>
+<main>
+<header><strong><b>◆</b> blood3d</strong><a href="https://github.com/RenderBr/blood3d/issues/1">Parity roadmap ↗</a></header>
+<h1>Three.js r188 coverage</h1>
+<p>Compare the current checkout with blood3d v0.1.2. A partial match covers only the behavior described. Experimental entries need further validation. Shared exports count once.</p>
+<nav aria-label="Coverage status"></nav>
+<form>
+<label>Find a feature<input type="search" id="query" placeholder="Search symbols, aliases or Blood APIs"></label>
+<label>Entry point<select id="surface"><option value="">All entry points</option><option value="three#">Core</option><option value="three/webgpu#">WebGPU</option><option value="three/tsl#">TSL</option><option value="three/addons/">Add-ons</option></select></label>
+<label>GitHub issue<select id="issue"><option value="">All issues</option></select></label>
+</form>
+<section><table><thead><tr><th>Reference</th><th>v0.1.2</th><th>Current</th><th>Blood equivalent or limitation</th><th>Issue</th><th>Proof command</th></tr></thead><tbody></tbody></table><div hidden id="empty">No matching entries. Try a different search or filter.</div></section>
+<footer><output aria-live="polite"></output><div><button id="prev">Previous</button> <button id="next">Next</button></div></footer>
+<p><small>Vendor entries are dependencies. A proof command identifies the local test suite, without attesting to a particular run. Use npm test in the source checkout for verification. WebGL2 is required for rendering.</small></p>
+</main>
+<script>
+const {rows,proofs}=__INVENTORY__
+const el=s=>document.querySelector(s)
+const limit=30
+let start=0, status='all'
+const controls=['all','partial','experimental','shipped','missing','vendor']
+for(const key of controls){
+  const btn=document.createElement('button')
+  btn.textContent=key[0].toUpperCase()+key.slice(1)
+  const count=document.createElement('b')
+  count.textContent=rows.filter(r=>key==='all'||r.status===key).length
+  btn.append(count)
+  btn.onclick=()=>{status=key;update()}
+  el('nav').append(btn)
+}
+for(const n of [...new Set(rows.map(r=>r.issue))].sort((a,b)=>+a.slice(1)-b.slice(1)))el('#issue').add(new Option(n,n))
+function update(offset=0){
+  start=offset
+  const q=el('#query').value.toLowerCase().trim(), surface=el('#surface').value, issue=el('#issue').value
+  const list=rows.filter(r=>(status==='all'||r.status===status)&&(!issue||r.issue===issue)
+    && (r.id.startsWith(surface)||r.alias.startsWith(surface))
+    && [r.id,r.alias,r.equivalent].some(x=>x.toLowerCase().includes(q)))
+  el('tbody').replaceChildren()
+  for(const row of list.slice(start,start+limit)){
+    const tr=el('tbody').insertRow()
+    const [module,name]=row.id.split('#')
+    const ref=tr.insertCell()
+    const symbol=document.createElement('strong')
+    symbol.textContent=name||module.split('/').pop()
+    ref.append(symbol)
+    for(const label of [module,row.alias])if(label){
+      const small=document.createElement('small')
+      small.textContent=label
+      ref.append(small)
+    }
+    tr.insertCell().textContent=row.base
+    const state=tr.insertCell()
+    state.textContent=state.className=row.status
+    tr.insertCell().textContent=row.equivalent
+    const link=document.createElement('a')
+    link.href='https://github.com/RenderBr/blood3d/issues/'+row.issue.slice(1)
+    link.textContent=row.issue
+    tr.insertCell().append(link)
+    const code=document.createElement('code')
+    code.textContent=proofs[row.proof]||'–'
+    tr.insertCell().append(code)
+  }
+  el('#empty').hidden=!!list.length
+  el('output').textContent=list.length?(start+1)+'–'+Math.min(start+limit,list.length)+' of '+list.length+' entries':'0 entries'
+  el('#prev').disabled=!start
+  el('#next').disabled=start+limit>=list.length
+  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',controls[i]===status))
+}
+el('form').onsubmit=e=>e.preventDefault()
+el('form').oninput=()=>update()
+el('#prev').onclick=()=>update(start-limit)
+el('#next').onclick=()=>update(start+limit)
+update()
+</script>
+</html>

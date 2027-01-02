@@ -1,0 +1,897 @@
+namespace blood3d
+
+// Public points also work in gallery packages with no direct math dependency.
+@derive(Copy, Eq)
+pub struct Point2 {
+    pub x: f32
+    pub y: f32
+}
+
+@derive(Copy, Eq)
+pub struct Point3 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+priv struct Surface {
+    data: Vec<f64> = []
+    indices: Vec<u32> = []
+}
+
+priv fn Surface.count(s: Surface) -> u64 { s.data.len() / 8 }
+
+priv fn Surface.vertex(mut s: Surface, p: math.Vec3, n: math.Vec3, u: f32, v: f32) {
+    for value in [p.x,p.y,p.z,n.x,n.y,n.z,u,v] { s.data.push(value.to_f64()) }
+}
+
+priv fn Surface.tri(mut s: Surface, a: u64, b: u64, c: u64) {
+    s.indices.push(a.to_u32())
+    s.indices.push(b.to_u32())
+    s.indices.push(c.to_u32())
+}
+
+priv fn Surface.quad(mut s: Surface, a: u64, b: u64, c: u64, d: u64) {
+    s.tri(a,b,d)
+    s.tri(b,c,d)
+}
+
+priv fn Surface.finish(move s: Surface) -> Geometry fails { Diagnostic } {
+    let mesh = Geometry {
+        buffers: [VertexBuffer { data: move s.data }]
+        attributes: [
+            Attribute { name: "position", buffer: 0, size: 3, stride: 8 },
+            Attribute { name: "normal", buffer: 0, size: 3, stride: 8, offset: 3 },
+            Attribute { name: "uv", buffer: 0, size: 2, stride: 8, offset: 6 }
+        ]
+        indices: move s.indices
+    }
+    mesh.validate()?
+    move mesh
+}
+
+priv fn grid_size(x: u64, y: u64, min_x: u64, min_y: u64) fails { Diagnostic } {
+    if x < min_x || y < min_y || x > 1048576 || y > 1048576 || (x+1)*(y+1) > 1048576 {
+        fail issue("geometry.segments", "segments", "Use at least $min_x by $min_y segments and at most 1048576 grid vertices.")
+    }
+}
+
+priv fn size_error() -> Diagnostic {
+    issue("geometry.dimensions", "dimensions", "Use finite positive lengths and increasing inner and outer radii.")
+}
+
+priv fn unit(i: u64, n: u64) -> f32 { i.to_f32() / n.to_f32() }
+
+// The last sample is an exact copy in position space with a distinct UV.
+priv fn circle_sample(i: u64, n: u64) -> (f32,f32) {
+    if i == n { return (0.0, 1.0) }
+    std.f32.sin_cos(2.0 * std.f32.PI * unit(i,n))
+}
+
+pub fn plane_geometry(width: f32, height: f32, nx: u32, ny: u32) -> Geometry fails { Diagnostic } {
+    if !positive(width) || !positive(height) { fail size_error() }
+    let w = nx.to_u64()
+    let h = ny.to_u64()
+    grid_size(w,h,1,1)?
+    let s = Surface {}
+    s.panel(math.Vec3.ZERO,math.Vec3.Z,math.Vec3.X.scale(width),math.Vec3.Y.scale(height),w,h)
+    s.finish()?
+}
+
+pub fn circle_geometry(radius: f32, segments: u32) -> Geometry fails { Diagnostic } {
+    if !positive(radius) { fail size_error() }
+    let n = segments.to_u64()
+    grid_size(n,0,3,0)?
+    let s = Surface {}
+    s.vertex(math.Vec3.ZERO, math.Vec3.Z, 0.5, 0.5)
+    for i in 0..=n {
+        let (y,x) = circle_sample(i,n)
+        s.vertex(math.Vec3.new(x*radius,y*radius,0.0),math.Vec3.Z,0.5+0.5*x,0.5+0.5*y)
+        if i > 0 { s.tri(i,i+1,0) }
+    }
+    s.finish()?
+}
+
+pub fn ring_geometry(inner: f32, outer: f32, segments: u32) -> Geometry fails { Diagnostic } {
+    if !positive(inner) || !positive(outer) || inner >= outer { fail size_error() }
+    let n = segments.to_u64()
+    grid_size(n,1,3,1)?
+    let s = Surface {}
+    for radius in [inner,outer] {
+        for i in 0..=n {
+            let (y,x) = circle_sample(i,n)
+            let p = math.Vec3.new(x*radius,y*radius,0.0)
+            s.vertex(p,math.Vec3.Z,(p.x/outer+1.0)*0.5,(p.y/outer+1.0)*0.5)
+        }
+    }
+    for i in 0..n { s.quad(i,i+n+1,i+n+2,i+1) }
+    s.finish()?
+}
+
+pub fn sphere_geometry(radius: f32, width: u32, height: u32) -> Geometry fails { Diagnostic } {
+    if !positive(radius) { fail size_error() }
+    let w = width.to_u64()
+    let h = height.to_u64()
+    grid_size(w,h,3,2)?
+    let s = Surface {}
+    for j in 0..=h {
+        let v = unit(j,h)
+        let (r,y) = std.f32.sin_cos(v * std.f32.PI)
+        let adjust = if j == 0 { 0.5 } else if j == h { -0.5 } else { 0.0 }
+        for i in 0..=w {
+            let (z,x) = circle_sample(i,w)
+            let normal = if j == 0 { math.Vec3.Y } else if j == h { math.Vec3.Y.scale(-1.0) }
+                         else { math.Vec3.new(-x*r,y,z*r) }
+            s.vertex(normal.scale(radius),normal,unit(i,w)+adjust/w.to_f32(),1.0-v)
+            if i < w && j < h {
+                let b = j*(w+1)+i
+                if j != 0 { s.tri(b+1,b,b+w+2) }
+                if j+1 != h { s.tri(b,b+w+1,b+w+2) }
+            }
+        }
+    }
+    s.finish()?
+}
+
+pub fn torus_geometry(radius: f32, tube: f32, radial: u32, tubular: u32) -> Geometry fails { Diagnostic } {
+    if !positive(tube) || !positive(radius) || tube >= radius { fail size_error() }
+    let w = tubular.to_u64()
+    let h = radial.to_u64()
+    grid_size(w,h,3,3)?
+    let s = Surface {}
+    for j in 0..=h {
+        let (z,r) = circle_sample(j,h)
+        for i in 0..=w {
+            let (y,x) = circle_sample(i,w)
+            let normal = math.Vec3.new(x*r,y*r,z)
+            let p = math.Vec3.new(radius*x,radius*y,0.0).add(normal.scale(tube))
+            s.vertex(p,normal,unit(i,w),unit(j,h))
+            if i < w && j < h {
+                let b = j*(w+1)+i
+                s.quad(b+w+1,b,b+1,b+w+2)
+            }
+        }
+    }
+    s.finish()?
+}
+
+priv fn Surface.cap(mut s: Surface, n: u64, radius: f32, height: f32, sign: f32) {
+    let first = s.count()
+    let normal = math.Vec3.Y.scale(sign)
+    let center = normal.scale(height*0.5)
+    for _ in 0..n { s.vertex(center,normal,0.5,0.5) }
+    for i in 0..=n {
+        let (x,z) = circle_sample(i,n)
+        let p = math.Vec3.new(x*radius,center.y,z*radius)
+        s.vertex(p,normal,0.5+0.5*z,0.5+0.5*x*sign)
+        if i < n {
+            let j = first+n+i
+            if sign > 0.0 { s.tri(j,j+1,first+i) } else { s.tri(j+1,j,first+i) }
+        }
+    }
+}
+
+pub fn cylinder_geometry(top: f32, bottom: f32, height: f32, radial: u32, vertical: u32,
+                         open: bool) -> Geometry fails { Diagnostic } {
+    if !positive(height) || !std.f32.is_finite(top) || !std.f32.is_finite(bottom) ||
+       top < 0.0 || bottom < 0.0 || (top == 0.0 && bottom == 0.0) { fail size_error() }
+    let w = radial.to_u64()
+    let h = vertical.to_u64()
+    grid_size(w,h,3,1)?
+    let s = Surface {}
+    let slope = (bottom-top)/height
+    if !std.f32.is_finite(slope) { fail size_error() }
+    for j in 0..=h {
+        let t = unit(j,h)
+        let radius = top*(1.0-t)+bottom*t
+        for i in 0..=w {
+            let (x,z) = circle_sample(i,w)
+            let normal = math.Vec3.new(x,slope,z).normalize_or_zero()
+            s.vertex(math.Vec3.new(radius*x,height*(0.5-t),radius*z),normal,unit(i,w),1.0-t)
+            if i < w && j < h {
+                let a = j*(w+1)+i
+                if top > 0.0 || j != 0 { s.tri(a,a+w+1,a+1) }
+                if bottom > 0.0 || j+1 != h { s.tri(a+w+1,a+w+2,a+1) }
+            }
+        }
+    }
+    if !open && top > 0.0 { s.cap(w,top,height,1.0) }
+    if !open && bottom > 0.0 { s.cap(w,bottom,height,-1.0) }
+    s.finish()?
+}
+
+pub fn cone_geometry(radius: f32, height: f32, radial: u32, vertical: u32,
+                     open: bool) -> Geometry fails { Diagnostic } {
+    cylinder_geometry(0.0,radius,height,radial,vertical,open)?
+}
+
+priv fn finish_surface(move data: Vec<f64>, move indices: Vec<u32>) -> Geometry fails { Diagnostic } {
+    let surface = Surface { data: move data, indices: move indices }
+    surface.finish()?
+}
+
+// Polygon input has one simple outer ring and disjoint, strictly interior holes.
+// Keep one copy of each corner. Bridges duplicate indices, never mesh vertices.
+priv struct Profile {
+    points: Vec<Point2> = []
+    rings: Vec<Vec<u64>> = []
+    faces: Vec<u64> = []
+}
+
+priv fn shape_error() -> Diagnostic {
+    issue("geometry.contour", "shape", "Supply simple nonzero polygons. Holes must lie inside the outline without touching or nesting.")
+}
+
+priv fn turn(a: Point2, b: Point2, c: Point2) -> f64 {
+    let dx = b.x.to_f64()-a.x.to_f64()
+    let dy = b.y.to_f64()-a.y.to_f64()
+    dx*(c.y.to_f64()-a.y.to_f64()) - dy*(c.x.to_f64()-a.x.to_f64())
+}
+
+priv fn on_segment(a: Point2, b: Point2, p: Point2) -> bool {
+    ((a.x <= p.x && p.x <= b.x) || (b.x <= p.x && p.x <= a.x)) &&
+    ((a.y <= p.y && p.y <= b.y) || (b.y <= p.y && p.y <= a.y))
+}
+
+priv fn crosses(a: Point2, b: Point2, c: Point2, d: Point2) -> bool {
+    let ac = turn(a,b,c)
+    let ad = turn(a,b,d)
+    let ca = turn(c,d,a)
+    let cb = turn(c,d,b)
+    if ac == 0.0 && on_segment(a,b,c) { return true }
+    if ad == 0.0 && on_segment(a,b,d) { return true }
+    if ca == 0.0 && on_segment(c,d,a) { return true }
+    if cb == 0.0 && on_segment(c,d,b) { return true }
+    ac*ad < 0.0 && ca*cb < 0.0
+}
+
+priv fn Profile.contains(p: Profile, ring: Vec<u64>, x: f64, y: f64) -> bool {
+    let inside = false
+    for i in 0..ring.len() {
+        let a = p.points[ring[i]]
+        let b = p.points[ring[(i+1)%ring.len()]]
+        if (a.y.to_f64() > y) != (b.y.to_f64() > y) {
+            let t = (y-a.y.to_f64())/(b.y.to_f64()-a.y.to_f64())
+            if x < a.x.to_f64()+(b.x.to_f64()-a.x.to_f64())*t { inside = !inside }
+        }
+    }
+    inside
+}
+
+priv fn Profile.ring(mut p: Profile, input: Vec<Point2>) fails { Diagnostic } {
+    let n = input.len()
+    if n > 1 && input[0] == input[n-1] { n -= 1 }
+    if n < 3 { fail shape_error() }
+    if n+p.points.len() > 4096 {
+        fail issue("geometry.complexity", "shape", "Reduce the profile to 4096 corners or fewer.")
+    }
+    let area: f64 = 0.0
+    for i in 0..n {
+        let a = input[i]
+        let b = input[(i+1)%n]
+        let c = input[(i+2)%n]
+        if !std.f32.is_finite(a.x) || !std.f32.is_finite(a.y) || a == b ||
+           (turn(a,b,c) == 0.0 && !on_segment(a,c,b)) { fail shape_error() }
+        area += turn(input[0],a,b)
+        for j in i+1..n {
+            if j == i+1 || (i == 0 && j == n-1) { continue }
+            if crosses(a,b,input[j],input[(j+1)%n]) { fail shape_error() }
+        }
+        for ring in p.rings {
+            for j in 0..ring.len() {
+                let d = p.points[ring[j]]
+                let e = p.points[ring[(j+1)%ring.len()]]
+                if crosses(a,b,d,e) { fail shape_error() }
+            }
+        }
+    }
+    if area == 0.0 { fail shape_error() }
+    let order: Vec<u64> = []
+    let reverse = (area < 0.0) == p.rings.is_empty()
+    for i in 0..n {
+        let j = if reverse { n-1-i } else { i }
+        order.push(p.points.len())
+        p.points.push(input[j])
+    }
+    for i in 0..p.rings.len() {
+        let a = input[0]
+        let other = p.points[p.rings[i][0]]
+        if p.contains(p.rings[i],a.x.to_f64(),a.y.to_f64()) != (i == 0) ||
+           (i > 0 && p.contains(order,other.x.to_f64(),other.y.to_f64())) {
+            fail shape_error()
+        }
+    }
+    p.rings.push(move order)
+}
+
+priv fn Profile.clear_segment(p: Profile, ring: Vec<u64>, a: u64, b: u64) -> bool {
+    for j in 0..ring.len() {
+        let c = ring[j]
+        let d = ring[(j+1)%ring.len()]
+        if c == a || c == b || d == a || d == b { continue }
+        if crosses(p.points[a],p.points[b],p.points[c],p.points[d]) { return false }
+    }
+    true
+}
+
+// Connect a rightmost hole vertex to the nearest visible point of the
+// current boundary. A midpoint test excludes diagonals outside concavities.
+priv fn Profile.bridge(p: Profile, edge: Vec<u64>, hole: Vec<u64>, start: u64) -> Vec<u64> fails { Diagnostic } {
+    let a = hole[start]
+    let point = p.points[a]
+    let best = edge.len()
+    let distance: f64 = 0.0
+    for i in 0..edge.len() {
+        let b = edge[i]
+        let dest = p.points[b]
+        let dx = dest.x.to_f64()-point.x.to_f64()
+        let dy = dest.y.to_f64()-point.y.to_f64()
+        let d = dx*dx+dy*dy
+        if best != edge.len() && d >= distance { continue }
+        let x = point.x.to_f64()+dx*0.5
+        let y = point.y.to_f64()+dy*0.5
+        if !p.clear_segment(edge,a,b) || !p.contains(edge,x,y) { continue }
+        let visible = for k in 1..p.rings.len() {
+            if !p.clear_segment(p.rings[k],a,b) || p.contains(p.rings[k],x,y) {
+                break false
+            }
+        } else { true }
+        if visible {
+            best = i
+            distance = d
+        }
+    }
+    if best == edge.len() { fail shape_error() }
+    let result: Vec<u64> = []
+    for i in 0..edge.len() {
+        result.push(edge[i])
+        if i == best {
+            for j in 0..=hole.len() { result.push(hole[(start+j)%hole.len()]) }
+            result.push(edge[i])
+        }
+    }
+    move result
+}
+
+priv fn Profile.triangulate(mut p: Profile) fails { Diagnostic } {
+    let edge = p.rings[0].clone()
+    let right: Vec<u64> = []
+    let holes: Vec<u64> = []
+    for i in 1..p.rings.len() {
+        let ring = p.rings[i]
+        let best: u64 = 0
+        for j in 1..ring.len() {
+            if p.points[ring[j]].x > p.points[ring[best]].x { best = j }
+        }
+        right.push(best)
+        holes.push(i)
+    }
+    holes.sort_by { a,b =>
+        let x = p.points[p.rings[a][right[a-1]]].x
+        let y = p.points[p.rings[b][right[b-1]]].x
+        if x > y { .Less } else if x < y { .Greater } else { .Equal }
+    }
+    for i in holes { edge = p.bridge(edge,p.rings[i],right[i-1])? }
+
+    // Clip convex ears in a circular linked list. A bridge endpoint appears
+    // twice, so skip coincident indices when testing triangle containment.
+    let n = edge.len()
+    let next: Vec<u64> = []
+    for i in 0..n { next.push((i+1)%n) }
+    let a: u64 = 0
+    let misses: u64 = 0
+    while n >= 3 {
+        let b = next[a]
+        let c = next[b]
+        let x = p.points[edge[a]]
+        let y = p.points[edge[b]]
+        let z = p.points[edge[c]]
+        let ear = turn(x,y,z) > 0.0
+        let k = next[c]
+        while ear && k != a {
+            if edge[k] != edge[a] && edge[k] != edge[b] && edge[k] != edge[c] {
+                let q = p.points[edge[k]]
+                if turn(x,y,q) >= 0.0 && turn(y,z,q) >= 0.0 && turn(z,x,q) >= 0.0 { ear = false }
+            }
+            k = next[k]
+        }
+        if ear {
+            p.faces.push(edge[a])
+            p.faces.push(edge[b])
+            p.faces.push(edge[c])
+            next[a] = c
+            n -= 1
+            misses = 0
+        } else {
+            misses += 1
+            if misses >= n { fail shape_error() }
+            a = b
+        }
+    }
+}
+
+priv fn profile(contour: Vec<Point2>, holes: Vec<Vec<Point2>>) -> Profile fails { Diagnostic } {
+    let result = Profile {}
+    result.ring(contour)?
+    for hole in holes { result.ring(hole)? }
+    result.triangulate()?
+    move result
+}
+
+pub fn shape_geometry(contour: Vec<Point2>, holes: Vec<Vec<Point2>>) -> Geometry fails { Diagnostic } {
+    let p = profile(contour,holes)?
+    let s = Surface {}
+    for v in p.points {
+        s.vertex(math.Vec3.new(v.x,v.y,0.0),math.Vec3.Z,v.x,v.y)
+    }
+    for i in p.faces { s.indices.push(i.to_u32()) }
+    s.finish()?
+}
+
+priv fn point3_vector(a: Point3) -> math.Vec3 { math.Vec3.new(a.x,a.y,a.z) }
+
+priv fn path_error() -> Diagnostic {
+    issue("geometry.path", "path", "Use a finite path with distinct successive samples and no reversing corners.")
+}
+
+priv fn path_point(p: math.Vec3) -> Point3 fails { Diagnostic } {
+    if !p.is_finite() { fail path_error() }
+    Point3 { x: p.x, y: p.y, z: p.z }
+}
+
+pub fn line_path(a: Point3, b: Point3, segments: u32) -> Vec<Point3> fails { Diagnostic } {
+    let n = segments.to_u64()
+    grid_size(n,0,1,0)?
+    let points: Vec<Point3> = []
+    for i in 0..=n {
+        points.push(path_point(point3_vector(a).lerp(point3_vector(b),unit(i,n)))?)
+    }
+    move points
+}
+
+pub fn quadratic_bezier_path(a: Point3, b: Point3, c: Point3, segments: u32) -> Vec<Point3> fails { Diagnostic } {
+    let n = segments.to_u64()
+    grid_size(n,0,1,0)?
+    let points: Vec<Point3> = []
+    for i in 0..=n {
+        let t = unit(i,n)
+        let ab = point3_vector(a).lerp(point3_vector(b),t)
+        let bc = point3_vector(b).lerp(point3_vector(c),t)
+        points.push(path_point(ab.lerp(bc,t))?)
+    }
+    move points
+}
+
+pub fn cubic_bezier_path(a: Point3, b: Point3, c: Point3, d: Point3, segments: u32) -> Vec<Point3> fails { Diagnostic } {
+    let n = segments.to_u64()
+    grid_size(n,0,1,0)?
+    let points: Vec<Point3> = []
+    for i in 0..=n {
+        let t = unit(i,n)
+        let ab = point3_vector(a).lerp(point3_vector(b),t)
+        let bc = point3_vector(b).lerp(point3_vector(c),t)
+        let cd = point3_vector(c).lerp(point3_vector(d),t)
+        points.push(path_point(ab.lerp(bc,t).lerp(bc.lerp(cd,t),t))?)
+    }
+    move points
+}
+
+pub fn ellipse_path(center: Point2, rx: f32, ry: f32, start: f32, sweep: f32,
+                    segments: u32) -> Vec<Point2> fails { Diagnostic } {
+    let n = segments.to_u64()
+    grid_size(n,0,1,0)?
+    if !positive(rx) || !positive(ry) || !std.f32.is_finite(start) ||
+       !std.f32.is_finite(sweep) || sweep == 0.0 { fail path_error() }
+    let points: Vec<Point2> = []
+    for i in 0..=n {
+        let angle = if i == n && std.f32.abs(sweep) == 2.0*std.f32.PI { start } else { start+unit(i,n)*sweep }
+        let (y,x) = std.f32.sin_cos(angle)
+        let p = Point2 { x: center.x+rx*x, y: center.y+ry*y }
+        if !std.f32.is_finite(p.x) || !std.f32.is_finite(p.y) { fail path_error() }
+        points.push(p)
+    }
+    move points
+}
+
+// A parallel-transport frame stays continuous through inflections where the
+// Frenet normal has no direction. The first section faces the path tangent.
+@derive(Copy)
+priv struct Section {
+    origin: math.Vec3
+    tangent: math.Vec3
+    x: math.Vec3
+    y: math.Vec3
+    distance: f32
+}
+
+priv fn sections(path: Vec<Point3>) -> Vec<Section> fails { Diagnostic } {
+    if path.len() < 2 { fail path_error() }
+    let closed = path[0] == path[path.len()-1]
+    let result: Vec<Section> = []
+    let distance: f32 = 0.0
+    let previous = math.Vec3.ZERO
+    let x = math.Vec3.X
+    for i in 0..path.len() {
+        let origin = point3_vector(path[i])
+        let tangent = math.Vec3.ZERO
+        if !origin.is_finite() { fail path_error() }
+        if i > 0 {
+            let step = origin.sub(point3_vector(path[i-1]))
+            let length = step.length()
+            if !positive(length) { fail path_error() }
+            distance += length
+            tangent = step.normalize_or_zero()
+        }
+        if i+1 < path.len() {
+            let next = point3_vector(path[i+1]).sub(origin).normalize_or_zero()
+            tangent = tangent.add(next).normalize_or_zero()
+        }
+        if closed && (i == 0 || i+1 == path.len()) {
+            let incoming = origin.sub(point3_vector(path[path.len()-2])).normalize_or_zero()
+            let outgoing = point3_vector(path[1]).sub(origin).normalize_or_zero()
+            tangent = incoming.add(outgoing).normalize_or_zero()
+        }
+        if !tangent.is_finite() || tangent.length_sq() < 0.5 || !std.f32.is_finite(distance) {
+            fail path_error()
+        }
+        if i == 0 {
+            if std.f32.abs(tangent.x) > 0.95 { x = math.Vec3.Y }
+            x = x.sub(tangent.scale(x.dot(tangent))).normalize_or_zero()
+        } else {
+            let divisor = 1.0 + previous.dot(tangent)
+            if divisor < 0.00001 { fail path_error() }
+            x = x.sub(previous.add(tangent).scale(x.dot(tangent)/divisor))
+        }
+        let y = tangent.cross(x).normalize_or_zero()
+        x = y.cross(tangent)
+        result.push(Section { origin, tangent, x, y, distance })
+        previous = tangent
+    }
+    if closed {
+        // Distribute the residual rotation by arc length instead of placing
+        // a sudden twist in the final segment of a closed loop.
+        let end = result.len()-1
+        let turn = std.f32.atan2(result[end].y.dot(result[0].x),result[end].x.dot(result[0].x))
+        for i in 1..end {
+            let f = result[i]
+            let (sin,cos) = std.f32.sin_cos(turn*(f.distance/distance))
+            let axis = f.x.scale(cos).add(f.y.scale(sin))
+            result[i].x = axis
+            result[i].y = f.tangent.cross(axis)
+        }
+        let first = result[0]
+        result[end] = Section { distance, ..first }
+    }
+    move result
+}
+
+priv fn Section.place(f: Section, p: Point2) -> math.Vec3 {
+    f.origin.add(f.x.scale(p.x)).add(f.y.scale(p.y))
+}
+
+pub fn tube_geometry(path: Vec<Point3>, radius: f32, radial: u32) -> Geometry fails { Diagnostic } {
+    let n = radial.to_u64()
+    if !positive(radius) { fail size_error() }
+    grid_size(n,path.len(),3,2)?
+    let frames = sections(path)?
+    let length = frames[path.len()-1].distance
+    let s = Surface {}
+    for i in 0..frames.len() {
+        let frame = frames[i]
+        for j in 0..=n {
+            let (y,x) = circle_sample(j,n)
+            let normal = frame.x.scale(x).add(frame.y.scale(y))
+            s.vertex(frame.origin.add(normal.scale(radius)),normal,frame.distance/length,unit(j,n))
+            if i+1 < frames.len() && j < n {
+                let a = i*(n+1)+j
+                s.quad(a,a+1,a+n+2,a+n+1)
+            }
+        }
+    }
+    s.finish()?
+}
+
+pub fn extrude_path(contour: Vec<Point2>, holes: Vec<Vec<Point2>>, path: Vec<Point3>) -> Geometry fails { Diagnostic } {
+    let profile = profile(contour,holes)?
+    grid_size(profile.points.len()*2,path.len(),3,2)?
+    let frames = sections(path)?
+    let length = frames[path.len()-1].distance
+    let s = Surface {}
+    // End caps share positions but need distinct normals from the walls.
+    let ends: [u64; 2] = [0,frames.len()-1]
+    for end in ends {
+        if path[0] == path[path.len()-1] { break }
+        let frame = frames[end]
+        let normal = if end == 0 { frame.tangent.scale(-1.0) } else { frame.tangent }
+        let first = s.count()
+        for p in profile.points { s.vertex(frame.place(p),normal,p.x,p.y) }
+        for face in 0..profile.faces.len()/3 {
+            let a = first+profile.faces[3*face]
+            let b = first+profile.faces[3*face+1]
+            let c = first+profile.faces[3*face+2]
+            if end == 0 { s.tri(c,b,a) } else { s.tri(a,b,c) }
+        }
+    }
+    for ring in profile.rings {
+        let perimeter: f32 = 0.0
+        let distances: Vec<f32> = [0.0]
+        for i in 0..ring.len() {
+            let a = profile.points[ring[i]]
+            let b = profile.points[ring[(i+1)%ring.len()]]
+            let step = math.Vec3.new(b.x-a.x,b.y-a.y,0.0).length()
+            if !positive(step) { fail shape_error() }
+            perimeter += step
+            distances.push(perimeter)
+        }
+        if !positive(perimeter) { fail shape_error() }
+        for i in 0..ring.len() {
+            let a = profile.points[ring[i]]
+            let b = profile.points[ring[(i+1)%ring.len()]]
+            for j in 0..frames.len() {
+                let frame = frames[j]
+                let normal = frame.x.scale(b.y-a.y).sub(frame.y.scale(b.x-a.x)).normalize_or_zero()
+                let index = s.count()
+                s.vertex(frame.place(a),normal,distances[i]/perimeter,frame.distance/length)
+                s.vertex(frame.place(b),normal,distances[i+1]/perimeter,frame.distance/length)
+                if j+1 < frames.len() { s.quad(index,index+1,index+3,index+2) }
+            }
+        }
+    }
+    s.finish()?
+}
+
+pub fn extrude_geometry(contour: Vec<Point2>, holes: Vec<Vec<Point2>>, depth: f32) -> Geometry fails { Diagnostic } {
+    if !positive(depth) { fail size_error() }
+    extrude_path(contour,holes,[Point3 { x: 0.0, y: 0.0, z: 0.0 },Point3 { x: 0.0, y: 0.0, z: depth }])?
+}
+
+// Uniform Catmull-Rom, with linear extrapolation at open endpoints.
+pub fn catmull_rom_path(points: Vec<Point3>, segments: u32, closed: bool,
+                        tension: f32) -> Vec<Point3> fails { Diagnostic } {
+    let m = points.len()
+    let n = segments.to_u64()
+    if m < 2 || (closed && m < 3) || !std.f32.is_finite(tension) { fail path_error() }
+    let spans = if closed { m } else { m-1 }
+    grid_size(n,spans,1,1)?
+    let result: Vec<Point3> = []
+    for i in 0..spans {
+        let a = point3_vector(points[i])
+        let b = point3_vector(points[(i+1)%m])
+        let prev = if i == 0 && !closed { a.scale(2.0).sub(b) } else { point3_vector(points[(i+m-1)%m]) }
+        let next = if i+2 == m && !closed { b.scale(2.0).sub(a) } else { point3_vector(points[(i+2)%m]) }
+        let start = b.sub(prev).scale(tension)
+        let end = next.sub(a).scale(tension)
+        for j in 0..n {
+            let t = unit(j,n)
+            let p = a.lerp(b,t*t*(3.0-2.0*t)).add(start.scale(t*(1.0-t)*(1.0-t))).sub(end.scale(t*t*(1.0-t)))
+            result.push(path_point(p)?)
+        }
+    }
+    result.push(points[spans%m])
+    move result
+}
+
+pub fn torus_knot_geometry(radius: f32, tube: f32, tubular: u32, radial: u32,
+                           p: u32, q: u32) -> Geometry fails { Diagnostic } {
+    if !positive(radius) || !positive(tube) { fail size_error() }
+    let n = tubular.to_u64()
+    grid_size(radial.to_u64(),n+1,3,4)?
+    if p == 0 || q == 0 || (p.to_u64()+q.to_u64())*2 >= n {
+        fail issue("geometry.knot", "segments", "Use positive windings p and q and more than 2*(p+q) tubular segments.")
+    }
+    let path: Vec<Point3> = []
+    for i in 0..n {
+        let t = 2.0*std.f32.PI*unit(i,n)
+        let (y,x) = std.f32.sin_cos(t*p.to_f32())
+        let (z,r) = std.f32.sin_cos(t*q.to_f32())
+        let d = radius*(1.0+0.5*r)
+        path.push(Point3 { x: d*x, y: d*y, z: 0.5*radius*z })
+    }
+    let first = path[0]
+    path.push(first)
+    tube_geometry(path,tube,radial)?
+}
+
+priv fn Surface.panel(mut s: Surface, center: math.Vec3, normal: math.Vec3, x: math.Vec3, y: math.Vec3,
+                      w: u64, h: u64) {
+    for j in 0..=h {
+        let v = 1.0-unit(j,h)
+        for i in 0..=w {
+            let u = unit(i,w)
+            let a = s.count()
+            s.vertex(center.add(x.scale(u-0.5)).add(y.scale(v-0.5)),normal,u,v)
+            if i < w && j < h { s.quad(a,a+w+1,a+w+2,a+1) }
+        }
+    }
+}
+
+pub fn box_geometry(width: f32, height: f32, depth: f32, nx: u32, ny: u32, nz: u32) -> Geometry fails { Diagnostic } {
+    if !positive(width) || !positive(height) || !positive(depth) { fail size_error() }
+    let x = nx.to_u64()
+    let y = ny.to_u64()
+    let z = nz.to_u64()
+    grid_size(x,y,1,1)?
+    grid_size(y,z,1,1)?
+    grid_size(z,x,1,1)?
+    let s = Surface {}
+    let signs: [f32; 2] = [1.0,-1.0]
+    for sign in signs {
+        let n = math.Vec3.X.scale(sign)
+        s.panel(n.scale(width*0.5),n,math.Vec3.Z.scale(-depth*sign),math.Vec3.Y.scale(height),z,y)
+    }
+    for sign in signs {
+        let n = math.Vec3.Y.scale(sign)
+        s.panel(n.scale(height*0.5),n,math.Vec3.X.scale(width),math.Vec3.Z.scale(-depth*sign),x,z)
+    }
+    for sign in signs {
+        let n = math.Vec3.Z.scale(sign)
+        s.panel(n.scale(depth*0.5),n,math.Vec3.X.scale(width*sign),math.Vec3.Y.scale(height),x,y)
+    }
+    s.finish()?
+}
+
+// The x component is radius. A profile ordered bottom to top faces out.
+pub fn lathe_geometry(points: Vec<Point2>, segments: u32) -> Geometry fails { Diagnostic } {
+    let n = segments.to_u64()
+    let m = points.len()
+    grid_size(n,m,3,2)?
+    let normals: Vec<math.Vec3> = []
+    let prev = math.Vec3.ZERO
+    for j in 0..m {
+        let a = points[j]
+        if !std.f32.is_finite(a.x) || !std.f32.is_finite(a.y) || a.x < 0.0 { fail path_error() }
+        let next = math.Vec3.ZERO
+        if j+1 < m {
+            let b = points[j+1]
+            if a == b || (a.x == 0.0 && b.x == 0.0) { fail path_error() }
+            next = math.Vec3.new(b.y-a.y,a.x-b.x,0.0)
+        }
+        let normal = prev.add(next).normalize_or_zero()
+        if !normal.is_finite() || normal.length_sq() < 0.5 { fail path_error() }
+        normals.push(normal)
+        prev = next
+    }
+    let s = Surface {}
+    for i in 0..=n {
+        let (x,z) = circle_sample(i,n)
+        for j in 0..m {
+            let a = points[j]
+            let b = normals[j]
+            s.vertex(math.Vec3.new(x*a.x,a.y,z*a.x),math.Vec3.new(x*b.x,b.y,z*b.x),unit(i,n),unit(j,m-1))
+            if i < n && j+1 < m {
+                let k = i*m+j
+                if a.x > 0.0 { s.tri(k,k+m,k+1) }
+                if points[j+1].x > 0.0 { s.tri(k+m+1,k+1,k+m) }
+            }
+        }
+    }
+    s.finish()?
+}
+
+pub fn capsule_geometry(radius: f32, length: f32, cap_segments: u32, radial: u32) -> Geometry fails { Diagnostic } {
+    if !positive(radius) || !positive(length) { fail size_error() }
+    let n = cap_segments.to_u64()
+    grid_size(radial.to_u64(),2*n+2,3,4)?
+    let points: Vec<Point2> = []
+    for i in 0..=n {
+        let (x,y) = std.f32.sin_cos(unit(i,n)*0.5*std.f32.PI)
+        points.push(Point2 { x: radius*x, y: -length*0.5-radius*y })
+    }
+    for i in 0..=n {
+        let p = points[n-i]
+        points.push(Point2 { x: p.x, y: -p.y })
+    }
+    lathe_geometry(points,radial)?
+}
+
+priv fn solid_point(x: f32,y: f32,z: f32) -> Point3 { Point3 { x,y,z } }
+
+@derive(Copy, Eq)
+pub enum Platonic { Tetrahedron, Octahedron, Icosahedron, Dodecahedron }
+
+// Each face has its own corners for UV unwraps and sharp detail-zero normals.
+priv fn Surface.facet(mut s: Surface, a: math.Vec3,b: math.Vec3,c: math.Vec3,
+                      radius: f32, smooth: bool) fails { Diagnostic } {
+    let x = a.normalize_or_zero()
+    let y = b.normalize_or_zero()
+    let z = c.normalize_or_zero()
+    let normal = y.sub(x).cross(z.sub(x)).normalize_or_zero()
+    if normal.length_sq() < 0.5 || x.length_sq() < 0.5 || y.length_sq() < 0.5 || z.length_sq() < 0.5 {
+        fail issue("geometry.face", "polyhedron", "Use nondegenerate faces away from the origin.")
+    }
+    let center = x.add(y).add(z)
+    let reference = std.f32.atan2(center.z,-center.x)/(2.0*std.f32.PI)+0.5
+    let first = s.count()
+    for p in [x,y,z] {
+        let u = if p.x == 0.0 && p.z == 0.0 { reference } else { std.f32.atan2(p.z,-p.x)/(2.0*std.f32.PI)+0.5 }
+        if u-reference > 0.5 { u -= 1.0 }
+        if reference-u > 0.5 { u += 1.0 }
+        let v = std.f32.asin(std.num.clamp(p.y,-1.0,1.0))/std.f32.PI+0.5
+        s.vertex(p.scale(radius),if smooth { p } else { normal },u,v)
+    }
+    s.tri(first,first+1,first+2)
+}
+
+pub fn polyhedron_geometry(points: Vec<Point3>, indices: Vec<u32>, radius: f32,
+                           detail: u32) -> Geometry fails { Diagnostic } {
+    if !positive(radius) { fail size_error() }
+    let n = detail.to_u64()+1
+    if indices.is_empty() || indices.len()%3 != 0 || n > 1024 || indices.len() > 1048576/(n*n) {
+        fail issue("geometry.polyhedron", "faces", "Supply triangle triples generating at most 1048576 corners after subdivision.")
+    }
+    for index in indices {
+        if index.to_u64() >= points.len() || !point3_vector(points[index.to_u64()]).is_finite() {
+            fail issue("geometry.index", "faces", "Reference existing finite vertices.")
+        }
+    }
+    let s = Surface {}
+    for k in 0..indices.len()/3 {
+        let a = point3_vector(points[indices[3*k].to_u64()])
+        let b = point3_vector(points[indices[3*k+1].to_u64()])
+        let c = point3_vector(points[indices[3*k+2].to_u64()])
+        for i in 0..n {
+            let left = a.lerp(c,unit(i,n))
+            let right = b.lerp(c,unit(i,n))
+            let left_next = a.lerp(c,unit(i+1,n))
+            let right_next = b.lerp(c,unit(i+1,n))
+            let width = n-i
+            for j in 0..width {
+                let x = left.lerp(right,unit(j,width))
+                let y = left.lerp(right,unit(j+1,width))
+                let z = if width == 1 { c } else { left_next.lerp(right_next,unit(j,width-1)) }
+                s.facet(x,y,z,radius,detail > 0)?
+                if j+1 < width {
+                    s.facet(y,left_next.lerp(right_next,unit(j+1,width-1)),z,radius,detail > 0)?
+                }
+            }
+        }
+    }
+    s.finish()?
+}
+
+pub fn platonic_geometry(solid: Platonic, radius: f32, detail: u32) -> Geometry fails { Diagnostic } {
+    let g: f32 = 1.61803398875
+    let h = g-1.0
+    match solid {
+        .Tetrahedron => polyhedron_geometry([
+            solid_point(1.0,1.0,1.0), solid_point(1.0,-1.0,-1.0), solid_point(-1.0,1.0,-1.0),
+            solid_point(-1.0,-1.0,1.0)
+        ],[
+            2,0,1, 1,0,3, 3,0,2, 2,1,3
+        ],radius,detail)?
+        .Octahedron => polyhedron_geometry([
+            solid_point(1.0,0.0,0.0), solid_point(-1.0,0.0,0.0), solid_point(0.0,1.0,0.0),
+            solid_point(0.0,-1.0,0.0), solid_point(0.0,0.0,1.0), solid_point(0.0,0.0,-1.0)
+        ],[
+            4,0,2, 2,0,5, 3,0,4, 5,0,3, 2,1,4, 5,1,2,
+            4,1,3, 3,1,5
+        ],radius,detail)?
+        .Icosahedron => polyhedron_geometry([
+            solid_point(0.0,1.0,g), solid_point(g,0.0,1.0), solid_point(1.0,g,0.0),
+            solid_point(0.0,1.0,-g), solid_point(-g,0.0,1.0), solid_point(1.0,-g,0.0),
+            solid_point(0.0,-1.0,g), solid_point(g,0.0,-1.0), solid_point(-1.0,g,0.0),
+            solid_point(0.0,-1.0,-g), solid_point(-g,0.0,-1.0), solid_point(-1.0,-g,0.0)
+        ],[
+            2,0,1, 1,0,6, 8,0,2, 6,0,4, 4,0,8, 2,1,7,
+            5,1,6, 7,1,5, 3,2,7, 8,2,3, 9,3,7, 8,3,10,
+            10,3,9, 6,4,11, 10,4,8, 11,4,10, 11,5,6, 7,5,9,
+            9,5,11, 10,9,11
+        ],radius,detail)?
+        .Dodecahedron => polyhedron_geometry([
+            solid_point(1.0,1.0,1.0), solid_point(1.0,1.0,-1.0), solid_point(0.0,h,g),
+            solid_point(g,0.0,h), solid_point(h,g,0.0), solid_point(1.0,-1.0,1.0),
+            solid_point(1.0,-1.0,-1.0), solid_point(0.0,h,-g), solid_point(-g,0.0,h),
+            solid_point(h,-g,0.0), solid_point(-1.0,1.0,1.0), solid_point(-1.0,1.0,-1.0),
+            solid_point(0.0,-h,g), solid_point(g,0.0,-h), solid_point(-h,g,0.0),
+            solid_point(-1.0,-1.0,1.0), solid_point(-1.0,-1.0,-1.0), solid_point(0.0,-h,-g),
+            solid_point(-g,0.0,-h), solid_point(-h,-g,0.0)
+        ],[
+            1,4,0, 1,0,3, 1,3,13, 5,3,0, 5,0,2, 5,2,12,
+            10,2,0, 10,0,4, 10,4,14, 14,4,1, 14,1,7, 14,7,11,
+            17,7,1, 17,1,13, 17,13,6, 15,12,2, 15,2,10, 15,10,8,
+            6,13,3, 6,3,5, 6,5,9, 19,9,5, 19,5,12, 19,12,15,
+            16,17,6, 16,6,9, 16,9,19, 18,11,7, 18,7,17, 18,17,16,
+            11,18,8, 11,8,10, 11,10,14, 19,15,8, 19,8,18, 19,18,16
+        ],radius,detail)?
+    }
+}

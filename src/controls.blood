@@ -1,0 +1,344 @@
+namespace blood3d
+
+@derive(Copy, Eq)
+pub enum ControlMode { Orbit, Pan, Dolly, Map, Drag, Transform, FirstPerson, Fly, Trackball, Arcball, PointerLock }
+
+@derive(Copy, Eq)
+pub enum TransformMode { Rotate, Translate, Scale }
+
+@derive(Copy, std.Json)
+pub struct ControlKeys {
+    pub forward: i32 = 87
+    pub back: i32 = 83
+    pub left: i32 = 65
+    pub right: i32 = 68
+    pub rise: i32 = 32
+    pub fall: i32 = 16
+    pub roll_left: i32 = 81
+    pub roll_right: i32 = 69
+}
+
+@derive(std.Json)
+pub struct ControlOptions {
+    pub mode: str = "orbit"
+    pub secondary: str = "pan"
+    pub middle: str = "dolly"
+    pub transform: str = "rotate"
+    pub ortho_height: f32 = 0.0
+    pub speed: f32 = 3.0
+    pub sensitivity: f32 = 3.14159265
+    pub bindings: ControlKeys = ControlKeys {}
+}
+
+priv fn control_mode(name: str) -> ControlMode fails { Diagnostic } {
+    match name {
+        "orbit" => .Orbit
+        "pan" => .Pan
+        "dolly" => .Dolly
+        "map" => .Map
+        "drag" => .Drag
+        "transform" => .Transform
+        "first-person" => .FirstPerson
+        "fly" => .Fly
+        "trackball" => .Trackball
+        "arcball" => .Arcball
+        "pointer-lock" => .PointerLock
+        _ => fail issue("controls.mode",name,"Choose a documented control mode.")
+    }
+}
+
+priv fn control_transform(name: str) -> TransformMode fails { Diagnostic } {
+    match name {
+        "rotate" => .Rotate
+        "translate" => .Translate
+        "scale" => .Scale
+        _ => fail issue("controls.transform",name,"Choose rotate, translate or scale.")
+    }
+}
+
+priv fn key_list(k: ControlKeys) -> [i32; 8] {
+    [k.forward,k.back,k.left,k.right,k.rise,k.fall,k.roll_left,k.roll_right]
+}
+
+pub fn ControlOptions.validate(options: ControlOptions) fails { Diagnostic } {
+    let _ = control_mode(options.mode)?
+    let _ = control_mode(options.middle)?
+    let _ = control_mode(options.secondary)?
+    let _ = control_transform(options.transform)?
+    if options.ortho_height < 0.0 || !std.f32.is_finite(options.ortho_height) ||
+       !positive(options.speed) || !positive(options.sensitivity) {
+        fail issue("controls.range","camera","Use positive speed and sensitivity and a nonnegative orthographic height.")
+    }
+    let keys = key_list(options.bindings)
+    for i in 0..8 {
+        if keys[i] < 1 || keys[i] > 65535 {
+            fail issue("controls.key","bindings","Use a keyboard code in [1,65535].")
+        }
+        for j in 0..i {
+            if keys[i] == keys[j] { fail issue("controls.key","bindings","Use a distinct code for each action.") }
+        }
+    }
+}
+
+@derive(Copy)
+priv struct ControlContact {
+    id: f32 = -1.0
+    x: f32 = 0.0
+    y: f32 = 0.0
+}
+
+// Model and camera live in world space. A caller can supply the picked model
+// on pointer down before applying the first drag or transform.
+pub struct Controls {
+    pub camera: Camera = Camera {}
+    pub mode: ControlMode = .Orbit
+    pub secondary: ControlMode = .Pan
+    pub middle: ControlMode = .Dolly
+    pub transform: TransformMode = .Rotate
+    pub bindings: ControlKeys = ControlKeys {}
+    pub speed: f32 = 3.0
+    pub sensitivity: f32 = 3.14159265
+    pub ortho_height: f32 = 0.0
+    pub lens: Lens = Lens {}
+    pub selected: i32 = -1
+    pub model: math.Mat4 = math.Mat4.IDENTITY
+    first: ControlContact = ControlContact {}
+    second: ControlContact = ControlContact {}
+    button: i32 = 0
+    keys: u32 = 0
+    disposed: bool = false
+}
+
+pub fn Controls.new(camera: Camera, options: ControlOptions) -> Controls fails { Diagnostic } {
+    options.validate()?
+    let c = Controls { camera, mode: control_mode(options.mode)?, middle: control_mode(options.middle)?,
+                       secondary: control_mode(options.secondary)?, transform: control_transform(options.transform)?,
+                       bindings: options.bindings, speed: options.speed, sensitivity: options.sensitivity,
+                       ortho_height: options.ortho_height }
+    if c.view() is .None { fail issue("controls.camera","camera","Supply a valid pose, aspect and clipping range.") }
+    move c
+}
+
+pub fn Controls.view(c: Controls) -> Option<CameraView> {
+    if c.disposed || !positive(c.camera.aspect) { return .None }
+    if c.ortho_height == 0.0 { return perspective_view(c.camera,c.lens) }
+    let y = c.ortho_height * 0.5
+    let x = y * c.camera.aspect
+    orthographic_view(c.camera,OrthoBounds { left: -x, right: x, top: y, bottom: -y },c.lens)
+}
+
+pub fn Controls.cancel(mut c: Controls) {
+    c.first = ControlContact {}
+    c.second = ControlContact {}
+    c.keys = 0
+    c.button = 0
+}
+
+pub fn Controls.dispose(mut c: Controls) {
+    c.cancel()
+    c.selected = -1
+    c.disposed = true
+}
+
+pub fn Controls.dolly(mut c: Controls, factor: f32) {
+    if c.disposed || !positive(factor) { return }
+    if c.ortho_height > 0.0 {
+        c.lens.zoom = std.num.clamp(c.lens.zoom/factor,0.0001,10000.0)
+    } else {
+        let offset = c.camera.eye.sub(c.camera.target)
+        let distance = std.num.clamp(offset.length()*factor,c.camera.near,c.camera.far)
+        c.camera.eye = c.camera.target.add(offset.normalize_or_zero().scale(distance))
+    }
+}
+
+priv fn control_move(mut c: Controls, delta: math.Vec3) {
+    c.camera.eye = c.camera.eye.add(delta)
+    c.camera.target = c.camera.target.add(delta)
+}
+
+priv fn control_height(c: Controls, at: math.Vec3) -> f32 {
+    if c.ortho_height > 0.0 { return c.ortho_height / c.lens.zoom }
+    let forward = c.camera.target.sub(c.camera.eye).normalize_or_zero()
+    let depth = std.f32.max(c.camera.near,at.sub(c.camera.eye).dot(forward))
+    2.0 * depth * std.f32.tan(c.camera.fov_y * 0.5) / c.lens.zoom
+}
+
+// dx and dy are fractions of the CSS viewport dimensions, Y positive down.
+pub fn Controls.look(mut c: Controls, dx: f32, dy: f32) {
+    if c.disposed || !std.f32.is_finite(dx) || !std.f32.is_finite(dy) { return }
+    let cam = c.camera
+    let reverse = Camera { eye: cam.target, target: cam.eye, ..cam }
+    c.camera.target = orbit(reverse,-dx*c.sensitivity,-dy*c.sensitivity,1.0)
+}
+
+priv fn arc_point(p: ControlContact, right: math.Vec3, up: math.Vec3, back: math.Vec3, aspect: f32) -> math.Vec3 {
+    let x = (2.0 * p.x - 1.0) * aspect
+    let y = 1.0 - 2.0 * p.y
+    let z = std.f32.sqrt(std.f32.max(0.0,1.0-x*x-y*y))
+    right.scale(x).add(up.scale(y)).add(back.scale(z)).normalize_or_zero()
+}
+
+priv fn control_drag(mut c: Controls, action: ControlMode, a: ControlContact, b: ControlContact) {
+    let cam = c.camera
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let yaw = dx * c.sensitivity
+    let pitch = dy * c.sensitivity
+    let offset = cam.eye.sub(cam.target)
+    let back = offset.normalize_or_zero()
+    let right = cam.up.cross(back).normalize_or_zero()
+    let up = back.cross(right)
+    let slide = right.scale(-dx * cam.aspect).add(up.scale(dy))
+    match action {
+        .Orbit => c.camera.eye = orbit(cam,-yaw,pitch,1.0)
+        .Pan => control_move(mut c,slide.scale(control_height(c,cam.target)))
+        .Map => {
+            let ground = cam.up.normalize_or_zero().cross(right)
+            let motion = right.scale(-dx*cam.aspect).add(ground.scale(dy))
+            control_move(mut c,motion.scale(control_height(c,cam.target)))
+        }
+        .Dolly => c.dolly(std.f32.exp(std.num.clamp(2.0*dy,-8.0,8.0)))
+        .FirstPerson | .PointerLock => c.look(dx,dy)
+        .Arcball | .Trackball | .Fly => {
+            let rotation = math.Mat4.IDENTITY
+            if action == .Arcball {
+                let old = arc_point(a,right,up,back,cam.aspect)
+                let next = arc_point(b,right,up,back,cam.aspect)
+                let axis = next.cross(old)
+                if axis.length_sq() < 0.00000001 { return }
+                rotation = math.Mat4.from_axis_angle(axis.normalize_or_zero(), std.f32.atan2(axis.length(),old.dot(next)))
+            } else {
+                let sign: f32 = if action == .Fly { -1.0 } else { 1.0 }
+                rotation = math.Mat4.from_axis_angle(up,-yaw).mul(math.Mat4.from_axis_angle(right,-pitch*sign))
+            }
+            let rotated = rotation.transform_vector3(offset)
+            c.camera.up = rotation.transform_vector3(up).normalize_or_zero()
+            if action == .Fly { c.camera.target = cam.eye.sub(rotated) }
+            else { c.camera.eye = cam.target.add(rotated) }
+        }
+        .Drag | .Transform => {
+            if c.selected < 0 { return }
+            let center = c.model.w_axis.truncate()
+            if action == .Drag || c.transform == .Translate {
+                let delta = slide.scale(-control_height(c,center))
+                c.model = math.Mat4.from_translation(delta).mul(c.model)
+            } else {
+                let op = math.Mat4.IDENTITY
+                if c.transform == .Rotate {
+                    op = math.Mat4.from_axis_angle(up,yaw).mul(math.Mat4.from_axis_angle(right,pitch))
+                } else {
+                    op = math.Mat4.from_scale(math.Vec3.ONE.scale(std.f32.exp(std.num.clamp(-2.0*dy,-8.0,8.0))))
+                }
+                let result = op.mul(c.model)
+                result.w_axis = c.model.w_axis
+                c.model = result
+            }
+        }
+    }
+}
+
+priv fn movement_axis(keys: u32, mask: u32) -> f32 {
+    let positive: f32 = if (keys & mask) != 0 { 1.0 } else { 0.0 }
+    let negative: f32 = if (keys & (mask*2)) != 0 { 1.0 } else { 0.0 }
+    positive - negative
+}
+
+priv fn navigate(mut c: Controls, dt: f32) -> bool {
+    if c.keys == 0 || !positive(dt) { return false }
+    let cam = c.camera
+    let forward = cam.target.sub(cam.eye).normalize_or_zero()
+    let right = forward.cross(cam.up).normalize_or_zero()
+    let up = cam.up.normalize_or_zero()
+    if c.mode == .Fly {
+        up = right.cross(forward)
+        let roll = movement_axis(c.keys,64)*dt*c.sensitivity
+        c.camera.up = math.Mat4.from_axis_angle(forward,roll).transform_vector3(up)
+    } else if c.mode == .FirstPerson || c.mode == .PointerLock {
+        forward = up.cross(right)
+    } else { return false }
+    let direction = forward.scale(movement_axis(c.keys,1)).sub(right.scale(movement_axis(c.keys,4)))
+                     .add(up.scale(movement_axis(c.keys,16)))
+    control_move(mut c,direction.normalize_or_zero().scale(dt*c.speed))
+    true
+}
+
+priv fn contact_distance(a: ControlContact, b: ControlContact, aspect: f32) -> f32 {
+    let dx = (a.x-b.x)*aspect
+    let dy = a.y-b.y
+    std.f32.sqrt(dx*dx+dy*dy)
+}
+
+// Uses the same Input as application Wasm. Return true to present a new view.
+pub fn Controls.input(mut c: Controls, event: Input) -> bool {
+    if c.disposed { return false }
+    let e = event
+    if e.kind == .Dispose {
+        c.dispose()
+        return false
+    }
+    if e.kind == .Init {
+        c.cancel()
+        return true
+    }
+    if e.kind == .Resize {
+        if !positive(e.width) || !positive(e.height) { return false }
+        c.camera.aspect = e.width/e.height
+        return true
+    }
+    if e.kind == .Tick { return navigate(mut c,e.dt) }
+    if e.kind == .KeyDown || e.kind == .KeyUp {
+        let keys = key_list(c.bindings)
+        let mask: u32 = 1
+        for key in keys {
+            if e.code == key {
+                if e.kind == .KeyDown { c.keys = c.keys | mask }
+                else { c.keys = c.keys & (255-mask) }
+                return false
+            }
+            mask *= 2
+        }
+        if e.kind == .KeyDown && e.code >= 37 && e.code <= 40 {
+            let dx: f32 = if e.code == 37 { -0.04 } else if e.code == 39 { 0.04 } else { 0.0 }
+            let dy: f32 = if e.code == 38 { 0.04 } else if e.code == 40 { -0.04 } else { 0.0 }
+            control_drag(mut c,.Orbit,ControlContact {},ControlContact { x: dx, y: dy })
+            return true
+        }
+        return false
+    }
+    if !std.f32.is_finite(e.x) || !std.f32.is_finite(e.y) || e.pointer_id < 0.0 { return false }
+    let p = ControlContact { id: e.pointer_id, x: e.x, y: e.y }
+    if e.kind == .TouchStart || e.kind == .PointerDown {
+        if c.first.id < 0.0 {
+            c.first = p
+            c.button = if e.kind == .TouchStart { 0 } else { e.code }
+            c.selected = e.picked
+            return true
+        }
+        if c.second.id < 0.0 && c.first.id != p.id { c.second = p }
+        return false
+    }
+    if e.kind == .TouchMove || e.kind == .PointerMove {
+        if c.first.id != p.id && c.second.id != p.id { return false }
+        let a = c.first
+        let b = c.second
+        if p.id == a.id { c.first = p } else { c.second = p }
+        if b.id >= 0.0 {
+            let before = contact_distance(a,b,c.camera.aspect)
+            let after = contact_distance(c.first,c.second,c.camera.aspect)
+            let start = ControlContact { x: (a.x+b.x)*0.5, y: (a.y+b.y)*0.5 }
+            let end = ControlContact { x: (c.first.x+c.second.x)*0.5, y: (c.first.y+c.second.y)*0.5 }
+            let action: ControlMode = if c.mode == .Map { .Map } else { .Pan }
+            control_drag(mut c,action,start,end)
+            if before > 0.00001 && after > 0.00001 { c.dolly(before/after) }
+        } else {
+            let action = if c.button == 2 { c.secondary } else if c.button == 1 { c.middle } else { c.mode }
+            control_drag(mut c,action,a,p)
+        }
+        return true
+    }
+    if c.first.id == p.id {
+        c.first = c.second
+        c.second = ControlContact {}
+    } else if c.second.id == p.id { c.second = ControlContact {} }
+    false
+}

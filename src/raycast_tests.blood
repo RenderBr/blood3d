@@ -1,0 +1,117 @@
+namespace blood3d
+
+test "screen rays inherit clipping and layers, honor viewport offsets and reject invalid inputs" {
+    let camera = Camera { near: 1.0, far: 11.0, aspect: 1.0 }
+    let rect = Viewport { x: 100.0, y: 50.0, width: 200.0, height: 200.0 }
+    let .Some(p) = perspective_view(camera,Lens { layers: 2 }) else { assert false; return }
+    let .Some(o) = orthographic_view(camera,OrthoBounds { left: -2.0, right: 2.0, top: 2.0, bottom: -2.0 },Lens {}) else { assert false; return }
+    let center = screen_ray(p,rect,200.0,150.0)?
+    assert center.layers == 2 && center.origin.distance(camera.eye) < 0.00001
+    assert center.direction.distance(math.Vec3.Z.neg()) < 0.00001
+    assert std.f32.abs(center.near-1.0) < 0.00001 && std.f32.abs(center.far-11.0) < 0.0001
+    let right = screen_ray(p,rect,250.0,150.0)?
+    assert right.direction.x > 0.0 && right.near > center.near && right.far > center.far
+    let ortho = screen_ray(o,rect,250.0,100.0)?
+    assert ortho.direction.distance(center.direction) < 0.00001
+    assert ortho.origin.distance(camera.eye.add(math.Vec3.new(1.0,1.0,0.0))) < 0.00001
+    assert std.f32.abs(ortho.near-1.0) < 0.00001 && std.f32.abs(ortho.far-11.0) < 0.00001
+    assert (try screen_ray(o,rect,300.0,50.0)).err() is .Some(e) && e.code == "ray.viewport"
+    let invalid = Raycaster { origin: math.Vec3.ZERO, direction: math.Vec3.ZERO }
+    assert (try invalid.graph(SceneGraph.new())).err() is .Some(e) && e.code == "ray.invalid"
+}
+
+test "graph queries honor hidden ancestors, side, layers, nested poses and clip distances" {
+    let graph = SceneGraph.new()
+    let group = graph.create(Node { id: "rig", scale: math.Vec3.new(-2.0,0.75,2.0) })?
+    let front = graph.create(Node { id: "front", parent: "rig", shape: .Box, position: math.Vec3.Z })?
+    let _ = graph.create(Node { id: "rear", shape: .Sphere })?
+    let ray = Raycaster { origin: math.Vec3.new(0.18,0.04,5.0), direction: math.Vec3.new(0.0,0.0,-3.0), side: .Front }
+    let hits = ray.graph(graph)?
+    assert hits.len() == 2 && hits[0].id == "front" && hits[1].id == "rear"
+    assert hits[0].distance == 2.0 && hits[0].position.z == 3.0 && hits[0].uv.is_some()
+    assert hits[0].normal is .Some(n) && n.z == 1.0
+    ray.side = .Back
+    assert ray.graph(graph)?[0].distance == 4.0
+    ray.side = .Double
+    ray.near = 2.1
+    ray.far = 4.1
+    assert ray.graph(graph)?.len() == 1
+    graph.set_layers(front,2)?
+    assert ray.graph(graph)?.is_empty()
+    ray.layers = 2
+    assert ray.graph(graph)?.len() == 1
+    graph.hide(group,true)?
+    assert ray.graph(graph)?.is_empty()
+    graph.hide(group,false)?
+    graph.set_local(group,math.Vec3.new(12.0,0.0,0.0),math.Vec3.ZERO,math.Vec3.ONE)?
+    assert ray.graph(graph)?.is_empty()
+}
+
+test "raycaster resolves instance offsets, indexed groups and normalized UVs" {
+    let mesh = Geometry {
+        buffers: [
+            VertexBuffer { data: [-1.0,-1.0,0.0, 1.0,-1.0,0.0, 1.0,1.0,0.0, -1.0,1.0,0.0] },
+            VertexBuffer { type: "u8", data: [0.0,0.0, 255.0,0.0, 255.0,255.0, 0.0,255.0] },
+            VertexBuffer { data: [0.0,0.0,0.0, 0.5,0.0,1.0] }
+        ]
+        attributes: [
+            Attribute { name: "position", buffer: 0, size: 3 },
+            Attribute { name: "uv", buffer: 1, size: 2, normalized: true },
+            Attribute { name: "offset", buffer: 2, size: 3, divisor: 1 }
+        ]
+        indices: [0,1,2,0,2,3]
+        instances: 2
+    }
+    let ray = Raycaster { origin: math.Vec3.new(0.25,0.0,5.0), direction: math.Vec3.Z.neg() }
+    let hits = ray.geometry("panel",mesh)?
+    assert hits.len() == 2 && hits[0].distance == 4.0 && hits[1].distance == 5.0
+    assert hits[0].face is .Some(f) && f == 1
+    assert hits[0].instance is .Some(i) && i == 1
+    assert hits[0].uv is .Some(uv) && uv.x == 0.375 && uv.y == 0.5
+    mesh.groups = [DrawGroup { start: 3, count: 3 }]
+    assert ray.geometry("panel",mesh)?.len() == 1
+    mesh.count = 3
+    assert ray.geometry("panel",mesh)?.is_empty()
+    mesh.indices[1] = 4
+    assert (try ray.geometry("panel",mesh)).err() is .Some(e) && e.code == "geometry.index"
+}
+
+test "lines and points use independent world thresholds and finite segment endpoints" {
+    let drawing = Drawing { marks: [
+        Mark { kind: "points", positions: [0.08,0.0,0.0, 1.2,0.0,0.0] },
+        Mark { kind: "line", positions: [-1.0,0.1,1.0, 1.0,0.1,1.0] },
+        Mark { kind: "segments", positions: [0.2,0.0,2.0, 1.0,0.0,2.0] }
+    ] }
+    let ray = Raycaster { origin: math.Vec3.new(0.0,0.0,4.0), direction: math.Vec3.Z.neg(), point_threshold: 0.09 }
+    assert ray.drawing("path",drawing)?.len() == 1
+    ray.line_threshold = 0.11
+    let hits = ray.drawing("path",drawing)?
+    assert hits.len() == 2 && hits[0].distance == 3.0 && hits[0].distance_to_ray == 0.1
+    assert hits[0].mark is .Some(m) && m == 1
+    ray.line_threshold = 0.21
+    assert ray.drawing("path",drawing)?.len() == 3
+    assert ray.drawing("path",drawing,2)?.is_empty()
+}
+
+test "zoom and asymmetric view tiles preserve the projected selection" {
+    let tile = Viewport { x: 61.0, y: 110.0, width: 540.0, height: 250.0 }
+    let lens = Lens { zoom: 1.3, offset: .Some(ViewOffset { full_width: 800.0, full_height: 600.0, tile }) }
+    let c = Camera { eye: math.Vec3.new(24.0,12.0,86.0), target: math.Vec3.new(18.0,10.0,82.0), near: 0.001 }
+    let .Some(p) = perspective_view(c,lens) else { assert false; return }
+    let .Some(px) = p.world_to_screen(c.target,tile) else { assert false; return }
+    let r = screen_ray(p,tile,px.x,px.y)?
+    assert r.direction.distance(c.target.sub(c.eye).normalize_or_zero()) < 0.00001
+}
+
+test "unindexed triangles supply geometric normals and leave missing UVs empty" {
+    let mesh = Geometry {
+        buffers: [VertexBuffer { data: [-1.0,-1.0,0.0, 1.0,-1.0,0.0, 0.0,1.0,0.0] }]
+        attributes: [Attribute { name: "position", buffer: 0, size: 3 }]
+    }
+    let ray = Raycaster { origin: math.Vec3.new(0.0,0.0,2.0), direction: math.Vec3.Z.neg(), near: 2.0, far: 2.0 }
+    let hits = ray.geometry("triangle",mesh)?
+    assert hits.len() == 1 && hits[0].uv.is_none() && hits[0].instance.is_none()
+    assert hits[0].normal is .Some(normal) && normal.z == 1.0
+    let bad = math.Mat4.from_scale(math.Vec3.ZERO)
+    assert (try ray.geometry("triangle",mesh,bad)).err() is .Some(e) && e.code == "ray.transform"
+}
