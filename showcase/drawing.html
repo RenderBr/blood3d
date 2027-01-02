@@ -1298,20 +1298,23 @@ export async function loadWorld(url) {
 // A standalone HTML file carries its native Blood report alongside a
 // scene-independent Wasm module. Both paths share meshes and camera math.
 export function worldFromInstance(instance, report) {
-  const e = instance.exports
-  e.__wasm_call_ctors?.()
+  instance.exports.__wasm_call_ctors?.()
+  return buildWorld(instance.exports, report)
+}
+
+function buildWorld(e, report) {
   function alloc(bytes) {
     const ptr = e.blood_alloc(bytes, 16) >>> 0
     if (!ptr) throw new Error('Wasm allocation failed')
     return ptr
   }
-  function readReport() {
-    const size = e.report(0, 0) >>> 0
+  function readReport(read = e.report, time = 0) {
+    const size = read(0, 0, time) >>> 0
     const ptr = alloc(size)
-    if (e.report(ptr, size) !== size) throw new Error('Scene changed while loading')
-    const text = new TextDecoder().decode(new Uint8Array(e.memory.buffer, ptr, size))
-    e.blood_free(ptr, size)
-    return JSON.parse(text)
+    try {
+      if (read(ptr, size, time) !== size) throw new Error('Scene changed while loading')
+      return JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, ptr, size)))
+    } finally { e.blood_free(ptr, size) }
   }
   const scene = report ?? readReport()
   if (!scene.camera) throw new Error(JSON.stringify(scene.diagnostics))
@@ -1346,7 +1349,9 @@ export function worldFromInstance(instance, report) {
     if (!values.every(Number.isFinite)) throw new Error('Invalid camera frame')
     return { view: values.slice(0, 16), projection: values.slice(16, 32), eye: values.slice(32) }
   }
-  return { scene, geometry, camera, dispose() {
+  // Sample a pure Blood timeline without rebuilding the module or mutating the live world.
+  const sample = e.report_at && (time => buildWorld(e, readReport(e.report_at, time)))
+  return { scene, geometry, camera, sample, dispose() {
     if (disposed) return
     disposed = true
     e.blood_free(input, length * 4)

@@ -12,6 +12,8 @@ const demos = [
   ['gltf','Vintage camera','Assets','Orbit a glTF camera and inspect its textured body, lens and metal trim.'],
   ['passes','Sunset portal','Rendering','Explore a landscape drawn to a texture, then composited in a second render pass.'],
   ['textures','Glazed ceramic','Materials','Inspect the repeating tile pattern and the surface relief from a normal map.'],
+  ['lighting','Copper knot','Rendering','Orbit a sculpture lit by a warm spotlight and a cool rim light. Inspect the shadow on its plinth.'],
+  ['materials','Material studio','Materials','Compare roughness and metalness across the copper samples. Inspect clearcoat, anisotropy, thin film and glass on the bottom row.'],
   ['procedural','Trefoil knot','Geometry','Follow a tube swept along a looping 3D curve.'],
   ['beach','Trade Winds','Scenes','Watch the tide roll in on a tropical beach. Compare the same surf and swaying palms in blood3d and Three.js.'],
   ['street','Golden Hour','Scenes','Follow a 96-second camera track through a moving city and switch between blood3d and Three.js.'],
